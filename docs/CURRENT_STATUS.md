@@ -1,6 +1,6 @@
-# 현재 상태 (2026-11-28, v2.4.2)
+# 현재 상태 (2026-11-30, v2.4.2)
 
-게임 Steam Build `26455233`(ver 1.1.007, 커스텀 곡 플레이~결과 화면 실기 검증), MelonLoader 0.7.3, 패치 클래스 118개(`[Harmony] 패치 118개 모두 적용 완료`, 2026-11-14 3차 정리 전 120개). 시작 로그의 `[UpdateGuard] 게임 빌드 … (실기 검증된 빌드)`로 빌드 확인.
+게임 Steam Build `26945073`(`Release 1 (1028)`, 커스텀 곡 플레이~결과 화면 실기 검증), MelonLoader 0.7.3, 패치 클래스 123개(`[Harmony] 패치 123개 모두 적용 완료`). 시작 로그의 `[UpdateGuard] 게임 빌드 … (실기 검증된 빌드)`로 빌드 확인.
 
 ## 기능별 상태
 
@@ -13,7 +13,7 @@
 | 자켓: 곡 선택 가운데, 로딩, 일시정지, 결과 | 실기 확인 | |
 | 자켓: 곡 선택 오른쪽 목록 행 | 실기 확인 | 2026-10-30 잘못 지웠다가 복구 |
 | 곡 끝 시점 = 음원 길이 | 실기 확인 | |
-| AutoPlay | 실기 미확인 | |
+| AutoPlay | 실기 확인 | 2026-11-30 빌드 `26945073`에서 `il vento d'oro` 완주 확인 |
 | AllPerfect | 실기 확인 | 안 누른 롱노트 불빛 버그 수정 (2026-10-30) |
 | MaxScore, 점수 반전 카운트다운 | 실기 미확인 | |
 | 기록 저장 차단 | 실기 확인 | |
@@ -87,6 +87,7 @@
 
 45. 심층 엣지 케이스 가드·BMS 극소 BPM 방어·v2.4.1 (2026-11-27, [상세](03-development/REVIEW_2026-11-27.md)): **내성·안정성** `BmsParser` `BuildTimeMapper`의 0/극소 BPM 이벤트(0 나누기 및 Infinity 오염) 원천 방어 및 희소/비정상 마디 인덱스 초과 예외 `Math.Clamp` 가드 추가, `CustomMarathon` 자동 진행 호출 실패 시 예외 가드 및 상태 플래그 복구. **검증:** Release/Debug 빌드 경고/오류 0, xUnit 113건, bodycheck·sigcheck(통과 114·오류 0) 통과. 실기는 미실행.
 46. 일시정지 판정바 숨김·종료 무크래시·PngDecoder 예외 가드·v2.4.2 (2026-11-28): **버그 수정** 일시정지 중 판정바/키뷰어 숨김(`Marshal`로 `_pauseTime` 직접 감지), 커스텀 곡 재생 중 게임 종료 시 FMOD 해제 크래시 방지(`ForgetAll`), `PngDecoder` 압축 해제 시 `IOException` 방어. **검증:** Release/Debug 빌드 경고/오류 0, xUnit 114건, bodycheck·sigcheck 통과.
+47. Steam 빌드 `26945073`(`Release 1 (1028)`) 업데이트 검증 및 `UpdateGuard` 등록 (2026-11-30): `check_update.ps1`(메타데이터 차이 0·`slices/` 425/425 동일)·`tools/sigcheck`(통과 119·오류 0·경고 0·대체 해석 0) 통과 확인, 커스텀 곡 `il vento d'oro`(`AutoPlay=True`)를 `Renewal_Play` → `Result`까지 예외 0건(`Player.log`·`Latest.log`)으로 실기 완주하고 `UpdateGuard.VerifiedBuilds`/`VerifiedGameAssemblySizes`에 등록 완료.
 
 ## 알려진 한계
 
