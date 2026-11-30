@@ -27,6 +27,7 @@ public static class UpdateGuard
     {
         "26218612", // 2026-10-29 (오프라인 우회 도입 전)
         "26455233", // 2026-11-07 ver 1.1.007 / Release 1 (1027)
+        "26945073", // 2026-11-30 Release 1 (1028)
     };
 
     /// <summary>
@@ -36,6 +37,7 @@ public static class UpdateGuard
     private static readonly Dictionary<string, long> VerifiedGameAssemblySizes = new(StringComparer.Ordinal)
     {
         ["26455233"] = 64_716_288,
+        ["26945073"] = 64_716_288,
     };
 
     private const int MaxForwardedMessages = 30;

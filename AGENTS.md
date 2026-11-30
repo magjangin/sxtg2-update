@@ -4,8 +4,8 @@
 
 ## 1. 대상 게임 정보 & 버전 고정
 - **게임명:** Sixtar Gate: STARTRAIL (`Steam AppID: 1802720`)
-- **Steam Build ID:** `26455233` (게임 내 표기 `ver 1.1.007 / Release 1 (1027)`, 2026-11-06 업데이트. 이전 기준: `26218612`)
-  - **2026-11-27 17:26 새 빌드 `26945073` 설치됨** (`Release 1 (1028)`). 패치 123개 모두 적용·커스텀 곡 플레이/일시정지/종료 실기 확인, 단 결과 화면까지 플레이 전이라 `UpdateGuard` 미검증 상태. `StartrailPatternPlayer`·`CommonPauseProcessor` RVA는 기존 `il2cpp_dump`와 동일(Assembly-CSharp 코드 배치 유지).
+- **Steam Build ID:** `26945073` (게임 내 표기 `Release 1 (1028)`, 2026-11-27 업데이트. 이전 기준: `26455233`, `26218612`)
+  - 2026-11-30 실기 검증 완료: `tools/version_diff/check_update.ps1` 메타데이터 차이 0·`slices/` 425/425 함수 동일·`tools/sigcheck` 119/119 통과, 패치 123개 모두 적용·커스텀 곡(`il vento d'oro`, `AutoPlay=True`) 결과 화면(`Result`)까지 예외 0건(`Player.log`·`Latest.log`) 확인 및 `UpdateGuard.VerifiedBuilds` 등록 완료.
   - `.acf` `AutoUpdateBehavior=0`으로 자동 업데이트 미차단. 업데이트 시 `tools/version_diff/check_update.ps1`로 `cpp2il_out`·`slices/` diff와 패치 시그니처 대조(`tools/sigcheck`)를 확인.
 - **Unity 버전:** `2022.3.50f1` (IL2CPP 메타데이터 `v31` / 31.1)
 - **모드 로더:** MelonLoader 0.7.3 (.NET 6 런타임)
