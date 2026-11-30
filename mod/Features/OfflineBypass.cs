@@ -566,7 +566,7 @@ public static class OfflineBypass
     public static class UnitySessionLegacyConnector_ReqeustSessionPlayingCount_Patch
     {
         public static MethodBase TargetMethod()
-            => PatchResilience.ResolveMethod(typeof(UnitySessionLegacyConnector), "ReqeustSessionPlayingCount", "RequestSessionPlayingCount");
+            => PatchResilience.ResolveMethod(typeof(UnitySessionLegacyConnector), new[] { typeof(Il2CppSystem.Action<int>) }, "ReqeustSessionPlayingCount", "RequestSessionPlayingCount");
 
         public static bool Prefix(Il2CppSystem.Action<int> callback)
         {
@@ -634,7 +634,7 @@ public static class OfflineBypass
     public static class UnitySessionProcessor_InitailizeViewItem_Patch
     {
         public static MethodBase TargetMethod()
-            => PatchResilience.ResolveMethod(typeof(Il2CppSixtarGate.UnitySession.Ingame.UnitySessionProcessor), "InitailizeViewItem", "InitializeViewItem");
+            => PatchResilience.ResolveMethod(typeof(Il2CppSixtarGate.UnitySession.Ingame.UnitySessionProcessor), new[] { typeof(Il2CppSixtarGate.UnitySession.UnitySessionModule) }, "InitailizeViewItem", "InitializeViewItem");
 
         public static bool Prefix(Il2CppSixtarGate.UnitySession.Ingame.UnitySessionProcessor __instance, Il2CppSixtarGate.UnitySession.UnitySessionModule module)
         {
@@ -703,7 +703,7 @@ public static class OfflineBypass
     public static class AchievementModule_UnlockReqeustAchievement_Patch
     {
         public static MethodBase TargetMethod()
-            => PatchResilience.ResolveMethod(typeof(AchievementModule), "UnlockReqeustAchievement", "UnlockRequestAchievement");
+            => PatchResilience.ResolveMethod(typeof(AchievementModule), new[] { typeof(string) }, "UnlockReqeustAchievement", "UnlockRequestAchievement");
 
         public static Exception Finalizer(Exception __exception) => null;
     }

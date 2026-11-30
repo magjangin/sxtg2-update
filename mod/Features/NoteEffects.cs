@@ -210,13 +210,26 @@ public static class NoteEffects
                 try { harmony.Unpatch(head, HarmonyPatchType.Prefix, harmony.Id); } catch (Exception ex) { Core.DebugLog($"[NoteEffects] HeadPosition 패치 해제 실패(무시): {ex.Message}"); }
                 throw;
             }
+            _notePatchesActive = true;
         }
         else
         {
-            if (head != null) harmony.Unpatch(head, HarmonyPatchType.Prefix, harmony.Id);
-            if (length != null) harmony.Unpatch(length, HarmonyPatchType.Prefix, harmony.Id);
+            try
+            {
+                if (head != null) harmony.Unpatch(head, HarmonyPatchType.Prefix, harmony.Id);
+            }
+            finally
+            {
+                try
+                {
+                    if (length != null) harmony.Unpatch(length, HarmonyPatchType.Prefix, harmony.Id);
+                }
+                finally
+                {
+                    _notePatchesActive = false;
+                }
+            }
         }
-        _notePatchesActive = active;
         Core.DebugLog($"[NoteEffects] NoteObject 위치 훅 {(active ? "부착" : "해제")}");
     }
 

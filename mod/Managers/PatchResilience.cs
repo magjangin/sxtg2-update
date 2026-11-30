@@ -49,9 +49,6 @@ public static class PatchResilience
     // 실제로 붙은 패치 클래스. 기능 묶음(예: 커스텀 곡 플레이 경로)이 반쪽만 붙었을 때 그 기능의 입구를 닫는 데 쓴다.
     private static readonly HashSet<Type> AppliedPatches = new();
 
-    /// <summary>부팅 때 <paramref name="patchType"/> 패치 클래스가 실제로 붙었는지(사전 검사·ICF·시그니처를 통과하고 Harmony 적용 성공).</summary>
-    public static bool IsApplied(Type patchType) => AppliedPatches.Contains(patchType);
-
     /// <summary>
     /// 기능 하나에 필요한 패치 클래스 중 붙지 않은 것의 이름. 모두 붙었으면 빈 배열.
     /// 업데이트로 그중 하나만 빠져도 그 기능을 쓰면 게임이 멈출 수 있으므로(예: 커스텀 곡이 로딩 화면에서 멈춤) 입구를 닫는 데 쓴다.
@@ -542,27 +539,7 @@ public static class PatchResilience
     }
 
     /// <summary>
-    /// Finds a lambda method inside any compiler-generated closure nested in <paramref name="outerType"/>
-    /// (or on <paramref name="outerType"/> itself for lambdas that capture only <c>this</c>)
-    /// via the Double-Wrapper <see cref="LambdaTranslator"/> (O(1) cached dictionary lookup on matching builds,
-    /// structural + native field-offset translation when the game updates).
-    /// </summary>
-    public static MethodInfo? FindClosureMethod(
-        Type outerType,
-        string methodPrefix,
-        int matchIndex,
-        string? accessedOwnerFieldName,
-        params Type[] paramTypes)
-        => FindClosureMethodCore(outerType, methodPrefix, matchIndex, accessedOwnerFieldName, null, paramTypes);
-
-    public static MethodInfo? FindClosureMethod(Type outerType, string methodPrefix, int matchIndex, params Type[] paramTypes)
-        => FindClosureMethod(outerType, methodPrefix, matchIndex, null, paramTypes);
-
-    public static MethodInfo? FindClosureMethod(Type outerType, string methodPrefix, params Type[] paramTypes)
-        => FindClosureMethod(outerType, methodPrefix, 0, null, paramTypes);
-
-    /// <summary>
-    /// <see cref="FindClosureMethod(Type, string, Type[])"/>와 같되, 패치가 읽는 캡처 필드(<paramref name="requiredClosureMembers"/>,
+    /// <see cref="FindClosureMethodCore"/>를 통해 패치가 읽는 캡처 필드(<paramref name="requiredClosureMembers"/>,
     /// 예: "track", "args")가 있는 클로저의 람다만 후보로 삼는다. 같은 시그니처 람다가 다른 클로저에 생겨도 헷갈리지 않음.
     /// </summary>
     public static MethodInfo? FindClosureMethodCapturing(

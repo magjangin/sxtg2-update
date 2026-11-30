@@ -38,7 +38,7 @@
 - **곡 종료 시점 (`Core.cs`):** `FinishProcessor.Initialize` (`0x63FE10`) + `FinishProcessor.UpdatePatternTime` (`0x6401A0`, `max(album.Duration, FMOD 스트림 길이)`로 연장).
 - **오디오 (`Core.cs`, `Managers/CustomAudioManager.cs`):** `SoundModuleForFMOD.Play` (`0x7E11E0`) → FMOD Core `createStream` 직접 재생 및 `Stop`/`Pause`/`Resume`/`GetTimelinePosition`/`set_CurrectionVolume`/`ChangeVolume` 연동.
 - **BGA & 자켓 (`Features/CustomBga.cs`, `Features/CustomJackets.cs`):** `BackgroundUIProcessor` URL 재적용·`PlayBGA`/`PauseBGA`/`IsVideoPlayable` 대체; `TrackInfoViewer.Set`, `TrackObject.SetTrack`/`<LoadThumbnail>b__1`, `PlayLoadingManager`, `Pause.TrackInfoViewerModule`, `Result.TrackInfoModule`/`TravelBackgroundModule` 비동기/지연 자켓 적용.
-- **일시정지 (`Features/PauseWatch.cs`):** `CommonPauseProcessor.Initialize` (`0x63E7C0`, 처리기 포인터 기억) → 매 프레임 `_pauseTime`(0x50, ≥0 = 일시정지)을 `Marshal`로 읽어 오버레이 숨김. 진단 로그만: `Pause()` (`0x63E950`), `Pause(bool)` (`0x63EA40`), `PausePopup.Open` (`0x682450`, 세 경로 공통), `StartrailPatternPlayer.OnApplicationFocus` (`0x664030`, 씬에 플레이어 컴포넌트 4개라 `_args != null`인 것만).
+- **일시정지 (`Features/PauseWatch.cs`):** `CommonPauseProcessor.Initialize` (`0x63E7C0`, 처리기 관리 참조 `_processorObj` + 포인터 기억) → 매 프레임 `_pauseTime`(0x50, ≥0 = 일시정지)을 `Marshal`로 읽어 오버레이 숨김. `DebugLog=1` 진단 로그: `Pause()` (`0x63E950`), `Pause(bool)` (`0x63EA40`), `PausePopup.Open` (`0x682450`, 세 경로 공통), `StartrailPatternPlayer.OnApplicationFocus` (`0x664030`, 씬에 플레이어 컴포넌트 4개라 `_args != null`인 것만).
 - **플레이 보조 & 오버레이 (`Features/PlayAssist.cs`, `Overlay.cs`, `JudgmentBar.cs`, `KeyViewer.cs`, `NoteEffects.cs`, `CustomNoteSkin.cs`, `RandomNoteSkin.cs`, `CustomMarathon.cs`):** `JudgeProcessor.Judge`/`OnTickEvent`/`SetPressedState`, `ScoreProcessor.UpdateScore`, `PlayRecordModule.Record*`, `StartrailPatternRenderer.GetNoteObejct`/`Register`, `AttendanceController` 팝업 생략.
 - **메타데이터 & 설정 (`Loaders/TrackInfoParser.cs`, `TextDecoder.cs`, `Managers/ModConfig.cs`):** `{게임}\hwa\` 스캔(`info.txt` → BMS `#TITLE`/`#ARTIST` → 폴더명), `{게임}\SaveCustomKey\config.txt` 동적 리로드(읽기 성공 후에만 수정 시각 기록), `hwa\` 변경 감지는 곡 폴더 안 파일 크기·수정 시각까지(1초 간격), 재스캔은 폴더 지문이 같은 곡을 재사용(증분), 자켓 캐시 키 = 곡 ID + 자켓 파일 크기·수정 시각.
 
@@ -82,7 +82,7 @@
   dotnet build mod/SixtarGateMod.csproj
   ```
   - 빌드 후 `$(GameDir)\Mods\`가 있으면 `SixtarGateMod.dll`을 자동 복사함(게임 실행 중 잠겨 있으면 경고만 출력). 복사 생략 시 `-p:SkipDeploy=true`.
-- **순수 모듈 단위 테스트 (게임 DLL 불필요, 13개 파일 109건, GitHub Actions CI `ubuntu-latest` .NET 8 Release 연동, CI는 이어서 `tools/bodycheck`도 실행):**
+- **순수 모듈 단위 테스트 (게임 DLL 불필요, 13개 파일 115건, GitHub Actions CI `ubuntu-latest` .NET 8 Release 연동, CI는 이어서 `tools/bodycheck`도 실행):**
   ```powershell
   dotnet test tests/SixtarGateMod.Tests/SixtarGateMod.Tests.csproj
   ```

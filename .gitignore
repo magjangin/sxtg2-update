@@ -31,3 +31,10 @@ tools/bodycheck/obj/
 
 # Release output (tools/release.ps1)
 dist/
+
+# IDE / user / debug / scratch
+.vs/
+.idea/
+*.pdb
+caplens*.txt
+*.user

@@ -231,7 +231,7 @@ public static class SxtgBmsConverter
     {
         if (a <= 0 || b <= 0) return Math.Max(1, Math.Max(a, b));
         long res = (long)a / Gcd(a, b) * b;
-        return res > 1_000_000 ? a : (int)res;
+        return res > 1_000_000 ? MaxResolution : (int)res;
     }
 
     private static int Gcd(int a, int b)
