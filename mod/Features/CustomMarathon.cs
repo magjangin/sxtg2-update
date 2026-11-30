@@ -165,8 +165,8 @@ public static class CustomMarathon
             }
             catch (Exception ex)
             {
-                _autoAdvanced = false; // 호출 실패 시 플래그를 복구해 다음 기회나 수동 전환을 허용
-                Melon<Core>.Logger.Warning($"[Marathon] 다음 곡 자동 전환 호출 실패: {ex.Message}");
+                // 한 번만 경고하고 자동 전환을 멈춰 매 프레임 재시도·로그 폭주를 막는다(수동 Enter / Esc는 그대로 동작).
+                Melon<Core>.Logger.Warning($"[Marathon] 다음 곡 자동 전환 호출 실패 (자동 전환 중단): {ex.Message}");
             }
         }
     }

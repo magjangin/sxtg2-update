@@ -24,6 +24,7 @@
 | `[MediaOverride]`, `[Jacket]`, `[MusicSelect]` | 자켓·BGA (대부분 DebugLog) |
 | `[FinishProcessor]` | 곡 끝 시점 |
 | `[PlayAssist]` | 세션 시작, 기록 차단 |
+| `[Pause]` | 일시정지 상태 추적, `DebugLog=1`일 때 일시정지 호출·메뉴 열림·창 포커스 로그 |
 | `[Overlay]`, `[KeyViewer]` | 오버레이 |
 | `[NoteEffects]`, `[CustomNoteSkin]`, `[RandomNoteSkin]` | 노트 |
 | `[Marathon]` | 마라톤 |

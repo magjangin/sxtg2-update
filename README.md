@@ -29,7 +29,7 @@ Mono 시절 모드 **sxtg2**의 기능을 현재 IL2CPP 빌드로 옮겼습니�
 
 | 항목 | 버전 |
 | --- | --- |
-| 게임 | Sixtar Gate: STARTRAIL (Steam AppID `1802720`, Build ID `26218612`, `26455233`에서 확인) |
+| 게임 | Sixtar Gate: STARTRAIL (Steam AppID `1802720`, Build ID `26218612`, `26455233`, `26945073`에서 확인) |
 | 모드 로더 | MelonLoader **0.7.3** (.NET 6) |
 | 빌드할 때 | .NET SDK 6.0 이상 |
 
@@ -128,7 +128,7 @@ dotnet test tests\SixtarGateMod.Tests\SixtarGateMod.Tests.csproj
 ```
 mod/
 ├── Core.cs                 진입점, CUSTOM 탭, 플레이 진입, 차트 주입, 곡 끝, 프리뷰
-├── Features/               플레이 보조, 오프라인 우회, 해금, 자켓/BGA, 판정바, 키뷰어, 오버레이, 노트 효과, 스킨, 마라톤
+├── Features/               플레이 보조, 오프라인 우회, 해금, 자켓/BGA, 판정바, 키뷰어, 일시정지 감지, 오버레이, 노트 효과, 스킨, 마라톤
 ├── Managers/               커스텀 곡 스캔, 오디오(FMOD Core 스트림), 자켓/영상, 설정 파일, 업데이트 내성
 ├── Loaders/                BMS 길이/BPM 읽기, sxtg2 → 게임 BMS 변환, PNG 디코더, 곡 정보
 └── Models/

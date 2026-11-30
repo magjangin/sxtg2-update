@@ -3,7 +3,7 @@
 Sixtar Gate: STARTRAIL(Unity IL2CPP)용 MelonLoader 모드 **SixtarGateMod** 문서 모음입니다.
 Mono 시절 모드 `sxtg2`의 문서 구성(`sxtg2 커스텀 리드미`)을 따라 나눴습니다.
 
-기준 시점: 2026-11-24, Steam Build `26455233`, 모드 소스 `mod/`.
+기준 시점: 2026-11-30, Steam Build `26945073` (v2.4.3), 모드 소스 `mod/`.
 
 ## 먼저 볼 문서
 
@@ -52,7 +52,7 @@ docs/
 - [AUDIO_SYSTEM.md](02-systems/AUDIO_SYSTEM.md): FMOD Core 스트림, 프리뷰, 볼륨
 - [MEDIA_SYSTEM.md](02-systems/MEDIA_SYSTEM.md): 자켓, 목록 썸네일, BGA
 - [PLAY_ASSIST.md](02-systems/PLAY_ASSIST.md): 오토, 올 퍼펙트, 점수, 기록 차단
-- [PLAY_OVERLAY.md](02-systems/PLAY_OVERLAY.md): 판정바, 키뷰어
+- [PLAY_OVERLAY.md](02-systems/PLAY_OVERLAY.md): 판정바, 키뷰어, 일시정지 숨김
 - [NOTE_EFFECTS_AND_SKINS.md](02-systems/NOTE_EFFECTS_AND_SKINS.md): 속도 카오스, 히든/페이드, 노트 스킨
 - [OFFLINE_AND_UNLOCK.md](02-systems/OFFLINE_AND_UNLOCK.md): 서버 차단, 해금, 출석 창
 - [HOOK_TABLE.md](02-systems/HOOK_TABLE.md): 훅 전체 표 (RVA, 종류, 파일)

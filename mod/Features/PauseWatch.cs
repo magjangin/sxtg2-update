@@ -27,10 +27,15 @@ namespace SixtarGateMod.Features;
 /// </summary>
 public static class PauseWatch
 {
+    private static CommonPauseProcessor? _processorObj;
     private static IntPtr _processor;
     private static int _pauseTimeOffset = int.MinValue;
 
-    public static void Reset() => _processor = IntPtr.Zero;
+    public static void Reset()
+    {
+        _processorObj = null;
+        _processor = IntPtr.Zero;
+    }
 
     /// <summary>일시정지 메뉴가 열려 있음(Resume 전).</summary>
     public static bool IsPaused
@@ -53,6 +58,7 @@ public static class PauseWatch
             if (_pauseTimeOffset < 0)
                 Melon<Core>.Logger.Warning("[Pause] CommonPauseProcessor._pauseTime 오프셋을 찾지 못해 일시정지 중 오버레이 숨김을 쓸 수 없음");
         }
+        _processorObj = p;
         _processor = p.Pointer;
     }
 
@@ -75,8 +81,8 @@ public static class PauseWatch
         {
             if (p == null) return;
             if (_processor == IntPtr.Zero) Remember(p); // Initialize를 놓친 경우 대비
-            if (p._pauseTime >= 0f) return; // 이미 일시정지면 원본은 아무것도 안 함
-            Melon<Core>.Logger.Msg($"[Pause] {how} 호출 ({When()})");
+            if (!ModConfig.DebugLog || p._pauseTime >= 0f) return; // 이미 일시정지면 원본은 아무것도 안 함
+            Core.DebugLog($"[Pause] {how} 호출 ({When()})");
         }
         catch (Exception ex) { Melon<Core>.Logger.Warning($"[Pause] 일시정지 호출 로그 실패: {ex.Message}"); }
     }
@@ -99,7 +105,8 @@ public static class PauseWatch
     {
         public static void Prefix()
         {
-            try { Melon<Core>.Logger.Msg($"[Pause] 일시정지 메뉴 열림 ({When()})"); }
+            if (!ModConfig.DebugLog) return;
+            try { Core.DebugLog($"[Pause] 일시정지 메뉴 열림 ({When()})"); }
             catch (Exception ex) { Core.DebugLog($"[Pause] 메뉴 열림 로그 실패: {ex.Message}"); }
         }
     }
@@ -109,12 +116,13 @@ public static class PauseWatch
     {
         public static void Prefix(StartrailPatternPlayer __instance, bool focus)
         {
+            if (!ModConfig.DebugLog) return;
             try
             {
                 // 씬에 플레이어 컴포넌트가 여러 개(실기 4개) 있어 같은 변화가 여러 번 온다: 실제 재생 중인 플레이어
                 // (_args가 있는 것)만 남긴다.
                 if (__instance == null || __instance._args == null) return;
-                Melon<Core>.Logger.Msg($"[Pause] 창 포커스 {(focus ? "얻음" : "잃음")} " +
+                Core.DebugLog($"[Pause] 창 포커스 {(focus ? "얻음" : "잃음")} " +
                     $"(t={Time.time:0.00}s, 곡 시작 전={__instance._startTime < 0f}, 커스텀 곡={Core.IsCustomTrackActive})");
             }
             catch (Exception ex) { Core.DebugLog($"[Pause] 포커스 로그 실패: {ex.Message}"); }

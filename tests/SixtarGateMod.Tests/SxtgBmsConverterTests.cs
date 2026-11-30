@@ -67,6 +67,25 @@ public class SxtgBmsConverterTests
     }
 
     [Fact]
+    public void Convert_LcmOverflow_FallsBackToMaxResolution()
+    {
+        // 같은 (마디, 대상 채널 56)에서 LCM이 1,000,000을 넘어도 이전 값 a(2002)로 주저앉지 않고 MaxResolution(3072)을 사용
+        string line2 = "#00112:05" + new string('0', 2000);           // length 1001 -> LCM(2, 1001) = 2002
+        string line3 = "#00113:0004" + new string('0', 2002);         // length 1003 -> LCM(2002, 1003) > 1,000,000 -> MaxResolution(3072)
+        string sxtg = $"#00111:0004\n{line2}\n{line3}\n";
+
+        string converted = SxtgBmsConverter.Convert(sxtg, out int notes);
+
+        Assert.Equal(3, notes);
+        string? ch56 = converted.Split('\n').FirstOrDefault(l => l.StartsWith("#00156:"));
+        Assert.NotNull(ch56);
+        string data = ch56!.Substring("#00156:".Length);
+        Assert.Equal(3072 * 2, data.Length);
+        // 0.5 지점 노트(line1)가 정확히 3072 / 2 = 1536번 슬롯에 배치되는지 확인
+        Assert.Equal("01", data.Substring(1536 * 2, 2));
+    }
+
+    [Fact]
     public void NormalizeValueWidth_RewritesThreeCharWavAndData()
     {
         string sxtg3 = "#WAV001 note.wav\n#WAV010 bgm.ogg\n#00116:001000002003\n";
