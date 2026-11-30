@@ -1,9 +1,9 @@
 # 훅 전체 표
 
-`mod/` 소스의 `[HarmonyPatch]`를 읽어 만든 표입니다(2026-10-31, 2026-11-07·2026-11-14·2026-11-19 갱신: 정적 패치 클래스 118개 + `NoteEffects.cs` 동적 훅 2개. 11-14 중복 통합, 11-18 `Core.cs`에서 `CustomBga.cs`/`CustomJackets.cs`/`Unlock.cs` 분리 반영). 빌드 `26455233`에서도 RVA 동일 확인. RVA는 `il2cpp_dump/script.json` 기준입니다.
+`mod/` 소스의 `[HarmonyPatch]`를 읽어 만든 표입니다(2026-10-31, 2026-11-07·2026-11-14·2026-11-19·2026-11-30 갱신: 정적 패치 클래스 123개 + `NoteEffects.cs` 동적 훅 2개 = 총 125개. 11-14 중복 통합, 11-18 `Core.cs`에서 `CustomBga.cs`/`CustomJackets.cs`/`Unlock.cs` 분리, 11-30 `PauseWatch.cs` 5개 반영). 빌드 `26455233`·`26945073`에서도 RVA 동일 확인. RVA는 `il2cpp_dump/script.json` 기준입니다.
 `ICF×n`은 그 주소를 n개 함수가 공유한다는 뜻입니다([IL2CPP_PITFALLS.md](../03-development/IL2CPP_PITFALLS.md)).
 
-## 1. 코어·커스텀 곡·오디오·플레이 보조·오버레이 (52개 + 동적 2개)
+## 1. 코어·커스텀 곡·오디오·플레이 보조·오버레이 (57개 + 동적 2개)
 
 | 파일 | 대상 형식 | 메서드 | 종류 | RVA |
 | --- | --- | --- | --- | --- |
@@ -45,10 +45,15 @@
 | `Features/NoteEffects.cs` | `NoteObject` | `set_HeadPosition` | Prefix (동적) | `0x67F470` |
 | `Features/NoteEffects.cs` | `NoteObject` | `set_NoteLength` | Prefix (동적) | `0x67F5F0` |
 | `Features/NoteEffects.cs` | `StartrailPatternRenderer` | `Register` | Postfix | `0x6898A0` |
+| `Features/PauseWatch.cs` | `CommonPauseProcessor` | `Initialize` | Postfix | `0x63E7C0` |
+| `Features/PauseWatch.cs` | `CommonPauseProcessor` | `Pause()` | Prefix | `0x63E950` |
+| `Features/PauseWatch.cs` | `CommonPauseProcessor` | `Pause(bool)` | Prefix | `0x63EA40` |
+| `Features/PauseWatch.cs` | `Play.Pause.PausePopup` | `Open` | Prefix | `0x682450` |
+| `Features/PauseWatch.cs` | `StartrailPatternPlayer` | `OnApplicationFocus` | Prefix | `0x664030` |
 | `Features/PlayAssist.cs` | `GearObject` | `PlayNoteEffect` | Prefix | `0x6772E0` |
 | `Features/PlayAssist.cs` | `GearObject` | `SubscribeObserver` | Postfix | `0x678FE0` |
 | `Features/PlayAssist.cs` | `JudgeProcessor` | `Judge` | Prefix | `0x6420E0` |
-| `Features/PlayAssist.cs` | `JudgeProcessor` | `OnTickEvent` | Prefix/Postfix | `0x642370` |
+| `Features/PlayAssist.cs` | `JudgeProcessor` | `OnTickEvent` | Prefix/Finalizer | `0x642370` |
 | `Features/PlayAssist.cs` | `JudgeProcessor` | `SetPressedState` | Postfix | `0x6426E0` |
 | `Features/PlayAssist.cs` | `PlayRecordModule` | `RecordCoursePlayData` | Prefix | `0x7C1570` |
 | `Features/PlayAssist.cs` | `PlayRecordModule` | `RecordLicensePlayData` | Prefix | `0x7C1900` |
@@ -58,7 +63,7 @@
 | `Managers/CustomAudioManager.cs` | `SoundModuleForFMOD` | `GetTimelinePosition` | Postfix | `0x7E05F0` |
 | `Managers/CustomAudioManager.cs` | `SoundModuleForFMOD` | `Pause` | Prefix | `0x7E0E40` |
 | `Managers/CustomAudioManager.cs` | `SoundModuleForFMOD` | `Resume(SoundChannel)` | Prefix | `0x7E1920` |
-| `Managers/CustomAudioManager.cs` | `SoundModuleForFMOD` | `Resume(SoundChannel, float)` | Prefix | `0x7E19D0` |
+| `Managers/CustomAudioManager.cs` | `SoundModuleForFMOD` | `Resume(float, SoundChannel)` | Prefix | `0x7E19D0` |
 | `Managers/CustomAudioManager.cs` | `SoundModuleForFMOD` | `Stop` | Prefix | `0x7E2190` |
 | `Managers/CustomAudioManager.cs` | `SoundModuleForFMOD` | `set_CurrectionVolume` | Postfix | `0x7E27B0` |
 

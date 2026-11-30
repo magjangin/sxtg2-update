@@ -70,8 +70,20 @@ public static class PatchPreflight
             if (resolveError != null) return $"{Describe(m)}: {resolveError}";
             foreach (var callee in callees)
             {
-                if (callee.Module == module && !CleanSubgraphs.Contains(callee) && seen.Add(callee))
+                if (callee.Module != module) continue;
+                if (!CleanSubgraphs.Contains(callee) && seen.Add(callee))
                     queue.Enqueue(callee);
+                // 외부 도우미 클래스의 코루틴(IEnumerator)은 EnqueueDeclared로 중첩 상태 머신이 들어오지 않으므로,
+                // 생성자 호출 시 상태 머신의 MoveNext()도 함께 큐에 넣어 본문 IL·피호출자를 사전 검사한다.
+                if (callee is ConstructorInfo && callee.DeclaringType is { ContainsGenericParameters: false } smType
+                    && typeof(System.Collections.IEnumerator).IsAssignableFrom(smType))
+                {
+                    foreach (var smMethod in smType.GetMethods(Declared))
+                    {
+                        if (smMethod.Name == "MoveNext" && !CleanSubgraphs.Contains(smMethod) && seen.Add(smMethod))
+                            queue.Enqueue(smMethod);
+                    }
+                }
             }
         }
 

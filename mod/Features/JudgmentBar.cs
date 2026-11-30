@@ -185,8 +185,16 @@ public static class JudgmentBar
         }
         var tex = MediaOverrideManager.TextureFromRgba(w, h, rgba);
         if (tex == null) return null;
-        tex.wrapMode = TextureWrapMode.Clamp;
-        var sprite = Overlay.MakeSprite(tex);
+        Sprite? sprite = null;
+        try
+        {
+            tex.wrapMode = TextureWrapMode.Clamp;
+            sprite = Overlay.MakeSprite(tex);
+        }
+        finally
+        {
+            if (sprite == null) UnityEngine.Object.Destroy(tex);
+        }
         ShapeCache[key] = sprite;
         return sprite;
     }

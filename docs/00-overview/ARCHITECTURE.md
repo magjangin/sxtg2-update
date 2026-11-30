@@ -11,6 +11,7 @@ mod/
 │   ├── CustomBga.cs          인게임 커스텀 BGA URL 교체 및 재생/일시정지 (5개 훅)
 │   ├── CustomJackets.cs      곡 선택/목록 행/로딩/일시정지/결과 자켓 비동기·지연 적용 (10개 훅)
 │   ├── PlayAssist.cs         판정 파이프라인: AutoPlay, AllPerfect, MaxScore, 점수 반전, 기록 차단
+│   ├── PauseWatch.cs         일시정지 상태(_pauseTime) 추적 → 오버레이 숨김, DebugLog 진단 (5개 훅)
 │   ├── Overlay.cs            uGUI 즉시모드 그리기 (Box/Rgba, 값 캐시)
 │   ├── JudgmentBar.cs        판정바
 │   ├── KeyViewer.cs          키뷰어
@@ -32,10 +33,10 @@ mod/
 │   ├── LambdaTranslator.cs   이중래퍼 람다 번역가 (Fast-Path 캐시 + x64 네이티브 오프셋 스마트 번역)
 │   ├── NativeLambdaScan.cs   람다 기계어에서 소유자 → 대상 필드 로드 찾기 (명령 단위 레지스터 추적, 순수 함수)
 │   ├── X64Decoder.cs         최소 x64 명령 길이 해독기 (NativeLambdaScan용, capstone 대조 시험)
-│   ├── PatchPreflight.cs     패치 적용 전 사전 JIT 검사 (업데이트로 사라진 인터롭 멤버를 쓰는 패치 건너뜀)
+│   ├── PatchPreflight.cs     패치 적용 전 사전 JIT 검사 (외부 도우미 코루틴 MoveNext() 포함, 사라진 인터롭 멤버 패치 건너뜀)
 │   ├── PatchSignatureCheck.cs 패치 인자 ↔ 훅 대상 시그니처 대조, 오버로드·바뀐 시그니처 고르기 (순수 리플렉션)
 │   ├── ModLog.cs             작업 스레드 로그 버퍼 (메인 스레드에서 출력)
-│   └── UpdateGuard.cs        Steam 빌드 ID 검증 및 Unity 내부 예외 포워딩
+│   └── UpdateGuard.cs        Steam 빌드 ID·PE 타임스탬프 검증 및 Unity 내부 예외 포워딩
 ├── Loaders/
 │   ├── BmsParser.cs          BPM, 마지막 노트 끝 시각, #TITLE/#ARTIST
 │   ├── SxtgBmsConverter.cs   sxtg2 채널 → 게임 채널, 3자리 값 정규화
@@ -77,9 +78,9 @@ OnLateUpdate (Renewal_Play 또는 마라톤 결과 배너 표시 중일 때만)
   ├─ NoteEffects.OnFrame()        렌더러 스크롤 배율 1번 읽기 (히든/페이드용)
   ├─ CustomMarathon.Update(now)   결과 화면 Esc / 자동 진행 (v2.3.5: 오버레이와 무관하게 먼저 실행)
   ├─ Overlay.Begin()              캔버스 생존·화면 크기·배율은 30프레임마다만 조회
+  ├─ KeyViewer.Draw()             고정 35 Image 풀(선행 그려 판정바 틱 증감에 의한 인덱스 이동 방지)
   ├─ JudgmentBar.Draw(now)
   ├─ CustomMarathon.Draw(now)
-  ├─ KeyViewer.Draw()
   └─ Overlay.End()                안 그린 풀 객체 숨기기, 순서 바뀐 프레임만 재정렬
 ```
 

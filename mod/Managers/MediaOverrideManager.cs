@@ -3,10 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using MelonLoader;
 using UnityEngine;
-using UnityEngine.UI;
 using UnityEngine.Video;
-using Il2Cpp;
-using Il2CppSixtarGate.Play;
 using SixtarGateMod.Loaders;
 using SixtarGateMod.Models;
 
@@ -180,6 +177,11 @@ public static class MediaOverrideManager
                     return (ok, w, h, rgba, raw: ok ? null : file);
                 });
                 while (!decode.IsCompleted) yield return null;
+                if (decode.IsFaulted)
+                {
+                    var ex = decode.Exception?.GetBaseException();
+                    Core.DebugLog($"{LOG_PREFIX} 비동기 자켓 해독 실패 ({album.Title}): {ex?.Message}");
+                }
 
                 // 비동기 해독 도중 동기 경로(플레이 씬 등)가 먼저 캐시를 채웠으면 중복 GPU 텍스처를 만들지 않는다.
                 if (TryCached(key, out var already))

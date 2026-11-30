@@ -14,7 +14,7 @@ using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using SixtarGateMod.Managers;
 using SixtarGateMod.Features;
 
-[assembly: MelonInfo(typeof(SixtarGateMod.Core), "SixtarGateMod", "2.4.2", "화영왕 (Hwa-young-wang)")]
+[assembly: MelonInfo(typeof(SixtarGateMod.Core), "SixtarGateMod", "2.4.3", "화영왕 (Hwa-young-wang)")]
 [assembly: MelonGame("Lyrebird Studio", "Sixtar Gate STARTRAIL")]
 // OnInitializeMelon calls PatchAll itself; without this MelonLoader auto-patches too and every hook runs twice.
 [assembly: HarmonyDontPatchAll]
@@ -153,9 +153,10 @@ public class Core : MelonMod
             }
             _overlayIdle = false;
             if (!Overlay.Begin()) return;
+            // KeyViewer(고정 35 Image 풀)를 먼저 그려 JudgmentBar 틱 추가/만료가 풀 인덱스를 밀어 캐시를 무효화하지 않게 한다.
+            KeyViewer.Draw();
             JudgmentBar.Draw(now);
             CustomMarathon.Draw(now);
-            KeyViewer.Draw();
             Overlay.End();
         }
         catch (Exception ex)
@@ -234,7 +235,7 @@ public class Core : MelonMod
     public static class RhythmGameUtils_GetSelectableCategoty_Patch
     {
         public static MethodBase? TargetMethod()
-            => PatchResilience.ResolveMethod(typeof(RhythmGameUtils), "GetSelectableCategoty", "GetSelectableCategory");
+            => PatchResilience.ResolveMethod(typeof(RhythmGameUtils), Type.EmptyTypes, "GetSelectableCategoty", "GetSelectableCategory");
 
         public static void Postfix(ref Il2CppStringArray __result)
         {
@@ -354,6 +355,7 @@ public class Core : MelonMod
                 CustomTrackManager.CurrentSelectedAlbum = null;
                 Melon<Core>.Logger.Msg($"[CustomChart] 일반 곡 선택 ({track?.DisplayName}), 커스텀 모드 꺼짐");
             }
+            ModConfig.ReloadIfChanged();
             if (track != null) CustomMarathon.OnPlayStarting(track, level, playStyle, IsCustomTrackActive);
         }
     }
