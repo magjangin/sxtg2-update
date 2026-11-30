@@ -1,6 +1,6 @@
-# 현재 상태 (2026-11-30, v2.4.2)
+# 현재 상태 (2026-11-30, v2.4.3)
 
-게임 Steam Build `26945073`(`Release 1 (1028)`, 커스텀 곡 플레이~결과 화면 실기 검증), MelonLoader 0.7.3, 패치 클래스 123개(`[Harmony] 패치 123개 모두 적용 완료`). 시작 로그의 `[UpdateGuard] 게임 빌드 … (실기 검증된 빌드)`로 빌드 확인.
+게임 Steam Build `26945073`(`Release 1 (1028)`, 커스텀 곡 플레이~결과 화면 실기 검증), MelonLoader 0.7.3, 정적 패치 클래스 123개 + 동적 훅 2개 = 125개(`[Harmony] 패치 123개 모두 적용 완료`). 시작 로그의 `[UpdateGuard] 게임 빌드 … (실기 검증된 빌드)`로 빌드 확인.
 
 ## 기능별 상태
 
@@ -87,7 +87,8 @@
 
 45. 심층 엣지 케이스 가드·BMS 극소 BPM 방어·v2.4.1 (2026-11-27, [상세](03-development/REVIEW_2026-11-27.md)): **내성·안정성** `BmsParser` `BuildTimeMapper`의 0/극소 BPM 이벤트(0 나누기 및 Infinity 오염) 원천 방어 및 희소/비정상 마디 인덱스 초과 예외 `Math.Clamp` 가드 추가, `CustomMarathon` 자동 진행 호출 실패 시 예외 가드 및 상태 플래그 복구. **검증:** Release/Debug 빌드 경고/오류 0, xUnit 113건, bodycheck·sigcheck(통과 114·오류 0) 통과. 실기는 미실행.
 46. 일시정지 판정바 숨김·종료 무크래시·PngDecoder 예외 가드·v2.4.2 (2026-11-28): **버그 수정** 일시정지 중 판정바/키뷰어 숨김(`Marshal`로 `_pauseTime` 직접 감지), 커스텀 곡 재생 중 게임 종료 시 FMOD 해제 크래시 방지(`ForgetAll`), `PngDecoder` 압축 해제 시 `IOException` 방어. **검증:** Release/Debug 빌드 경고/오류 0, xUnit 114건, bodycheck·sigcheck 통과.
-47. Steam 빌드 `26945073`(`Release 1 (1028)`) 업데이트 검증 및 `UpdateGuard` 등록 (2026-11-30): `check_update.ps1`(메타데이터 차이 0·`slices/` 425/425 동일)·`tools/sigcheck`(통과 119·오류 0·경고 0·대체 해석 0) 통과 확인, 커스텀 곡 `il vento d'oro`(`AutoPlay=True`)를 `Renewal_Play` → `Result`까지 예외 0건(`Player.log`·`Latest.log`)으로 실기 완주하고 `UpdateGuard.VerifiedBuilds`/`VerifiedGameAssemblySizes`에 등록 완료.
+47. Steam 빌드 `26945073`(`Release 1 (1028)`) 업데이트 검증 및 `UpdateGuard` 등록 (2026-11-30): `check_update.ps1`(메타데이터 차이 0·`slices/` 425/425 동일)·`tools/sigcheck`(통과 119·오류 0·경고 0·대체 해석 0) 통과 확인, 커스텀 곡 `il vento d'oro`(`AutoPlay=True`)를 `Renewal_Play` → `Result`까지 예외 0건(`Player.log`·`Latest.log`)으로 실기 완주하고 `UpdateGuard.VerifiedBuilds`에 등록 완료.
+48. 전 파일 감사·성능·업데이트 내성 보강·v2.4.3 (2026-11-30): **수정/성능** `Core.OnLateUpdate`에서 `KeyViewer.Draw()`를 `JudgmentBar.Draw(now)`보다 먼저 그려 키뷰어 35개 `Image` 풀 인덱스 흔들림 제거, `GotoPlayScene` Prefix에서 `ModConfig.ReloadIfChanged()` 호출로 `CustomMarathon=1` 즉시 반영, `CustomNoteSkin` 핫리로드 시 이전 `Sprite`/`Texture2D` 파괴 및 `HwaStamp.FoldFiles` 적용·부팅 스탬프 스냅샷, `CustomMarathon` 자동 전환 실패 시 1회 경고 후 중단, `PauseWatch` `_processorObj` 관리 참조 보관 및 `[Pause]` 로그 `DebugLog` 게이트, `NoteEffects` `SetNotePatches(false)` `finally` 해제 보장, `MediaOverrideManager` fault 태스크 `Exception` 관측, `JudgmentBar` `MakeSprite` 예외 시 `tex` 파괴, `SxtgBmsConverter.Lcm` 오버플로 시 `MaxResolution`(3072) 반환. **업데이트 내성/도구** `UpdateGuard` PE `TimeDateStamp` 대조(`26455233` vs `26945073`), 오타 허용 `ResolveMethod` 5곳 `paramTypes` 명시, `PatchPreflight` 외부 도우미 코루틴 `MoveNext()` 검사, `HOOK_TABLE.md` 125개(`PauseWatch.cs` 5개 추가·`OnTickEvent`/`Resume` 교정, `icf_check.py` 125/125), `tools/release.ps1` `Release 1 (1028)` 정규식 수정, 죽은 코드/미사용 `using`/`.gitignore` 정리. **검증:** Release 빌드(경고/오류 0), xUnit 115건, `tools/bodycheck`(`--self-test` 포함), `tools/sigcheck`, `icf_check.py` 통과.
 
 ## 알려진 한계
 

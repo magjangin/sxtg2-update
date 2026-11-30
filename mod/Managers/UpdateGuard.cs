@@ -31,13 +31,14 @@ public static class UpdateGuard
     };
 
     /// <summary>
-    /// 검증된 빌드의 GameAssembly.dll 크기(바이트). .acf의 buildid는 DepotDownloader 설치나 업데이트 차단용 수정으로
-    /// 실제 바이너리와 어긋날 수 있어 크기로 한 번 더 확인한다. 크기 기록이 없는 빌드(26218612)는 .acf만 믿는다.
+    /// 검증된 빌드의 GameAssembly.dll 크기(바이트)와 PE TimeDateStamp. .acf의 buildid는 DepotDownloader 설치나
+    /// 업데이트 차단용 수정으로 실제 바이너리와 어긋날 수 있고, 빌드 26455233·26945073처럼 크기가 같은 빌드도 있어
+    /// PE TimeDateStamp를 함께 대조한다. 기록이 없는 빌드(26218612)는 .acf만 믿는다.
     /// </summary>
-    private static readonly Dictionary<string, long> VerifiedGameAssemblySizes = new(StringComparer.Ordinal)
+    private static readonly Dictionary<string, (long Size, string Stamp)> VerifiedGameAssemblies = new(StringComparer.Ordinal)
     {
-        ["26455233"] = 64_716_288,
-        ["26945073"] = 64_716_288,
+        ["26455233"] = (64_716_288, "6AEC46B0"),
+        ["26945073"] = (64_716_288, "6B080821"),
     };
 
     private const int MaxForwardedMessages = 30;
@@ -258,31 +259,41 @@ public static class UpdateGuard
             string? steamapps = Directory.GetParent(gameRoot)?.Parent?.FullName;
             string acf = steamapps == null ? "" : Path.Combine(steamapps, $"appmanifest_{SteamAppId}.acf");
             var ga = new FileInfo(Path.Combine(gameRoot, "GameAssembly.dll"));
-            gaInfo = ga.Exists ? $"GameAssembly {ga.Length:N0}바이트, {ga.LastWriteTime:yyyy-MM-dd HH:mm}" : "GameAssembly 없음";
-            string? sizeMatch = null;
-            if (ga.Exists)
-                foreach (var kv in VerifiedGameAssemblySizes)
-                    if (kv.Value == ga.Length) sizeMatch = kv.Key;
+            string gaStamp = ga.Exists ? BuildFingerprint.PeTimestamp(ReadHead(ga.FullName, 0x1000)) : "?";
+            gaInfo = ga.Exists ? $"GameAssembly {ga.Length:N0}바이트, PE {gaStamp}, {ga.LastWriteTime:yyyy-MM-dd HH:mm}" : "GameAssembly 없음";
+            string? binaryMatch = null;
+            if (ga.Exists && gaStamp != "?")
+            {
+                foreach (var kv in VerifiedGameAssemblies)
+                {
+                    if (kv.Value.Size == ga.Length && string.Equals(kv.Value.Stamp, gaStamp, StringComparison.OrdinalIgnoreCase))
+                    {
+                        binaryMatch = kv.Key;
+                        break;
+                    }
+                }
+            }
 
             if (!File.Exists(acf))
             {
-                // DepotDownloader 등 매니페스트 없는 설치: 바이너리 크기로만 판별
-                CurrentBuildId = sizeMatch;
-                gaInfo = $"Steam 매니페스트 없음 → GameAssembly 크기로 판별, {gaInfo}";
+                // DepotDownloader 등 매니페스트 없는 설치: 바이너리 크기·PE TimeDateStamp로 판별
+                CurrentBuildId = binaryMatch;
+                gaInfo = $"Steam 매니페스트 없음 → GameAssembly 크기·PE로 판별, {gaInfo}";
                 return gaInfo;
             }
 
             var m = Regex.Match(File.ReadAllText(acf), "\"buildid\"\\s+\"(\\d+)\"");
             CurrentBuildId = m.Success ? m.Groups[1].Value : null;
 
-            // .acf가 검증된 빌드라고 해도 바이너리 크기가 기록과 다르면 실제로는 다른 빌드
+            // .acf가 검증된 빌드라고 해도 바이너리 크기나 PE TimeDateStamp가 기록과 다르면 실제로는 다른 빌드
             if (CurrentBuildId != null && ga.Exists
-                && VerifiedGameAssemblySizes.TryGetValue(CurrentBuildId, out long expected) && expected != ga.Length)
+                && VerifiedGameAssemblies.TryGetValue(CurrentBuildId, out var expected)
+                && (expected.Size != ga.Length || (gaStamp != "?" && !string.Equals(expected.Stamp, gaStamp, StringComparison.OrdinalIgnoreCase))))
             {
                 Melon<Core>.Logger.Warning(
-                    $"{LOG_PREFIX} 매니페스트는 빌드 {CurrentBuildId}인데 GameAssembly 크기가 기록({expected:N0}바이트)과 다름 ({gaInfo}). " +
+                    $"{LOG_PREFIX} 매니페스트는 빌드 {CurrentBuildId}인데 GameAssembly가 기록({expected.Size:N0}바이트, PE {expected.Stamp})과 다름 ({gaInfo}). " +
                     "매니페스트를 고쳤거나 게임 파일이 바뀐 것입니다.");
-                CurrentBuildId = sizeMatch ?? CurrentBuildId + "?"; // "?"를 붙여 검증 목록과 안 맞게 함
+                CurrentBuildId = binaryMatch ?? CurrentBuildId + "?"; // "?"를 붙여 검증 목록과 안 맞게 함
             }
         }
         catch (Exception ex)

@@ -42,9 +42,13 @@ public static class CustomNoteSkin
         try
         {
             Directory.CreateDirectory(FolderPath);
-            string[] files = Directory.GetFiles(FolderPath, "*.png");
-            if (files.Length > 0)
+            var fileInfos = new DirectoryInfo(FolderPath).GetFiles("*.png");
+            _lastNotesStamp = HwaStamp.FoldFiles(fileInfos);
+            if (fileInfos.Length > 0)
+            {
+                string[] files = Array.ConvertAll(fileInfos, f => f.FullName);
                 _decode = System.Threading.Tasks.Task.Run(() => DecodeAll(files));
+            }
         }
         catch (Exception ex)
         {
@@ -78,17 +82,7 @@ public static class CustomNoteSkin
     private static long ComputeFolderStamp(string folder)
     {
         if (!Directory.Exists(folder)) return 0;
-        try
-        {
-            var files = Directory.GetFiles(folder, "*.png");
-            long sum = files.Length;
-            foreach (var f in files)
-            {
-                var fi = new FileInfo(f);
-                sum = sum * 31 + fi.Length + fi.LastWriteTimeUtc.Ticks;
-            }
-            return sum;
-        }
+        try { return HwaStamp.FoldFiles(new DirectoryInfo(folder).EnumerateFiles("*.png")); }
         catch { return 0; }
     }
 
@@ -102,12 +96,25 @@ public static class CustomNoteSkin
         if (ModConfig.CustomNotes && !ModConfig.RandomNoteSkin)
         {
             long stamp = ComputeFolderStamp(FolderPath);
-            if (!_loaded || stamp != _lastNotesStamp)
+            bool changed = stamp != _lastNotesStamp;
+            if (!_loaded || changed)
             {
                 _lastNotesStamp = stamp;
-                EnsureLoaded(forceReload: _loaded);
+                EnsureLoaded(forceReload: _loaded || changed);
             }
         }
+    }
+
+    private static void ClearLoadedSprites()
+    {
+        foreach (var s in Sprites.Values)
+        {
+            if (s == null) continue;
+            var t = s.texture;
+            UnityEngine.Object.Destroy(s);
+            if (t != null) UnityEngine.Object.Destroy(t);
+        }
+        Sprites.Clear();
     }
 
     /// <summary>해독해 둔 PNG를 스프라이트로 올린다(메인 스레드). forceReload 시 폴더를 다시 읽음. 스프라이트가 하나라도 있으면 true.</summary>
@@ -124,13 +131,18 @@ public static class CustomNoteSkin
             try { items = decode.Result; }
             catch (Exception) { /* 백그라운드 해독 태스크 실패 시 아래에서 빈 목록으로 안전 폴백 */ }
         }
-        else if (Directory.Exists(FolderPath))
+        else
         {
-            try { items = DecodeAll(Directory.GetFiles(FolderPath, "*.png")); }
-            catch (Exception) { /* 파일 I/O 실패 시 아래에서 기존 스프라이트 유지 */ }
+            if (decode is { IsFaulted: true }) _ = decode.Exception;
+            if (Directory.Exists(FolderPath))
+            {
+                try { items = DecodeAll(Directory.GetFiles(FolderPath, "*.png")); }
+                catch (Exception) { /* 파일 I/O 실패 시 아래에서 기존 스프라이트 유지 */ }
+            }
         }
 
         if (items == null) return Sprites.Count > 0;
+        if (forceReload) ClearLoadedSprites();
         try
         {
             foreach (var d in items)
@@ -174,7 +186,7 @@ public static class CustomNoteSkin
     public static class StartrailPatternRenderer_GetNoteObejct_Patch
     {
         public static MethodBase? TargetMethod()
-            => PatchResilience.ResolveMethod(typeof(StartrailPatternRenderer), "GetNoteObejct", "GetNoteObject");
+            => PatchResilience.ResolveMethod(typeof(StartrailPatternRenderer), new[] { typeof(LaneIndex), typeof(Transform) }, "GetNoteObejct", "GetNoteObject");
 
         public static void Postfix(StartrailPatternRenderer __instance, LaneIndex index, NoteObject __result)
         {

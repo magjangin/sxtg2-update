@@ -1,6 +1,6 @@
 # 판정바와 키뷰어 오버레이
 
-코드: `Features/Overlay.cs`, `JudgmentBar.cs`, `KeyViewer.cs`, `CustomMarathon.Draw`
+코드: `Features/Overlay.cs`, `JudgmentBar.cs`, `KeyViewer.cs`, `PauseWatch.cs`, `CustomMarathon.Draw`
 
 ## 왜 uGUI인가
 
@@ -32,13 +32,13 @@ Overlay.End()             이번에 안 쓴 풀 객체 숨기기, 그리기 순�
 | 외곽선 | 풀 객체가 외곽선 없음 → 있음으로 재사용될 때도 `effectColor` 알파를 갱신(v2.3.5) |
 | 마라톤 배너 글자 | 남은 초가 바뀔 때만 다시 만듦 |
 
-**그리기 순서가 왜 중요한가:** 풀 객체를 호출 순서대로 재사용하면 형제 순서(=렌더 순서)와 어긋나서, 나중에 생긴 반투명 키 상자가 키 글자를 덮어 글자가 회색↔흰색으로 깜빡였습니다.
+**그리기 순서가 왜 중요한가:** 풀 객체를 호출 순서대로 재사용하면 형제 순서(=렌더 순서)와 어긋나서, 나중에 생긴 반투명 키 상자가 키 글자를 덮어 글자가 회색↔흰색으로 깜빡였습니다. 또한 `Core.OnLateUpdate`에서 `KeyViewer.Draw()`(고정 35개 `Image` 풀)를 `JudgmentBar.Draw(now)`보다 먼저 그려 판정바 틱 추가/만료가 키뷰어 풀 인덱스와 캐시를 밀지 않도록 합니다(v2.4.3).
 
 ## 판정바
 
 - 판정은 `JudgeProcessor.OnNoteJudged` 구독으로 받습니다. 롱노트는 머리 틱(`TickJudgeList.Count == 1`)만 씁니다.
 - 판정 범위는 세션 시작 때 `JudgeRange._timings`에서 읽습니다(기본 36/85/136/187ms).
-- 점은 1.5초 동안 서서히 사라집니다. 지난 점은 앞에서부터 잘라 냅니다(시간 순으로 쌓이므로).
+- 점은 1.5초 동안 서서히 사라집니다. 만료 틱은 활성 인덱스를 전진시키고 16개 이상 쌓였을 때 일괄 정리하며(`Array.Copy` 최소화), `Overlay.MakeSprite(tex)` 실패 시 `Texture2D`를 즉시 파괴합니다.
 
 ## 키뷰어
 
@@ -50,4 +50,4 @@ Overlay.End()             이번에 안 쓴 풀 객체 숨기기, 그리기 순�
 
 ## 숨기기
 
-`OnSceneWasLoaded`에서 씬이 `Renewal_Play`가 아니면 `PlayAssist.EndPlay()` → `Overlay.HideAll()`로 풀 객체를 즉시 비활성화하고, 마라톤 결과 배너도 없을 때는 `OnLateUpdate` 초입에서 바로 반환해 비플레이 씬에서 IL2CPP 호출이 일어나지 않습니다. 마라톤 결과 화면에서 Esc로 중단할 때도 `Overlay.HideAll()`을 불러 배너를 즉시 내립니다.
+`OnSceneWasLoaded`에서 씬이 `Renewal_Play`가 아니면 `PlayAssist.EndPlay()` → `Overlay.HideAll()`로 풀 객체를 즉시 비활성화하고, 마라톤 결과 배너도 없을 때는 `OnLateUpdate` 초입에서 바로 반환해 비플레이 씬에서 IL2CPP 호출이 일어나지 않습니다. 마라톤 결과 화면에서 Esc로 중단할 때도 `Overlay.HideAll()`을 불러 배너를 즉시 내립니다. 일시정지 메뉴가 열려 있는 동안(`PauseWatch.IsPaused`, `CommonPauseProcessor._pauseTime >= 0`)에도 판정바·키뷰어를 숨겨 메뉴를 가리지 않습니다(`_processorObj` 관리 참조 보관으로 조기 GC 방지).

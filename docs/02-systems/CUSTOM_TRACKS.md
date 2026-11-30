@@ -84,4 +84,5 @@ category == "CUSTOM" ?
 - 표시 이름에 `(Custom 1-Note)` (빈 hwa 폴더용 시험 곡)
 
 판별되면 `Core.IsCustomTrackActive = true`, `CustomTrackManager.CurrentSelectedAlbum` = 그 앨범.
+`GotoPlayScene` Prefix에서 `CustomMarathon.OnPlayStarting` 직전에 `ModConfig.ReloadIfChanged()`를 호출하므로 `config.txt`의 `CustomMarathon` 변경이 다음 곡부터 즉시 반영됩니다.
 `GotoMusicSelect` Postfix에서 둘 다 해제합니다(마라톤으로 다음 곡에 넘어갈 때는 유지).

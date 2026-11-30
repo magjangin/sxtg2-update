@@ -2,6 +2,27 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.4.3] - 2026-11-30
+
+### 버그 수정·성능
+- `Core`: `Overlay.Begin()` 이후 `KeyViewer.Draw()`를 `JudgmentBar.Draw(now)`보다 먼저 그려 판정바 틱 추가/만료가 키뷰어 35개 `Image` 풀 인덱스와 캐시를 흔들지 않도록 수정.
+- `Core`: `SixtarGlobal.GotoPlayScene` Prefix에서 `CustomMarathon.OnPlayStarting` 직전에 `ModConfig.ReloadIfChanged()`를 호출해 `config.txt`의 `CustomMarathon=1` 수정이 다음 곡부터 즉시 반영되도록 수정.
+- `CustomNoteSkin`: `EnsureLoaded(forceReload: true)` 시 이전 `Sprite`/`Texture2D`를 파괴하고 `Sprites`를 비워 삭제된 PNG 잔존·GPU 텍스처 누수 차단, `ComputeFolderStamp`를 `HwaStamp.FoldFiles`로 교체해 파일명 포함 감지, `Initialize()`에서 부팅 스탬프를 스냅샷해 부팅~첫 플레이 사이 수정도 `PrepareForPlay()`에서 감지.
+- `CustomMarathon`: 결과 화면 자동 전환(`GotoMusicSelect()`) 실패 시 1회 경고 후 자동 전환을 멈춰 프레임당 재시도/로그 폭주 차단(수동 Enter/Esc 전환은 유지).
+- `PauseWatch`: `CommonPauseProcessor? _processorObj` 관리 참조를 함께 보관(`Reset()` 시 해제)해 Boehm GC 조기 회수 방지, 진단 로그(`[Pause]`)를 `ModConfig.DebugLog` 뒤로 게이트.
+- `NoteEffects`: `SetNotePatches(false)`의 `Unpatch` 실패 시에도 `finally`에서 `_notePatchesActive = false` 보장.
+- `MediaOverrideManager`: 비동기 자켓 디코드 태스크 fault 시 `decode.Exception`을 관측해 파이널라이저 미관측 예외 차단.
+- `JudgmentBar`: `Overlay.MakeSprite(tex)` 예외 시 생성한 `Texture2D` 파괴로 GPU 텍스처 누수 차단.
+- `SxtgBmsConverter`: `Lcm` 오버플로(`> 1_000_000`) 시 이전 값 `a` 대신 `MaxResolution`(`3072`)을 반환하도록 수정.
+
+### 업데이트 내성·도구·정리
+- `UpdateGuard`: `GameAssembly.dll` 크기(`64_716_288`)와 함께 PE `TimeDateStamp`(`26455233`=`6AEC46B0`, `26945073`=`6B080821`)를 대조해 동일 크기 빌드 구별.
+- 오타 허용 `ResolveMethod` 5곳(`RhythmGameUtils.GetSelectableCategoty`, `StartrailPatternRenderer.GetNoteObejct`, `UnitySessionLegacyConnector.ReqeustSessionPlayingCount`, `UnitySessionProcessor.InitailizeViewItem`, `AchievementModule.UnlockReqeustAchievement`)에 `paramTypes` 명시.
+- `PatchPreflight`: 패치 메서드에서 호출된 외부 도우미 클래스의 코루틴(`IEnumerator`) 상태 머신 `MoveNext()`도 큐에 넣어 사전 JIT·토큰 검사.
+- `tools/release.ps1`: `AGENTS.md` Steam Build ID 정규식을 `Release 1 (1028)` 형식까지 매칭되도록 수정.
+- `HOOK_TABLE.md`: `PauseWatch.cs` 5개 훅 추가(정적 123 + 동적 2 = 총 125개) 및 `OnTickEvent`(`Prefix/Finalizer`)·`Resume(float, SoundChannel)` 표기 수정(`icf_check.py` 125/125 전수 검사).
+- 정리: 미사용 `PatchResilience.IsApplied` 및 `FindClosureMethod` 오버로드 3개, `MediaOverrideManager.cs`·`CustomTrackManager.cs` 미사용 `using` 제거, `.gitignore` 보강, `SxtgBmsConverter` `Lcm` 오버플로 단위 테스트 추가.
+
 ## [2.4.2] - 2026-11-28
 
 ### 버그 수정
