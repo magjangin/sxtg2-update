@@ -49,7 +49,7 @@ dotnet run --project tools/bodycheck -c Release -- --interop "<게임>\MelonLoad
 게임 DLL이 있어야 빌드되므로 GitHub Actions가 아니라 게임이 설치된 PC에서 실행합니다.
 
 ```powershell
-.\tools\release.ps1            # 버전 일치 확인 → Release 빌드 → 단위 테스트 → sigcheck → dist\SixtarGateMod-v<버전>.zip + 노트 초안
+.\tools\release.ps1            # 버전 일치 확인 → Release 빌드 → 단위 테스트 → sigcheck → dist\SixtarGateMod.dll + 노트 초안
 .\tools\release.ps1 -Publish   # 위 + main = origin/main·깨끗한 트리 확인 → 태그 v<버전> 푸시 → gh release create
 ```
 
