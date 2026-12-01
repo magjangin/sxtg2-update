@@ -82,4 +82,15 @@ public class HwaStampTests : IDisposable
         var names = HwaStamp.SortedSubDirs(new DirectoryInfo(_dir)).Select(d => d.Name).ToArray();
         Assert.Equal(new[] { "a song", "B song" }, names);
     }
+
+    [Fact]
+    public void EmptyRoot_AndRootFileChanges_AreHandled()
+    {
+        string emptyDir = Path.Combine(_dir, "empty_root");
+        Directory.CreateDirectory(emptyDir);
+        long s0 = HwaStamp.Compute(emptyDir);
+        File.WriteAllText(Path.Combine(emptyDir, "chart.bms"), "#BPM 140");
+        long s1 = HwaStamp.Compute(emptyDir);
+        Assert.NotEqual(s0, s1);
+    }
 }

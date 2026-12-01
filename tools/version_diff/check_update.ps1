@@ -39,18 +39,28 @@ $metaFile = Get-ChildItem -Path $Game -Directory -Filter "*_Data" -ErrorAction S
     Where-Object { Test-Path $_ } | Select-Object -First 1
 if ($metaFile) { Write-Host "global-metadata.dat: $((Get-Item $metaFile).LastWriteTime)" }
 
-if (-not (Test-Path $tool)) {
+$toolSrc = Join-Path $PSScriptRoot "Program.cs"
+$toolCsproj = Join-Path $PSScriptRoot "dumpdiff.csproj"
+$needsBuild = -not (Test-Path $tool) -or
+    ((Get-Item $toolSrc).LastWriteTimeUtc -gt (Get-Item $tool).LastWriteTimeUtc) -or
+    ((Get-Item $toolCsproj).LastWriteTimeUtc -gt (Get-Item $tool).LastWriteTimeUtc)
+if ($needsBuild) {
     Write-Host "dumpdiff 빌드 중..."
     $dotnet = (Get-Command dotnet -ErrorAction SilentlyContinue).Source
     if (-not $dotnet) { $dotnet = "C:\Program Files\dotnet\dotnet.EXE" }
-    & $dotnet build (Join-Path $PSScriptRoot "dumpdiff.csproj") -o (Join-Path $PSScriptRoot "bin") -v q | Out-Null
+    & $dotnet build $toolCsproj -o (Join-Path $PSScriptRoot "bin") -v q | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "dumpdiff 빌드 실패" }
 }
 
-& $tool $baseline (Join-Path $work "old.txt") | Out-Null
-& $tool $current  (Join-Path $work "new.txt") | Out-Null
-$old = Get-Content (Join-Path $work "old.txt")
-$new = Get-Content (Join-Path $work "new.txt")
+$oldFile = Join-Path $work "old.txt"
+$newFile = Join-Path $work "new.txt"
+Remove-Item $oldFile, $newFile -Force -ErrorAction SilentlyContinue
+& $tool $baseline $oldFile | Out-Null
+if ($LASTEXITCODE -ne 0) { throw "dumpdiff baseline 실패 (종료 코드 $LASTEXITCODE)" }
+& $tool $current $newFile | Out-Null
+if ($LASTEXITCODE -ne 0) { throw "dumpdiff current 실패 (종료 코드 $LASTEXITCODE)" }
+$old = @(Get-Content $oldFile)
+$new = @(Get-Content $newFile)
 $diff = @(Compare-Object $old $new)
 Write-Host ""
 Write-Host "[1] 메타데이터 비교: 차이 $($diff.Count)줄 (<= 이전에만, => 새 빌드에만)"
@@ -77,12 +87,14 @@ if ($diff.Count -gt 0) {
 
 $py = Get-Command python -ErrorAction SilentlyContinue
 $slices = Join-Path $Repo "slices"
+$stepWarn = @()
 if ($py -and (Test-Path $slices)) {
     Write-Host ""
     Write-Host "[3] slices/ 함수 바이트 비교:"
     $prevEap = $ErrorActionPreference; $ErrorActionPreference = "Continue"
     try { & python -I (Join-Path $PSScriptRoot "slicecmp.py") $slices (Join-Path $Game "GameAssembly.dll") }
     finally { $ErrorActionPreference = $prevEap }
+    if ($LASTEXITCODE -ne 0) { $stepWarn += "slices 비교 실패($LASTEXITCODE)" }
 }
 
 if ($py -and $ScriptJson) {
@@ -91,7 +103,10 @@ if ($py -and $ScriptJson) {
     $prevEap = $ErrorActionPreference; $ErrorActionPreference = "Continue"
     try { & python -I (Join-Path $PSScriptRoot "icf_check.py") $ScriptJson (Join-Path $Repo "docs\02-systems\HOOK_TABLE.md") }
     finally { $ErrorActionPreference = $prevEap }
-    if ($LASTEXITCODE -ne 0) { Write-Host "    ICF가 늘어난 대상이 있습니다. 그 패치는 다른 함수까지 건드리니 대상을 바꾸세요." }
+    if ($LASTEXITCODE -ne 0) {
+        $stepWarn += "ICF 증가 대상 있음"
+        Write-Host "    ICF가 늘어난 대상이 있습니다. 그 패치는 다른 함수까지 건드리니 대상을 바꾸세요."
+    }
 } else {
     Write-Host ""
     Write-Host "[4] ICF 개수 점검 생략: 새 빌드로 Il2CppDumper를 돌린 뒤 -ScriptJson <script.json>을 주세요."
@@ -104,15 +119,22 @@ if (Test-Path $modDll) {
     $dotnet = (Get-Command dotnet -ErrorAction SilentlyContinue).Source
     if (-not $dotnet) { $dotnet = "C:\Program Files\dotnet\dotnet.EXE" }
     $prevEap = $ErrorActionPreference; $ErrorActionPreference = "Continue"
-    try { & $dotnet run --project (Join-Path $Repo "tools\sigcheck\sigcheck.csproj") -v q -- $modDll $Game }
+    try { & $dotnet run --project (Join-Path $Repo "tools\sigcheck\sigcheck.csproj") -c Release -v q -- $modDll $Game }
     finally { $ErrorActionPreference = $prevEap }
-    if ($LASTEXITCODE -eq 1) { Write-Host "    시그니처가 바뀐 훅이 있습니다. 그 패치는 부팅 시 [Harmony/Signature]로 건너뛰어집니다. 패치 인자를 새 시그니처에 맞추세요." }
+    if ($LASTEXITCODE -eq 1) {
+        $stepWarn += "시그니처 불일치(sigcheck 종료 1)"
+        Write-Host "    시그니처가 바뀐 훅이 있습니다. 그 패치는 부팅 시 [Harmony/Signature]로 건너뛰어집니다. 패치 인자를 새 시그니처에 맞추세요."
+    } elseif ($LASTEXITCODE -ne 0) {
+        $stepWarn += "sigcheck 실행 실패($LASTEXITCODE)"
+        Write-Host "    sigcheck 실행 실패(종료 코드 $LASTEXITCODE)."
+    }
 } else {
     Write-Host "[5] 시그니처 대조 생략: 먼저 dotnet build mod/SixtarGateMod.csproj -c Release"
 }
 
 Write-Host ""
-if ($diff.Count -eq 0) { Write-Host "결론: 메타데이터 동일. 그래도 커스텀 곡 1곡을 결과 화면까지 플레이하고 Latest.log의 [UpdateGuard] 경고를 확인하세요." }
+if ($stepWarn.Count -gt 0) { Write-Host "결론: 점검 경고/실패 있음 ($($stepWarn -join '; ')). 상세 출력을 확인하세요." }
+elseif ($diff.Count -eq 0) { Write-Host "결론: 메타데이터 동일. 그래도 커스텀 곡 1곡을 결과 화면까지 플레이하고 Latest.log의 [UpdateGuard] 경고를 확인하세요." }
 else { Write-Host "결론: 메타데이터가 바뀜. [2]의 줄과 docs/02-systems/HOOK_TABLE.md를 대조하세요." }
 
 if ($UpdateBaseline) {

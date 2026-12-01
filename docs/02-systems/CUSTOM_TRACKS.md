@@ -24,7 +24,7 @@
 category == "CUSTOM" ?
   ├─ 아니오 → 원본 실행 (return true)
   └─ 예 → 캐시가 없으면
-           1. GetAllTracks()에서 "Starting Point"를 틀(template)로 고름 (없으면 첫 곡)
+           1. GetAllTracks()에서 "Starting Point"(TrackData) → 첫 TrackData → 첫 곡 순으로 틀(template)을 고름 (대체 시 경고)
            2. CustomTrackManager.CreateCustomTrackList(template)
                 앨범마다 new TrackLoader.TrackData { TrackID, DisplayName, Composer, Category="CUSTOM",
                   DisplayBPM, solarLevels/lunarLevels(=info.txt 난이도), BGAOffset·VisibilityID·UnlockID·

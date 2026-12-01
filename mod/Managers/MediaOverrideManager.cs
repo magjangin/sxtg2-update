@@ -81,7 +81,12 @@ public static class MediaOverrideManager
             return;
         }
         Pending[key] = new List<Action<Sprite>> { onReady };
-        MelonCoroutines.Start(LoadAsync(album, key));
+        try { MelonCoroutines.Start(LoadAsync(album, key)); }
+        catch
+        {
+            Pending.Remove(key);
+            throw;
+        }
     }
 
     /// <summary>Clears failed jacket records so newly fixed image files can be retried after a folder refresh.</summary>
@@ -92,7 +97,12 @@ public static class MediaOverrideManager
     {
         if (_preloading) return;
         _preloading = true;
-        MelonCoroutines.Start(PreloadRoutine(new List<CustomAlbumInfo>(albums)));
+        try { MelonCoroutines.Start(PreloadRoutine(new List<CustomAlbumInfo>(albums))); }
+        catch
+        {
+            _preloading = false;
+            throw;
+        }
     }
 
     private static System.Collections.IEnumerator PreloadRoutine(List<CustomAlbumInfo> albums)
@@ -134,6 +144,7 @@ public static class MediaOverrideManager
     /// </summary>
     public static Texture2D? TextureFromRgba(int w, int h, byte[] rgba)
     {
+        if (w <= 0 || h <= 0 || rgba == null || rgba.Length < (long)w * h * 4) return null;
         if (_rawUploadBroken) return null;
         Texture2D? tex = null;
         try
@@ -169,12 +180,15 @@ public static class MediaOverrideManager
 
             if (path != null)
             {
+                bool tryRaw = !_rawUploadBroken;
                 var decode = System.Threading.Tasks.Task.Run(() =>
                 {
                     byte[] file = File.ReadAllBytes(path);
+                    if (!tryRaw)
+                        return (ok: false, w: 0, h: 0, rgba: Array.Empty<byte>(), raw: (byte[]?)file);
                     bool ok = PngDecoder.TryDecode(file, 1024, out int w, out int h, out byte[] rgba);
-                    // PNG 해독에 실패한 JPG 등은 이미 읽은 바이트를 메인 스레드로 넘겨 디스크 이중 읽기를 막는다.
-                    return (ok, w, h, rgba, raw: ok ? null : file);
+                    // 첫 TextureFromRgba 실패 시에도 디스크를 다시 읽지 않도록 원본 바이트를 넘겨 LoadSpriteFromBytes로 폴백한다.
+                    return (ok, w, h, rgba, raw: (byte[]?)file);
                 });
                 while (!decode.IsCompleted) yield return null;
                 if (decode.IsFaulted)

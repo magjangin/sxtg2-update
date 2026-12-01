@@ -177,8 +177,10 @@ public static class CustomAudioManager
     {
         public static void Prefix(float time, ISoundModule.SoundChannel channel)
         {
-            if (!Streams.TryGetValue(channel, out var s)) return;
-            s.Channel.setPosition((uint)Math.Max(0.0, Math.Floor(time * 1000.0)), TIMEUNIT.MS);
+            if (!float.IsFinite(time) || !Streams.TryGetValue(channel, out var s)) return;
+            uint maxMs = s.LengthSeconds > 0f ? (uint)Math.Min(uint.MaxValue, Math.Floor(s.LengthSeconds * 1000.0)) : uint.MaxValue;
+            uint posMs = (uint)Math.Clamp(Math.Floor(Math.Max(0.0, time) * 1000.0), 0.0, maxMs);
+            s.Channel.setPosition(posMs, TIMEUNIT.MS);
             s.Channel.setPaused(false);
         }
     }
@@ -207,8 +209,12 @@ public static class CustomAudioManager
     {
         public static void Postfix(ISoundModule.SoundChannel channel, ref float __result)
         {
-            if (Streams.TryGetValue(channel, out var s) && s.Channel.getPosition(out uint ms, TIMEUNIT.MS) == RESULT.OK)
+            if (!Streams.TryGetValue(channel, out var s)) return;
+            var res = s.Channel.getPosition(out uint ms, TIMEUNIT.MS);
+            if (res == RESULT.OK)
                 __result = ms / 1000f;
+            else if ((res == RESULT.ERR_INVALID_HANDLE || res == RESULT.ERR_CHANNEL_STOLEN) && s.LengthSeconds > 0f)
+                __result = s.LengthSeconds;
         }
     }
 }

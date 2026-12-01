@@ -8,6 +8,11 @@ using System.IO;
 using System.Linq;
 using SixtarGateMod.Managers;
 
+if (args.Length == 0)
+{
+    Console.Error.WriteLine("사용: dotnet run --project tools/lambdascan -- \"<게임>\\GameAssembly.dll\" [caplens.txt]");
+    return 2;
+}
 var dll = File.ReadAllBytes(args[0]);
 int pe = BitConverter.ToInt32(dll, 0x3C);
 int nsec = BitConverter.ToUInt16(dll, pe + 6);
@@ -16,10 +21,15 @@ int secTab = pe + 24 + optSize;
 ReadOnlySpan<byte> At(int rva) {
     for (int s = 0; s < nsec; s++) {
         int o = secTab + s * 40;
-        int va = BitConverter.ToInt32(dll, o + 12), vs = BitConverter.ToInt32(dll, o + 8), raw = BitConverter.ToInt32(dll, o + 20);
-        if (rva >= va && rva < va + vs) return new ReadOnlySpan<byte>(dll, raw + (rva - va), NativeLambdaScan.DefaultScanBytes);
+        int va = BitConverter.ToInt32(dll, o + 12), vs = BitConverter.ToInt32(dll, o + 8);
+        int rawSize = BitConverter.ToInt32(dll, o + 16), raw = BitConverter.ToInt32(dll, o + 20);
+        int off = rva - va;
+        if (off >= 0 && rva < va + vs && off < rawSize && raw + off < dll.Length) {
+            int len = Math.Min(NativeLambdaScan.DefaultScanBytes, Math.Min(raw + rawSize, dll.Length) - (raw + off));
+            return new ReadOnlySpan<byte>(dll, raw + off, len);
+        }
     }
-    throw new Exception("rva");
+    throw new Exception($"rva 0x{rva:X}");
 }
 int fail = 0;
 void T(string name, int rva, int own, int field, bool strict, NativeLambdaScan.Result want) {
