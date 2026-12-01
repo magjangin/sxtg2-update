@@ -222,10 +222,14 @@ internal static class Program
             else if (SymbolContainsError(model.GetDeclaredSymbol(n))) return true;
         }
         // 멤버 머리(override/base 형식)에서 나는 오류: 바깥 형식의 상속 계층에 못 찾은 형식이 있으면 거른다.
-        var containing = model.GetEnclosingSymbol(d.Location.SourceSpan.Start)?.ContainingType ?? model.GetDeclaredSymbol(anchor) as INamedTypeSymbol;
-        for (var t = containing; t != null; t = t.ContainingType)
-            for (var b = t.BaseType; b != null; b = b.BaseType)
-                if (ContainsError(b)) return true;
+        if (anchor is BaseTypeSyntax or MemberDeclarationSyntax
+            || d.Id is "CS0115" or "CS0508" or "CS0534" or "CS0535" or "CS0539" or "CS0738")
+        {
+            var containing = model.GetEnclosingSymbol(d.Location.SourceSpan.Start)?.ContainingType ?? model.GetDeclaredSymbol(anchor) as INamedTypeSymbol;
+            for (var t = containing; t != null; t = t.ContainingType)
+                for (var b = t.BaseType; b != null; b = b.BaseType)
+                    if (ContainsError(b)) return true;
+        }
         return false;
     }
 

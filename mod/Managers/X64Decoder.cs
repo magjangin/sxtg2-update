@@ -109,7 +109,11 @@ public static class X64Decoder
 
             // ModRM 없는 것
             case 0xC3: insn.Kind = Kind.Ret; break;
-            case 0xCC: case 0x90: case 0x98: case 0x99: case 0xC9: case 0xF4: break;
+            case 0xCC: case 0xF4: break;
+            case 0x90: if (rexB != 0) insn.Writes = (1 << 0) | (1 << 8); break; // 41 90 / 49 90 = xchg r8, rax
+            case 0x98: insn.Writes = 1 << 0; break; // cbw/cwde/cdqe
+            case 0x99: insn.Writes = 1 << 2; break; // cwd/cdq/cqo
+            case 0xC9: insn.Writes = (1 << 4) | (1 << 5); break; // leave -> rsp, rbp
             case 0xC2: imm = 2; insn.Kind = Kind.Ret; break;
             case 0xE8: imm = 4; insn.Kind = Kind.Call; break;
             case 0xE9: imm = 4; insn.Kind = Kind.Jmp; break;
@@ -222,53 +226,56 @@ public static class X64Decoder
         byte op = code[i++];
         int imm = 0;
         bool modrm = true;
-        bool writesReg = false;
+        int writesMask = 0; // bit0: Reg 쓰기, bit1: Rm 쓰기 (Mod==3)
 
         if (op >= 0x80 && op <= 0x8F) { modrm = false; imm = 4; }                          // jcc rel32
         else if (op == 0x77) { modrm = false; }                                             // emms
         else if (op >= 0xC8 && op <= 0xCF) { modrm = false; insn.Writes = 1 << ((op & 7) | (rexB << 3)); } // bswap
-        else if (op == 0x05 || op == 0x0B || op == 0xA2 || op == 0x31) { modrm = false; insn.Writes = op == 0x05 || op == 0x0B ? 0 : 0b1111; }
-        else if (op == 0x38) { if (i >= code.Length) return false; i++; writesReg = true; }  // 0F 38 xx /r
-        else if (op == 0x3A) { if (i >= code.Length) return false; i++; imm = 1; }          // 0F 3A xx /r ib
+        else if (op == 0x05) { modrm = false; insn.Writes = (1 << 1) | (1 << 2) | (1 << 11); } // syscall -> rcx, r11 (+rax)
+        else if (op == 0x0B) { modrm = false; }                                             // ud2
+        else if (op == 0xA2 || op == 0x31) { modrm = false; insn.Writes = 0b1111; }         // cpuid / rdtsc
+        else if (op == 0x38) { if (i >= code.Length) return false; i++; writesMask = 1; }   // 0F 38 xx /r -> reg
+        else if (op == 0x3A) { if (i >= code.Length) return false; i++; imm = 1; writesMask = 2; } // 0F 3A xx /r ib (pextr* 등 reg/rm)
         else if (op == 0x70 || op == 0x71 || op == 0x72 || op == 0x73 || op == 0xC2 || op == 0xC4 || op == 0xC5 || op == 0xC6 || op == 0xBA || op == 0xA4 || op == 0xAC)
+        {
             imm = 1;
+            if (op == 0xC5) writesMask = 1;                                                 // pextrw r32, xmm, imm8
+            else if (op == 0xA4 || op == 0xAC || op == 0xBA) writesMask = 2;                // shld/shrd/bt* r/m
+        }
         else if ((op >= 0x40 && op <= 0x4F) || op == 0xAF || op == 0xB6 || op == 0xB7 || op == 0xBE || op == 0xBF || op == 0xBC || op == 0xBD || op == 0xB8)
-            writesReg = true;                                                                 // cmov/imul/movzx/movsx/bsf/bsr/popcnt
+            writesMask = 1;                                                                 // cmov/imul/movzx/movsx/bsf/bsr/popcnt -> Reg만 쓰기 (소스 Rm 보존)
         else if (op == 0x10 || op == 0x11 || op == 0x12 || op == 0x13 || op == 0x14 || op == 0x15 || op == 0x16 || op == 0x17 ||
                  op == 0x18 || op == 0x1E || op == 0x1F || op == 0x0D || (op >= 0x28 && op <= 0x2F) || (op >= 0x50 && op <= 0x7F) ||
                  (op >= 0x90 && op <= 0x9F) || op == 0xA3 || op == 0xAB || op == 0xB3 || op == 0xBB || op == 0xB0 || op == 0xB1 ||
                  op == 0xC0 || op == 0xC1 || op == 0xD0 || (op >= 0xD1 && op <= 0xFE))
         {
-            // SSE/setcc/bt/xadd 등. 범용 레지스터에 쓰는 것(movd/movq r, xmm = 0F 7E, cvt*2si = 0F 2C/2D, pmovmskb 0F D7,
-            // movmskps 0F 50, setcc 0F 9x)은 보수적으로 reg/rm 둘 다 덮였다고 본다.
-            if (op == 0x7E || op == 0x2C || op == 0x2D || op == 0xD7 || op == 0x50 || (op >= 0x90 && op <= 0x9F) ||
-                op == 0xC0 || op == 0xC1 || op == 0xB0 || op == 0xB1)
-                writesReg = true;
+            if (op == 0x2C || op == 0x2D || op == 0xD7 || op == 0x50) writesMask = 1;       // cvt*2si / pmovmskb / movmsk* -> Reg
+            else if (op == 0x7E || (op >= 0x90 && op <= 0x9F) || op == 0xAB || op == 0xB3 || op == 0xBB) writesMask = 2; // movd/q r/m, setcc r/m, bts/btr/btc r/m
+            else if (op == 0xC0 || op == 0xC1) writesMask = 3;                              // xadd
+            else if (op == 0xB0 || op == 0xB1) { writesMask = 2; insn.Writes |= 1 << 0; }   // cmpxchg -> RAX + r/m
         }
         else return false;
 
         if (modrm)
         {
             if (!ReadModRm(code, ref i, rexR, rexX, rexB, ref insn)) return false;
-            if (writesReg)
-            {
-                insn.Writes |= 1 << insn.Reg;
-                if (insn.Mod == 3) insn.Writes |= 1 << insn.Rm;
-            }
+            if ((writesMask & 1) != 0) insn.Writes |= 1 << insn.Reg;
+            if ((writesMask & 2) != 0 && insn.Mod == 3) insn.Writes |= 1 << insn.Rm;
         }
+        if (op == 0x05) insn.Writes |= 1 << 0;
         i += imm;
         if (i > code.Length) return false;
         insn.Length = i - at;
         return true;
     }
 
-    /// <summary>VEX(C4/C5) — AVX 명령. 범용 레지스터에 쓰는 일은 드묾(vmovd r32 등)이라 보수적으로 reg/rm을 덮었다고 본다.</summary>
+    /// <summary>VEX(C4/C5) — AVX/BMI 명령. 범용 레지스터에 쓰는 명령만 GPR 쓰기를 표시해 XMM/YMM 명령의 오탐 clobber를 막는다.</summary>
     private static bool DecodeVex(ReadOnlySpan<byte> code, int at, int vexAt, ref Insn insn)
     {
         int i = vexAt;
         byte v = code[i++];
         int map = 1;
-        int rexR, rexB;
+        int rexR, rexX = 0, rexB;
         if (v == 0xC5)
         {
             if (i >= code.Length) return false;
@@ -278,7 +285,7 @@ public static class X64Decoder
         else
         {
             if (i + 1 >= code.Length) return false;
-            rexR = (~code[i] >> 7) & 1; rexB = (~code[i] >> 5) & 1;
+            rexR = (~code[i] >> 7) & 1; rexX = (~code[i] >> 6) & 1; rexB = (~code[i] >> 5) & 1;
             map = code[i] & 0x1F;
             i += 2;
         }
@@ -290,12 +297,27 @@ public static class X64Decoder
             insn.Length = i - at;
             return true;
         }
-        if (!ReadModRm(code, ref i, rexR, 0, rexB, ref insn)) return false;
-        if (map == 3 || (map == 1 && (vop == 0x70 || vop == 0xC2 || vop == 0xC4 || vop == 0xC5 || vop == 0xC6)))
-            i += 1; // 0F 3A 계열 및 0F 계열 AVX imm8(vpshuf*/vcmp*/vpinsrw/vpextrw/vshufp*)
+        if (!ReadModRm(code, ref i, rexR, rexX, rexB, ref insn)) return false;
+        if (map == 3 || (map == 1 && (vop == 0x70 || vop == 0x71 || vop == 0x72 || vop == 0x73 || vop == 0xC2 || vop == 0xC4 || vop == 0xC5 || vop == 0xC6)))
+            i += 1; // 0F 3A 계열 및 0F 계열 AVX imm8(vpshuf*/vpsrl*/vpsra*/vpsll*/vcmp*/vpinsrw/vpextrw/vshufp*)
         if (i > code.Length) return false;
-        insn.Writes |= 1 << insn.Reg;
-        if (insn.Mod == 3) insn.Writes |= 1 << insn.Rm;
+
+        if (map == 1)
+        {
+            if (vop == 0x2C || vop == 0x2D || vop == 0x50 || vop == 0xD7 || vop == 0xC5)
+                insn.Writes |= 1 << insn.Reg;
+            else if (vop == 0x7E && insn.Mod == 3)
+                insn.Writes |= 1 << insn.Rm; // vmovd/q r/m, xmm
+        }
+        else if (map == 2 && vop >= 0xF0)
+        {
+            insn.Writes |= 1 << insn.Reg; // BMI1/BMI2 (andn, bls*, bzhi, pext/pdep, mulx, bextr/sarx/shlx/shrx)
+        }
+        else if (map == 3 && ((vop >= 0x14 && vop <= 0x17) || vop == 0xF0))
+        {
+            if (vop == 0xF0) insn.Writes |= 1 << insn.Reg; // rorx
+            else if (insn.Mod == 3) insn.Writes |= 1 << insn.Rm; // vpextrb/w/d/q
+        }
         insn.Length = i - at;
         return true;
     }

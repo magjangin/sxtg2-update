@@ -1,4 +1,4 @@
-# 현재 상태 (2026-11-30, v2.4.3)
+# 현재 상태 (2026-12-01, v2.4.4)
 
 게임 Steam Build `26945073`(`Release 1 (1028)`, 커스텀 곡 플레이~결과 화면 실기 검증), MelonLoader 0.7.3, 정적 패치 클래스 123개 + 동적 훅 2개 = 125개(`[Harmony] 패치 123개 모두 적용 완료`). 시작 로그의 `[UpdateGuard] 게임 빌드 … (실기 검증된 빌드)`로 빌드 확인.
 
@@ -17,7 +17,8 @@
 | AllPerfect | 실기 확인 | 안 누른 롱노트 불빛 버그 수정 (2026-10-30) |
 | MaxScore, 점수 반전 카운트다운 | 실기 미확인 | |
 | 기록 저장 차단 | 실기 확인 | |
-| 판정바 / 키뷰어 | 실기 확인 | 2026-10-30 성능 정리 후 재확인 필요 |
+| 판정바 / 키뷰어 | 실기 확인 | 2026-11-30 KeyViewer 선행 그리기 반영(v2.4.3) |
+| 일시정지 오버레이 숨김 (`PauseWatch.cs`) | 실기 확인 | 2026-11-28~30 빌드 `26945073`에서 Esc/포커스 일시정지 확인 |
 | 노트 속도 카오스, 히든, 페이드 | 실기 미확인 | |
 | 커스텀 노트 스킨 / 랜덤 노트 스킨 | 실기 미확인 | |
 | 마라톤 | 실기 미확인 | |
@@ -25,7 +26,7 @@
 | 전곡·DLC 해금 | 실기 확인 | |
 | 출석 보상 창 자동 표시 끄기 | 실기 확인 | 로그 `[Attendance] Skipped ...` |
 
-## 최근 변경 (2026-10-30 ~ 2026-11-24, `#n` = PR 번호)
+## 최근 변경 (2026-10-30 ~ 2026-12-01, `#n` = PR 번호)
 
 1. **#1** AllPerfect가 안 누른 롱노트 틱에 레인 불빛을 켜던 문제 수정
 2. **#2** README, 성능 정리(오버레이 IL2CPP 호출 제거, 디스크 접근 제거, 차트 캐시), 죽은 훅 제거 (4,217 → 3,746줄)
@@ -89,6 +90,7 @@
 46. 일시정지 판정바 숨김·종료 무크래시·PngDecoder 예외 가드·v2.4.2 (2026-11-28): **버그 수정** 일시정지 중 판정바/키뷰어 숨김(`Marshal`로 `_pauseTime` 직접 감지), 커스텀 곡 재생 중 게임 종료 시 FMOD 해제 크래시 방지(`ForgetAll`), `PngDecoder` 압축 해제 시 `IOException` 방어. **검증:** Release/Debug 빌드 경고/오류 0, xUnit 114건, bodycheck·sigcheck 통과.
 47. Steam 빌드 `26945073`(`Release 1 (1028)`) 업데이트 검증 및 `UpdateGuard` 등록 (2026-11-30): `check_update.ps1`(메타데이터 차이 0·`slices/` 425/425 동일)·`tools/sigcheck`(통과 119·오류 0·경고 0·대체 해석 0) 통과 확인, 커스텀 곡 `il vento d'oro`(`AutoPlay=True`)를 `Renewal_Play` → `Result`까지 예외 0건(`Player.log`·`Latest.log`)으로 실기 완주하고 `UpdateGuard.VerifiedBuilds`에 등록 완료.
 48. 전 파일 감사·성능·업데이트 내성 보강·v2.4.3 (2026-11-30): **수정/성능** `Core.OnLateUpdate`에서 `KeyViewer.Draw()`를 `JudgmentBar.Draw(now)`보다 먼저 그려 키뷰어 35개 `Image` 풀 인덱스 흔들림 제거, `GotoPlayScene` Prefix에서 `ModConfig.ReloadIfChanged()` 호출로 `CustomMarathon=1` 즉시 반영, `CustomNoteSkin` 핫리로드 시 이전 `Sprite`/`Texture2D` 파괴 및 `HwaStamp.FoldFiles` 적용·부팅 스탬프 스냅샷, `CustomMarathon` 자동 전환 실패 시 1회 경고 후 중단, `PauseWatch` `_processorObj` 관리 참조 보관 및 `[Pause]` 로그 `DebugLog` 게이트, `NoteEffects` `SetNotePatches(false)` `finally` 해제 보장, `MediaOverrideManager` fault 태스크 `Exception` 관측, `JudgmentBar` `MakeSprite` 예외 시 `tex` 파괴, `SxtgBmsConverter.Lcm` 오버플로 시 `MaxResolution`(3072) 반환. **업데이트 내성/도구** `UpdateGuard` PE `TimeDateStamp` 대조(`26455233` vs `26945073`), 오타 허용 `ResolveMethod` 5곳 `paramTypes` 명시, `PatchPreflight` 외부 도우미 코루틴 `MoveNext()` 검사, `HOOK_TABLE.md` 125개(`PauseWatch.cs` 5개 추가·`OnTickEvent`/`Resume` 교정, `icf_check.py` 125/125), `tools/release.ps1` `Release 1 (1028)` 정규식 수정, 죽은 코드/미사용 `using`/`.gitignore` 정리. **검증:** Release 빌드(경고/오류 0), xUnit 115건, `tools/bodycheck`(`--self-test` 포함), `tools/sigcheck`, `icf_check.py` 통과.
+49. 1차 전 파일 감사·패치 인프라·업데이트 내성·정적 도구 강화·v2.4.4 (2026-12-01, [상세](03-development/REVIEW_2026-12-01.md)): **안정성/내성** `PatchResilience` `SameNameMethods` 선조회로 0-인자 오버로드 추가 시 `AccessTools.Method`가 `AmbiguousMatchException`을 삼켜 패치가 깨지는 문제 차단, `BaseType` 체인 순회(`SameNameMethods`/`ResolveMethod`/`FindPropertyCore`/`CreatePropertyCloner`), `CreateAction` 형식 변환, `IsTrivialNativeStub` 안전 가드 및 스텁 패턴 확장, `LambdaTranslator` `SafeReadableBytes` 읽기 가능 페이지 엄격 검증(`0` 반환)·`TryCast` 폴백·`ownerType != outerType` 전달 교정·`_Foo_k__BackingField` 언맹글링·`Unescape` 선형 스캔·코루틴 접두사 가드, `X64Decoder` `cdqe`/`cdq`/`leave`/`xchg`·`cmov`/`movzx` `Rm` 보존·`cmpxchg` `RAX`·VEX `0x71..0x73`/XMM GPR 비오염, `NativeLambdaScan` 단일 `0xCC` 경계 정지, `IcfScanner` 캐시 읽기 실패 분리, `PatchPreflight` 외부 `.cctor` 포함, `UpdateGuard` 상한 후 조기 반환·PE 1회 읽기·`binaryMatch` 폴백, `tools/sigcheck`/`bodycheck`/`release.ps1` 보강. **검증:** Release 빌드(경고/오류 0), xUnit 120건, `bodycheck`, `sigcheck`, `lambdascan` 통과.
 
 ## 알려진 한계
 
