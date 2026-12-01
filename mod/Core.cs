@@ -14,7 +14,7 @@ using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using SixtarGateMod.Managers;
 using SixtarGateMod.Features;
 
-[assembly: MelonInfo(typeof(SixtarGateMod.Core), "SixtarGateMod", "2.4.4", "화영왕 (Hwa-young-wang)")]
+[assembly: MelonInfo(typeof(SixtarGateMod.Core), "SixtarGateMod", "2.4.5", "화영왕 (Hwa-young-wang)")]
 [assembly: MelonGame("Lyrebird Studio", "Sixtar Gate STARTRAIL")]
 // OnInitializeMelon calls PatchAll itself; without this MelonLoader auto-patches too and every hook runs twice.
 [assembly: HarmonyDontPatchAll]
@@ -29,6 +29,7 @@ public class Core : MelonMod
     public static bool IsCustomTrackActive { get; set; } = false;
     /// <summary>EPlayStyle.LIGHT (Lunar, 5 lanes) vs STANDARD (Solar, 7 lanes) of the song being played.</summary>
     public static bool CurrentPlayStyleIsLunar { get; private set; }
+    public static void SetPlayStyle(EPlayStyle style) => CurrentPlayStyleIsLunar = style == EPlayStyle.LIGHT;
 
     public const string CUSTOM_CATEGORY_NAME = "CUSTOM";
 
@@ -115,10 +116,25 @@ public class Core : MelonMod
         _inRenewalPlay = string.Equals(sName, "Renewal_Play", StringComparison.OrdinalIgnoreCase);
         if (!_inRenewalPlay)
         {
-            bool definiteBoundary = string.Equals(sName, "Result", StringComparison.OrdinalIgnoreCase)
+            bool leavingToMenu = sName.IndexOf("ModeSelect", StringComparison.OrdinalIgnoreCase) >= 0
+                || sName.IndexOf("Title", StringComparison.OrdinalIgnoreCase) >= 0;
+            bool definiteBoundary = leavingToMenu
+                || string.Equals(sName, "Result", StringComparison.OrdinalIgnoreCase)
                 || sName.IndexOf("MusicSelect", StringComparison.OrdinalIgnoreCase) >= 0
-                || sName.IndexOf("PlayLoading", StringComparison.OrdinalIgnoreCase) >= 0;
+                || sName.IndexOf("PlayLoading", StringComparison.OrdinalIgnoreCase) >= 0
+                || sName.IndexOf("OuterSpace", StringComparison.OrdinalIgnoreCase) >= 0
+                || sName.IndexOf("Adventure", StringComparison.OrdinalIgnoreCase) >= 0;
             PlayAssist.EndPlay(resetSessionPointer: definiteBoundary);
+            if (leavingToMenu)
+            {
+                IsCustomTrackActive = false;
+                CustomTrackManager.CurrentSelectedAlbum = null;
+            }
+        }
+        else if (PlayAssist.IsPlaying)
+        {
+            // 같은 Renewal_Play를 바로 재로드한 경우 이전 판정 세션 잔여 상태를 정리한다.
+            PlayAssist.EndPlay(resetSessionPointer: true);
         }
         if (sName.IndexOf("MusicSelect", StringComparison.OrdinalIgnoreCase) < 0)
             CustomJackets.ClearRowCache();
@@ -136,17 +152,18 @@ public class Core : MelonMod
         try
         {
             NoteEffects.OnFrame();
-            float now = Time.time;
+            bool showingBanner = CustomMarathon.IsShowingResultBanner;
+            bool playOverlay = PlayAssist.IsPlaying && !PauseWatch.IsPaused
+                && (ModConfig.EnableJudgmentBar || ModConfig.EnableKeyViewer);
+            float now = (showingBanner || (playOverlay && ModConfig.EnableJudgmentBar)) ? Time.time : 0f;
             // 마라톤 Esc 중단·자동 진행은 오버레이 캔버스 성공 여부와 무관하게 동작해야 하며,
             // 자동 진행 시 GotoMusicSelect()가 Overlay.Begin()~End() 중간에 끼어들지 않도록 먼저 실행한다.
-            if (CustomMarathon.IsShowingResultBanner)
+            if (showingBanner)
                 CustomMarathon.Update(now);
             // 판정바·키뷰어를 둘 다 끄고 마라톤 배너도 없으면 그릴 것이 없다: 캔버스 생성과 매 프레임
             // 화면 크기·배율 조회(IL2CPP 호출 3번)를 건너뛰고, 전에 그린 것만 한 번 숨긴다.
             // 일시정지 메뉴가 열려 있으면 판정바·키뷰어를 숨긴다(메뉴를 가림).
-            bool playOverlay = PlayAssist.IsPlaying && !PauseWatch.IsPaused
-                && (ModConfig.EnableJudgmentBar || ModConfig.EnableKeyViewer);
-            if (!playOverlay && !CustomMarathon.IsShowingResultBanner)
+            if (!playOverlay && !showingBanner)
             {
                 if (!_overlayIdle) { Overlay.HideAll(); _overlayIdle = true; }
                 return;
@@ -265,21 +282,29 @@ public class Core : MelonMod
 
         public static bool Prefix(TrackSelectController __instance, string category, ref Il2CppSystem.Collections.Generic.List<ITrack> __result)
         {
+            if (__instance == null) return true;
             if (string.Equals(category, CUSTOM_CATEGORY_NAME, StringComparison.OrdinalIgnoreCase))
             {
-                if (CustomTrackManager.RefreshIfChanged())
-                    cachedCustomTracks = null;
-
-                if (cachedCustomTracks == null)
+                try
                 {
-                    var template = PickTemplate(__instance.GetAllTracks());
+                    if (CustomTrackManager.RefreshIfChanged())
+                        cachedCustomTracks = null;
 
-                    if (template != null)
+                    if (cachedCustomTracks == null)
                     {
-                        cachedCustomTracks = CustomTrackManager.CreateCustomTrackList(template);
-                        Melon<Core>.Logger.Msg($"[CustomCategory] CUSTOM 탭에 커스텀 곡 {cachedCustomTracks.Count}곡 등록");
-                        MediaOverrideManager.PreloadAll(CustomTrackManager.LoadedAlbums);
+                        var template = PickTemplate(__instance.GetAllTracks());
+
+                        if (template != null)
+                        {
+                            cachedCustomTracks = CustomTrackManager.CreateCustomTrackList(template);
+                            Melon<Core>.Logger.Msg($"[CustomCategory] CUSTOM 탭에 커스텀 곡 {cachedCustomTracks.Count}곡 등록");
+                            MediaOverrideManager.PreloadAll(CustomTrackManager.LoadedAlbums);
+                        }
                     }
+                }
+                catch (Exception ex)
+                {
+                    Melon<Core>.Logger.Error($"[CustomCategory] 커스텀 곡 목록 생성 실패: {ex.Message}");
                 }
 
                 __result = cachedCustomTracks ?? new Il2CppSystem.Collections.Generic.List<ITrack>();
@@ -399,6 +424,12 @@ public class Core : MelonMod
                     $"패턴 콜백(TextAsset 람다, {_invokePatternReady != null})을 찾지 못함");
                 return null;
             }
+            if (target != null && (_getArgs == null || _setBankName == null))
+            {
+                Melon<Core>.Logger.Warning(
+                    $"[CustomChart] {target.DeclaringType?.Name}.{target.Name}에서 args({_getArgs != null}) 또는 " +
+                    $"BankName({_setBankName != null}) 접근자를 찾지 못함 — 커스텀 음원 라우팅이 빠질 수 있음");
+            }
             return target;
         }
 
@@ -504,8 +535,9 @@ public class Core : MelonMod
     // note 237.5 s, audio 257.8 s) ended right after the notes, so take the longer of that and the streaming song.
     private static float CustomSongLength()
     {
+        if (!IsCustomTrackActive) return 0f;
         var album = CustomTrackManager.CurrentSelectedAlbum;
-        if (!IsCustomTrackActive || album == null) return 0f;
+        if (album == null) return 125.0f;
         return Math.Max(album.Duration, CustomAudioManager.GetStreamLength(ISoundModule.SoundChannel.Game));
     }
 

@@ -31,12 +31,12 @@
 - `tools/version_diff/xrefs.py` 정적 호출 분석 결과, `ManagerWebRequest`는 주로 구버전 매니저(`RhythmGame.*.Manager*`)가 부르지만 `UserAccountModule.SetFlag`는 리뉴얼 `StarlightUnlocker`·`ManagerPlay`에서도, `ItemHelper.CheckOwnedState`는 전역 `TrackData.IsOwned/IsVisible`에서도 호출됨.
 - 레거시와 리뉴얼이 섞여 있어 정적으로 "안 불림"을 보장할 수 없으므로 유지함.
 
-## 5. `[CriticalPatch]` (20개) & `[IcfShared]` (2개) 및 통합 캐시 지문 (2026-11-20)
+## 5. `[CriticalPatch]` (22개) & `[IcfShared]` (2개) 및 통합 캐시 지문 (2026-11-20)
 
 - **통합 바이너리 지문 (`UpdateGuard.BinaryFingerprint`):** `"{buildId}|{gameAssemblySize}|{gameAssemblyStamp}|{metadataHeader}"` 형식으로 `BuildState.txt`·`LambdaMap.json`·`IcfCounts.txt`의 캐시 무효화를 통일함(`mtime` 의존 제거, 폴더 복사 시 불필요한 재스캔 방지, 크기가 같은 재빌드/메타데이터 교체 즉시 감지).
-- **`[CriticalPatch]` 목록 (20개 — 누락 시 `[UpdateGuard]`가 `문제 있음`으로 보고):**
+- **`[CriticalPatch]` 목록 (22개 — 누락 시 `[UpdateGuard]`가 `문제 있음`으로 보고):**
   - `Core.cs` (8개): `CategorySelectController_LoadData_Patch`, `RhythmGameUtils_GetSelectableCategoty_Patch`, `TrackSelectController_GetTracks_Patch`, `SixtarGlobal_GotoPlayScene_Patch`, `SixtarGlobal_GotoPlayScene_LoadBundle_Patch`, `SixtarGlobal_GotoMusicSelect_Patch`, `MikazukiConverter_Parse_Patch`, `SoundModuleForFMOD_Play_Patch`
-  - `Features/OfflineBypass.cs` (8개): `BackEndWebRequest_InitializeModule_Patch`, `BackEndWebRequest_Exit_Patch`, `BackEndRequestService_GetTableVersions_Patch`, `BackEndUserDataService_GetUnlockData_Patch`, `BackEndUserDataService_RequestTravelModeArkkRewards_Patch`, `UpdateCheckController_Initialize_Patch`, `BackEndChatServer_Initialize_Patch`, `ClientDataProvider_InitializeModule_Patch`
+  - `Features/OfflineBypass.cs` (10개): `BackEndWebRequest_InitializeModule_Patch`, `BackEndWebRequest_Exit_Patch`, `BackEndRequestService_GetTableVersions_Patch`, `BackEndUserDataService_GetUnlockData_Patch`, `BackEndUserDataService_RequestTravelModeArkkRewards_Patch`, `BackEndRankingService_SubmitTravelHighScore_Patch`, `BackEndRankingService_TravelHighScoreRequest_Start_Patch`, `UpdateCheckController_Initialize_Patch`, `BackEndChatServer_Initialize_Patch`, `ClientDataProvider_InitializeModule_Patch`
   - `Features/PlayAssist.cs` (3개): `PlayRecordModule_RecordPlayData_Patch`, `PlayRecordModule_RecordCoursePlayData_Patch`, `PlayRecordModule_RecordLicensePlayData_Patch`
   - `Managers/CustomAudioManager.cs` (1개): `SoundModuleForFMOD_Stop_Patch`
 - **`[IcfShared]` 목록 (2개):**
