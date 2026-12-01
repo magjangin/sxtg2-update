@@ -139,6 +139,10 @@ public static class CustomNoteSkin
                 try { items = DecodeAll(Directory.GetFiles(FolderPath, "*.png")); }
                 catch (Exception) { /* 파일 I/O 실패 시 아래에서 기존 스프라이트 유지 */ }
             }
+            else
+            {
+                items = new List<Decoded>();
+            }
         }
 
         if (items == null) return Sprites.Count > 0;

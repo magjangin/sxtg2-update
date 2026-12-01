@@ -34,6 +34,7 @@ public static class PlayAssist
         // native address reuse on the next play cannot skip EnsureSession.
         if (resetSessionPointer)
             _currentJudgePtr = IntPtr.Zero;
+        _autoJudgeApplied = false;
         CurrentJudge = null;
         PauseWatch.Reset();
         Array.Clear(LanePressed, 0, LanePressed.Length);
@@ -49,6 +50,7 @@ public static class PlayAssist
     // A new JudgeProcessor is built for every play (and restart). A Harmony patch on its constructor never fires in
     // this IL2CPP build, so set up lazily from the first instance call of each new processor (pointer changes).
     private static IntPtr _currentJudgePtr;
+    private static bool _autoJudgeApplied;
 
     private static void EnsureSession(JudgeProcessor jp)
     {
@@ -59,13 +61,18 @@ public static class PlayAssist
             return;
         }
         _currentJudgePtr = jp.Pointer;
+        _autoJudgeApplied = false;
         try
         {
             ModConfig.ReloadIfChanged();
             CurrentJudge = jp;
             Array.Clear(LanePressed, 0, LanePressed.Length);
-            CustomNoteSkin.ResetForNewPlay();
             ReadJudgeRanges(jp);
+            if (ModConfig.AutoPlay)
+            {
+                jp.IsAutoJudge = true;
+                _autoJudgeApplied = true;
+            }
 
             Action<IJudgeProcessor.ISixtarJudgeData> onJudged = OnNoteJudged;
             jp.add_OnNoteJudged(onJudged);
@@ -113,8 +120,11 @@ public static class PlayAssist
         public static void Prefix(JudgeProcessor __instance)
         {
             EnsureSession(__instance);
-            if (ModConfig.AutoPlay && !__instance.IsAutoJudge)
+            if (ModConfig.AutoPlay && !_autoJudgeApplied)
+            {
                 __instance.IsAutoJudge = true;
+                _autoJudgeApplied = true;
+            }
         }
     }
 
@@ -127,13 +137,14 @@ public static class PlayAssist
         {
             EnsureSession(__instance);
             _suppressFlash = false;
-            if (ModConfig.AllPerfect && result != null)
+            if (ModConfig.AllPerfect && !ModConfig.AutoPlay && result != null)
             {
                 // 원래 RedStar(놓침)였거나, 그 노트 레인이 지금 눌려 있지 않으면 불빛만 끈다. 진짜 친 노트는 판정 시점에
                 // 레인이 눌려 있다(SetPressedState는 판정보다 먼저 오고, 게임이 떼기를 DelayReleaseLane으로 늦춤).
+                // AutoPlay는 SetPressedState를 거치지 않으므로 AutoPlay 중에는 불빛을 끄지 않는다.
                 bool miss = result.judgeID == (int)EJudge.RedStar;
                 result.judgeID = 0;
-                _suppressFlash = miss || !IsTickLanePressed(result);
+                _suppressFlash = (miss || !IsTickLanePressed(result)) && !__instance.IsAutoJudge;
             }
         }
 
@@ -201,10 +212,10 @@ public static class PlayAssist
         public static void Prefix(ScoreProcessor __instance, out (Il2CppSystem.Action<int>? score, Il2CppSystem.Action<int>? reverse) __state)
         {
             __state = (null, null);
-            if (!ModConfig.IsMaxScoreCustom && !ModConfig.ScoreInvertCountdown) return;
+            var reverse = __instance.OnReverseScoreUpdate;
+            if (!ModConfig.IsMaxScoreCustom && reverse == null) return;
 
             var score = __instance.OnScoreUpdate;
-            var reverse = __instance.OnReverseScoreUpdate;
             __state = (score, reverse);
             _scored = false;
             if (score != null) __instance.OnScoreUpdate = ScoreWrapper(score);
@@ -283,6 +294,8 @@ public static class PlayAssist
         }
     }
 
+    private static bool ShouldBlockRecord => Core.IsCustomTrackActive || ModConfig.ShouldBlockRecord;
+
     // BlockSave: PlayRecordModule writes the local best-score / play-count files after the result screen.
     [HarmonyPatch(typeof(PlayRecordModule), nameof(PlayRecordModule.RecordPlayData))]
     [CriticalPatch("커스텀/AllPerfect/어시스트 플레이 시 로컬·서버 기록 저장 차단")]
@@ -290,8 +303,8 @@ public static class PlayAssist
     {
         public static bool Prefix(ref bool __result)
         {
-            if (!ModConfig.ShouldBlockRecord) return true;
-            Melon<Core>.Logger.Msg("[PlayAssist] 플레이 기록 저장 차단 (BlockSave/AutoPlay/AllPerfect/MaxScore)");
+            if (!ShouldBlockRecord) return true;
+            Melon<Core>.Logger.Msg("[PlayAssist] 플레이 기록 저장 차단 (CustomTrack/BlockSave/AutoPlay/AllPerfect/MaxScore)");
             __result = false;
             return false;
         }
@@ -301,14 +314,14 @@ public static class PlayAssist
     [CriticalPatch("커스텀/AllPerfect/어시스트 코스 플레이 기록 저장 차단")]
     public static class PlayRecordModule_RecordCoursePlayData_Patch
     {
-        public static bool Prefix() => !ModConfig.ShouldBlockRecord;
+        public static bool Prefix() => !ShouldBlockRecord;
     }
 
     [HarmonyPatch(typeof(PlayRecordModule), nameof(PlayRecordModule.RecordLicensePlayData))]
     [CriticalPatch("커스텀/AllPerfect/어시스트 라이선스 플레이 기록 저장 차단")]
     public static class PlayRecordModule_RecordLicensePlayData_Patch
     {
-        public static bool Prefix() => !ModConfig.ShouldBlockRecord;
+        public static bool Prefix() => !ShouldBlockRecord;
     }
 
     // 곡 목록으로 돌아갈 때의 EndPlay는 Core.SixtarGlobal_GotoMusicSelect_Patch.Postfix에서 부른다(같은 대상 패치 통합).

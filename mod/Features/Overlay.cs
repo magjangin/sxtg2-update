@@ -31,11 +31,13 @@ public static class Overlay
     private sealed class Item
     {
         public readonly Graphic Graphic;
+        public readonly GameObject Go;
         public readonly RectTransform Rt;
         public readonly Image? Image;
         public readonly Text? Text;
         public readonly Outline? Outline;
         public bool Active;
+        public long SiblingOrder;
         public Box Box;
         public int Layout = -1;
         public Color Color = Rgba(-1f, -1f, -1f, -1f);
@@ -45,21 +47,24 @@ public static class Overlay
         public TextAnchor Anchor = (TextAnchor)(-1);
         public bool? OutlineOn;
 
-        public Item(Graphic g, Image? image, Text? text, Outline? outline)
+        public Item(Graphic g, GameObject go, Image? image, Text? text, Outline? outline, long siblingOrder)
         {
             Graphic = g;
+            Go = go;
             Rt = g.rectTransform;
             Image = image;
             Text = text;
             Outline = outline;
+            SiblingOrder = siblingOrder;
             Active = true; // GameObject starts active when created by NewChild; keep managed state in sync so Hide() can deactivate unused items.
         }
     }
 
     private static GameObject? _root;
     private static RectTransform? _rootRect;
-    private static readonly List<Item> Images = new(), Texts = new(), Drawn = new(), LastOrder = new();
+    private static readonly List<Item> Images = new(), Texts = new(), Drawn = new();
     private static int _imageIndex, _textIndex, _layout;
+    private static long _siblingSeq;
     private static float _scale = 1f, _screenH;
     private static Font? _font;
     private static Sprite? _whiteSprite;
@@ -87,6 +92,7 @@ public static class Overlay
             {
                 _recheckCountdown = RecheckFrames;
                 if (_root == null) Create(); // DontDestroyOnLoad라 보통 살아 있음: 누가 파괴했으면 다시 만든다
+                else if (_font == null) _font = ResolveFont();
                 _ready = true;
                 float scale = _rootRect!.localScale.x;
                 if (scale <= 0f) scale = 1f;
@@ -111,12 +117,17 @@ public static class Overlay
         Hide(Images, _imageIndex);
         Hide(Texts, _textIndex);
 
-        bool same = Drawn.Count == LastOrder.Count;
-        for (int i = 0; same && i < Drawn.Count; i++) same = ReferenceEquals(Drawn[i], LastOrder[i]);
-        if (same) return;
-        foreach (var item in Drawn) item.Rt.SetAsLastSibling();
-        LastOrder.Clear();
-        LastOrder.AddRange(Drawn);
+        long prev = -1;
+        for (int i = 0; i < Drawn.Count; i++)
+        {
+            var item = Drawn[i];
+            if (item.SiblingOrder <= prev)
+            {
+                item.Rt.SetAsLastSibling();
+                item.SiblingOrder = ++_siblingSeq;
+            }
+            prev = item.SiblingOrder;
+        }
     }
 
     public static void Rect(Box b, Color color, Sprite? sprite = null)
@@ -124,9 +135,10 @@ public static class Overlay
         if (!_ready) return;
         if (_imageIndex == Images.Count)
         {
-            var img = NewChild("Rect").AddComponent<Image>();
+            var go = NewChild("Rect");
+            var img = go.AddComponent<Image>();
             img.raycastTarget = false;
-            Images.Add(new Item(img, img, null, null));
+            Images.Add(new Item(img, go, img, null, null, ++_siblingSeq));
         }
         var it = Images[_imageIndex++];
         sprite ??= _whiteSprite;
@@ -148,7 +160,7 @@ public static class Overlay
             t.verticalOverflow = VerticalWrapMode.Overflow;
             var o = go.AddComponent<Outline>();
             o.effectDistance = new Vector2 { x = 1.5f, y = -1.5f };
-            Texts.Add(new Item(t, null, t, o));
+            Texts.Add(new Item(t, go, null, t, o, ++_siblingSeq));
         }
         var it = Texts[_textIndex++];
         var txt = it.Text!;
@@ -191,7 +203,7 @@ public static class Overlay
         }
         var c = it.Color;
         if (c.r != color.r || c.g != color.g || c.b != color.b || c.a != color.a) { it.Graphic.color = color; it.Color = color; }
-        if (!it.Active) { it.Graphic.gameObject.SetActive(true); it.Active = true; }
+        if (!it.Active) { it.Go.SetActive(true); it.Active = true; }
         Drawn.Add(it);
     }
 
@@ -200,18 +212,30 @@ public static class Overlay
         for (int i = from; i < items.Count; i++)
         {
             if (!items[i].Active) continue;
-            items[i].Graphic.gameObject.SetActive(false);
+            items[i].Go.SetActive(false);
             items[i].Active = false;
         }
+    }
+
+    private static Font? ResolveFont()
+    {
+        var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        if (font == null) font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+        if (font == null)
+        {
+            var fonts = Resources.FindObjectsOfTypeAll<Font>();
+            if (fonts != null && fonts.Length > 0) font = fonts[0];
+        }
+        return font;
     }
 
     private static void Create()
     {
         _ready = false;
+        _siblingSeq = 0;
         Images.Clear();
         Texts.Clear();
         Drawn.Clear();
-        LastOrder.Clear();
         _root = new GameObject("SixtarGateModOverlay");
         UnityEngine.Object.DontDestroyOnLoad(_root);
         _root.hideFlags = HideFlags.DontUnloadUnusedAsset;
@@ -226,13 +250,7 @@ public static class Overlay
         tex.hideFlags = HideFlags.DontUnloadUnusedAsset;
         _whiteSprite = MakeSprite(tex);
 
-        _font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        if (_font == null) _font = Resources.GetBuiltinResource<Font>("Arial.ttf");
-        if (_font == null)
-        {
-            var fonts = Resources.FindObjectsOfTypeAll<Font>();
-            if (fonts != null && fonts.Length > 0) _font = fonts[0];
-        }
+        _font = ResolveFont();
         Melon<Core>.Logger.Msg($"[Overlay] 오버레이 캔버스 생성 (폰트: {(_font != null ? _font.name : "없음")})");
     }
 

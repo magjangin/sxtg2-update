@@ -195,14 +195,16 @@ public static class RandomNoteSkin
             // 렌더러·UI 렌더러는 플레이마다 하나: 노트마다 UIRenderer 속성(IL2CPP 호출)을 읽지 않게 렌더러 포인터로 기억
             // Pointer는 GC 핸들 조회(네이티브 호출): 스폰마다 한 번씩만 읽는다
             IntPtr rendererPtr = renderer.Pointer;
-            if (rendererPtr != _spawnRendererPtr)
+            bool rendererChanged = rendererPtr != _spawnRendererPtr;
+            if (rendererChanged)
             {
                 _spawnRendererPtr = rendererPtr;
                 _ui = renderer.UIRenderer;
             }
             var ui = _ui;
             if (ui is null) return; // 관리 코드 비교(노트마다 IL2CPP 호출 없음): _ui는 플레이마다 새로 읽고 EndPlay에서 비움
-            EnsureCatalog(ui);
+            if (rendererChanged || _rendererPtr == IntPtr.Zero)
+                EnsureCatalog(ui);
 
             // The lane prefab is fixed for the whole play; resolve its suffix once per lane.
             if (!LaneSuffix.TryGetValue(index, out var suffix))

@@ -4,7 +4,7 @@
 
 ## 1. 완전 오프라인 / 서버 종료 우회 (`Features/OfflineBypass.cs`)
 
-빌드 `26218612`/`26455233`은 두 갈래의 네트워크 계층을 동시에 갖고 있습니다.
+빌드 `26218612`/`26455233`/`26945073`은 두 갈래의 네트워크 계층을 동시에 갖고 있습니다.
 1. **리뉴얼 + 뒤끝(BACKND) 파이프라인 (`SixtarGate.Web.BackEnd*`, `SixtarGate`)** — 현재 빌드에서 실제로 부팅·테이블·모드 선택·결과 화면을 구동하는 핵심 경로.
 2. **레거시 자체 HTTP 파이프라인 (`ManagerWebRequest`, `UpdateChecker`, `UserAccountModule`, `ItemHelper`)** — `sxtg2 saver test`에서 검증된 구버전 오프라인 우회 경로.
 

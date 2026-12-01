@@ -96,7 +96,20 @@ public static class CustomMarathon
     public static bool TryContinue()
     {
         if (!IsActive) return false;
-        if (_transitioning) return true;
+        if (_transitioning)
+        {
+            // 첫 진입에서 이미 다음 곡으로 넘기는 중: 후속 Postfix가 IsCustomTrackActive를 지우지 않게 유지
+            DivertingMusicSelect = true;
+            return true;
+        }
+        if (_resultShownAt < 0f)
+        {
+            // 결과 화면 밖(예: 일시정지 → 나가기)에서 호출되면 마라톤을 접고 정상적으로 목록으로 복귀
+            IsActive = false;
+            _transitioning = false;
+            Queue.Clear();
+            return false;
+        }
         if (Queue.Count == 0)
         {
             Melon<Core>.Logger.Msg("[Marathon] 커스텀 곡을 모두 플레이함, 곡 목록으로 돌아감");

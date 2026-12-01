@@ -2,6 +2,23 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.4.5] - 2026-12-01
+
+### 버그 수정·안정성
+- `CustomMarathon`: `TryContinue()` 중복 호출(`_transitioning == true`) 시 `DivertingMusicSelect = true`가 빠지면서 후속 `Postfix`가 `IsCustomTrackActive`를 지워 로딩이 멈추던 버그 수정, 결과 화면 밖(일시정지 → 나가기)에서는 마라톤을 접고 정상 복귀하도록 수정.
+- `PlayAssist`: `BlockSave=0`일 때도 `Core.IsCustomTrackActive`면 `Record*PlayData` 저장을 항상 차단하도록 수정(`CUSTOM_*` ID 저장 방지), `AllPerfect=1` + `AutoPlay=1` 동시 활성화 시 노트 히트 불빛이 꺼지던 문제 수정, `EnsureSession`의 중복 `CustomNoteSkin.ResetForNewPlay()` 제거.
+- `CustomJackets`: 목록 스크롤 중 재활용된 `TrackObject` 행에 이전 곡의 `<LoadThumbnail>b__1` 콜백이 늦게 도착해도 `_rowTrackIds`를 덮어쓰지 않고 무시하도록 경합 수정.
+- `Core`: `OnSceneWasLoaded` `definiteBoundary`에 `ModeSelect`/`Title`/`OuterSpace`/`Adventure` 추가 및 메뉴 복귀 시 커스텀 곡 상태 초기화, `Renewal_Play` 직접 재로드 시 잔여 세션 정리, `PauseWatch.CommonPauseProcessor_Initialize_Patch`에서도 `Core.SetPlayStyle(playArgs.PlayStyle)` 갱신, `CustomSongLength`의 `CUSTOM_1NOTE_DEFAULT` 125초 폴백 유지, `GetTracks` null/예외 안전 가드 및 `LoadBundle` `args`/`BankName` 바인딩 누락 경고 추가.
+- `CustomNoteSkin` / `CustomBga` / `AttendancePopup` / `OfflineBypass`: `CustomNotes/` 삭제 시 기존 스프라이트 비우기, `CustomBga` `VideoSource.Url` 검증 후 자켓 숨김, `AttendancePopup` `_getState == null` 시 `null` 반환, `OfflineBypass` Travel 랭킹 업로드 차단 2개 `[CriticalPatch]` 지정(총 22개).
+
+### 성능·병목
+- `Overlay`: `Item.Go` 캐시 및 단조 증가 `SiblingOrder` 도입으로 판정바 틱 추가/만료마다 발생하던 50~80+회 `SetAsLastSibling()`·`get_gameObject` 폭풍 제거, 파괴된 씬 폰트 30프레임 주기 재해석.
+- `PlayAssist`: 기본 설정(`IsMaxScoreCustom == false && OnReverseScoreUpdate == null`)에서 `ScoreProcessor.UpdateScore` 대리자 교체 조기 반환, `_autoJudgeApplied` 플래그로 매 프레임 `IsAutoJudge` IL2CPP getter 제거.
+- `NoteEffects` / `RandomNoteSkin` / `Core`: `SetNotePatches(needHead, needLength)` 분리로 Hidden/Fade 전용 플레이에서 `set_NoteLength` 훅 미부착, `RandomNoteSkin` 매 스폰 `ui.Pointer` 호출 제거, `Core.OnLateUpdate` `Time.time` 조건부 호출.
+
+### 문서
+- [REVIEW_2026-12-01.md](docs/03-development/REVIEW_2026-12-01.md) 2차 장 추가, `DATA_FLOW.md`·`PLAY_ASSIST.md`·`PLAY_OVERLAY.md`·`NOTE_EFFECTS_AND_SKINS.md`·`OFFLINE_AND_UNLOCK.md`·`CONFIG_REFERENCE.md`·`HANDOVER_NOTES.md`·`CODE_STRUCTURE.md`·`CURRENT_STATUS.md`·`docs/README.md`·`AGENTS.md` 최신화.
+
 ## [2.4.4] - 2026-12-01
 
 ### 버그 수정·안정성

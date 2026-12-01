@@ -68,9 +68,13 @@ public static class PauseWatch
     [HarmonyPatch(typeof(CommonPauseProcessor), nameof(CommonPauseProcessor.Initialize))]
     public static class CommonPauseProcessor_Initialize_Patch
     {
-        public static void Postfix(CommonPauseProcessor __instance)
+        public static void Postfix(CommonPauseProcessor __instance, IPatternPlayer.IPlayArgs playArgs)
         {
-            try { Remember(__instance); }
+            try
+            {
+                Remember(__instance);
+                if (playArgs != null) Core.SetPlayStyle(playArgs.PlayStyle);
+            }
             catch (Exception ex) { Melon<Core>.Logger.Warning($"[Pause] 일시정지 처리기 기억 실패: {ex.Message}"); }
         }
     }

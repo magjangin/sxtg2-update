@@ -4,13 +4,14 @@
 
 ```text
 Core.OnInitializeMelon
-  ├─ CustomTrackManager.Initialize      hwa\ 하위 폴더마다 BuildAlbumInfo
+  ├─ CustomTrackManager.Initialize      작업 스레드: hwa\ 하위 폴더마다 BuildAlbumInfo
   │    ├─ TrackInfoParser.ParseTrackInfo    제목/아티스트/난이도
   │    ├─ BmsParser.ParseBmsFile            기본 BPM, 마지막 노트 끝 시각
   │    └─ 음원·프리뷰·영상·자켓 경로 (있는 파일만)
   ├─ ModConfig.Initialize               config.txt 생성/마이그레이션, 챌린지 토글 0으로
-  ├─ CustomNoteSkin.Initialize          CustomNotes\*.png 로드
-  └─ Harmony 클래스별 적용
+  ├─ CustomNoteSkin.Initialize          작업 스레드: CustomNotes\*.png 해독 + 스탬프 스냅샷
+  ├─ Harmony 클래스별 적용              + PatchPreflight / PatchSignatureCheck / IcfScanner
+  └─ Core.CustomPlayReady               필수 5개 패치 모두 성공 시에만 CUSTOM 탭 활성화
 ```
 
 ## 2. 모드 선택 화면
@@ -40,6 +41,7 @@ TrackSelectController.SelectTrack / LoadData          결과에서 돌아올 때
 
 ```text
 SixtarGlobal.GotoPlayScene (Prefix)
+  ├─ ModConfig.ReloadIfChanged()               config.txt 변경 즉시 반영 (CustomMarathon 포함)
   └─ CUSTOM 곡이면 IsCustomTrackActive = true, CurrentSelectedAlbum 설정
 SixtarGlobal.<>c__DisplayClass54_0.<GotoPlayScene>b__12 (Prefix, return false)
   └─ FMOD 뱅크·SXGTBIN 조회를 건너뛰고 b__14(new TextAsset(차트 텍스트)) 직접 호출
@@ -58,9 +60,10 @@ JudgeProcessor.OnTickEvent                   AllPerfect (RedStar였던 틱은 �
 GearObject.PlayNoteEffect                    └─ 그 생략을 여기서 함
 ScoreProcessor.UpdateScore                   MaxScore, 점수 반전 카운트다운
 StartrailPatternRenderer.GetNoteObejct       커스텀/랜덤 노트 스킨
-NoteObject.set_HeadPosition / set_NoteLength 속도 카오스, 히든/페이드 (켰을 때만)
+NoteObject.set_HeadPosition / set_NoteLength 속도 카오스, 히든/페이드 (필요한 setter만 동적 부착)
+CommonPauseProcessor.Initialize                일시정지 처리기 포인터 보관 · PlayStyle 동기화
 FinishProcessor.UpdatePatternTime            곡 끝 = max(마지막 노트+3초, 음원 길이)
-Core.OnLateUpdate                            판정바, 키뷰어
+Core.OnLateUpdate                            KeyViewer → JudgmentBar → CustomMarathon (일시정지 시 숨김)
 ```
 
 ## 6. 결과

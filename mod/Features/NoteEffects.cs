@@ -54,12 +54,13 @@ public static class NoteEffects
                 range = _baseRenderRange / ModConfig.NoteSpeedChaosMin;
             __instance.renderRange = range;
 
-            bool needed = ModConfig.NoteSpeedChaos || ModConfig.AnyLaneCover;
-            if (needed)
+            bool needHead = ModConfig.NoteSpeedChaos || ModConfig.AnyLaneCover;
+            bool needLength = ModConfig.NoteSpeedChaos;
+            if (needHead)
                 _laneScale = __instance._scrollSpeed * __instance._noteDistanceInterval;
-            try { SetNotePatches(needed); }
+            try { SetNotePatches(needHead, needLength); }
             catch (Exception ex) { Melon<Core>.Logger.Error($"[NoteEffects] NoteObject 위치 훅 부착/해제 실패: {ex.Message}"); }
-            if (needed)
+            if (needHead)
                 Melon<Core>.Logger.Msg($"[NoteEffects] SpeedChaos={ModConfig.NoteSpeedChaos} ({ModConfig.NoteSpeedChaosMin}-{ModConfig.NoteSpeedChaosMax}, perLane={ModConfig.NoteSpeedChaosPerLane}), " +
                     $"Hidden={ModConfig.Hidden}%, FadeIn={ModConfig.FadeIn}, FadeOut={ModConfig.FadeOut}, 표시 범위 {_baseRenderRange:F2} -> {range:F2}");
         }
@@ -68,13 +69,13 @@ public static class NoteEffects
     /// <summary>Called once per frame: reads the renderer's scroll scale once instead of once per visible note.</summary>
     public static void OnFrame()
     {
-        if (_notePatchesActive && ModConfig.AnyLaneCover && _renderer is not null)
+        if (_headPatchActive && ModConfig.AnyLaneCover && _renderer is not null)
             _laneScale = _renderer._scrollSpeed * _renderer._noteDistanceInterval;
     }
 
     public static void EndPlay()
     {
-        try { SetNotePatches(false); }
+        try { SetNotePatches(false, false); }
         catch (Exception ex) { Core.DebugLog($"[NoteEffects] 동적 패치 해제 실패(무시): {ex.Message}"); }
         NoteFactor.Clear();
         LaneFactor.Clear();
@@ -147,7 +148,8 @@ public static class NoteEffects
     // The two NoteObject setter hooks run for every visible note every frame. Each IL2CPP Harmony detour costs a
     // trampoline plus a managed wrapper allocation, so they are only attached while a play actually uses
     // speed chaos / hidden / fade (no [HarmonyPatch] attribute: applied from SetNotePatches).
-    private static bool _notePatchesActive;
+    private static bool _headPatchActive;
+    private static bool _lengthPatchActive;
     private static bool _unsafeWarned;
 
     private static MethodBase? HeadSetter() => AccessTools.PropertySetter(typeof(NoteObject), nameof(NoteObject.HeadPosition));
@@ -160,16 +162,22 @@ public static class NoteEffects
         PatchResilience.DynamicPatchTargets.Add(LengthSetter);
     }
 
-    private static void SetNotePatches(bool active)
+    private static void SetNotePatches(bool needHead, bool needLength)
     {
-        if (active == _notePatchesActive) return;
+        if (needHead == _headPatchActive && needLength == _lengthPatchActive) return;
         var harmony = Melon<Core>.Instance.HarmonyInstance;
         var head = HeadSetter();
         var length = LengthSetter();
-        if (active)
+
+        bool attachHead = needHead && !_headPatchActive;
+        bool attachLength = needLength && !_lengthPatchActive;
+        if (attachHead || attachLength)
         {
-            // Small setters are the usual victims of identical-code folding; never detour a shared body.
-            foreach (var m in new[] { head, length })
+            var toCheck = new List<(MethodBase? Target, Type PatchType, string MethodName)>(2);
+            if (attachHead) toCheck.Add((head, typeof(NoteObject_SetHeadPosition_Patch), nameof(NoteObject_SetHeadPosition_Patch.Prefix)));
+            if (attachLength) toCheck.Add((length, typeof(NoteObject_SetNoteLength_Patch), nameof(NoteObject_SetNoteLength_Patch.Prefix)));
+
+            foreach (var (m, _, _) in toCheck)
             {
                 string reason = "대상 없음";
                 if (m != null && PatchResilience.IsSafeToPatchNow(m, out reason)) continue;
@@ -180,16 +188,16 @@ public static class NoteEffects
                 }
                 return;
             }
-            // 게임 업데이트로 인터롭 멤버·시그니처가 바뀌었으면 매 노트·매 프레임 트램펄린 오류/크래시가 나므로 붙이지 않음
-            string? broken = PatchPreflight.Check(typeof(NoteObject_SetHeadPosition_Patch))
-                             ?? PatchPreflight.Check(typeof(NoteObject_SetNoteLength_Patch));
-            if (broken == null)
+            string? broken = null;
+            foreach (var (m, patchType, _) in toCheck)
             {
+                broken = PatchPreflight.Check(patchType);
+                if (broken != null) break;
                 var sigWarnings = new List<string>();
-                broken = PatchSignatureCheck.Check(typeof(NoteObject_SetHeadPosition_Patch), new MethodBase[] { head! }, sigWarnings)
-                      ?? PatchSignatureCheck.Check(typeof(NoteObject_SetNoteLength_Patch), new MethodBase[] { length! }, sigWarnings);
+                broken = PatchSignatureCheck.Check(patchType, new MethodBase[] { m! }, sigWarnings);
                 foreach (var w in sigWarnings)
                     Melon<Core>.Logger.Warning($"[NoteEffects] 시그니처 경고: {w}");
+                if (broken != null) break;
             }
             if (broken != null)
             {
@@ -200,37 +208,40 @@ public static class NoteEffects
                 }
                 return;
             }
-            harmony.Patch(head, prefix: new HarmonyMethod(typeof(NoteObject_SetHeadPosition_Patch), nameof(NoteObject_SetHeadPosition_Patch.Prefix)));
+
+            var attachedThisCall = new List<MethodBase>(2);
             try
             {
-                harmony.Patch(length, prefix: new HarmonyMethod(typeof(NoteObject_SetNoteLength_Patch), nameof(NoteObject_SetNoteLength_Patch.Prefix)));
+                foreach (var (m, patchType, methodName) in toCheck)
+                {
+                    harmony.Patch(m, prefix: new HarmonyMethod(patchType, methodName));
+                    attachedThisCall.Add(m!);
+                }
             }
             catch
             {
-                try { harmony.Unpatch(head, HarmonyPatchType.Prefix, harmony.Id); } catch (Exception ex) { Core.DebugLog($"[NoteEffects] HeadPosition 패치 해제 실패(무시): {ex.Message}"); }
+                foreach (var m in attachedThisCall)
+                {
+                    try { harmony.Unpatch(m, HarmonyPatchType.Prefix, harmony.Id); }
+                    catch (Exception ex) { Core.DebugLog($"[NoteEffects] 위치 훅 롤백 해제 실패(무시): {ex.Message}"); }
+                }
                 throw;
             }
-            _notePatchesActive = true;
+            if (attachHead) _headPatchActive = true;
+            if (attachLength) _lengthPatchActive = true;
         }
-        else
+
+        if (!needHead && _headPatchActive)
         {
-            try
-            {
-                if (head != null) harmony.Unpatch(head, HarmonyPatchType.Prefix, harmony.Id);
-            }
-            finally
-            {
-                try
-                {
-                    if (length != null) harmony.Unpatch(length, HarmonyPatchType.Prefix, harmony.Id);
-                }
-                finally
-                {
-                    _notePatchesActive = false;
-                }
-            }
+            try { if (head != null) harmony.Unpatch(head, HarmonyPatchType.Prefix, harmony.Id); }
+            finally { _headPatchActive = false; }
         }
-        Core.DebugLog($"[NoteEffects] NoteObject 위치 훅 {(active ? "부착" : "해제")}");
+        if (!needLength && _lengthPatchActive)
+        {
+            try { if (length != null) harmony.Unpatch(length, HarmonyPatchType.Prefix, harmony.Id); }
+            finally { _lengthPatchActive = false; }
+        }
+        Core.DebugLog($"[NoteEffects] NoteObject 위치 훅 상태: Head={_headPatchActive}, Length={_lengthPatchActive}");
     }
 
     public static class NoteObject_SetHeadPosition_Patch

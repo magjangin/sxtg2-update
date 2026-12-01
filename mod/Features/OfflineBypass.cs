@@ -445,6 +445,7 @@ public static class OfflineBypass
 
     // RVA 0x562730, ICF=1
     [HarmonyPatch(typeof(BackEndRankingService), nameof(BackEndRankingService.SubmitTravelHighScore))]
+    [CriticalPatch("리뉴얼 Travel 점수 BACKND 서버 업로드 차단")]
     public static class BackEndRankingService_SubmitTravelHighScore_Patch
     {
         public static bool Prefix(TravelRankingCandidate candidate, Il2CppSystem.Action<TravelRankingSubmitResult> callback)
@@ -459,6 +460,7 @@ public static class OfflineBypass
 
     // RVA 0x585C50, ICF=1
     [HarmonyPatch(typeof(BackEndRankingService.TravelHighScoreRequest), nameof(BackEndRankingService.TravelHighScoreRequest.Start))]
+    [CriticalPatch("리뉴얼 TravelHighScoreRequest BACKND 서버 업로드 차단")]
     public static class BackEndRankingService_TravelHighScoreRequest_Start_Patch
     {
         public static bool Prefix()

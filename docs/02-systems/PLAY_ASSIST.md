@@ -27,12 +27,12 @@ JudgeHeadTick(lane)  (키 입력)                      범위 안이면 0~3
 
 ## AutoPlay
 
-`Judge()` Prefix에서 `IsAutoJudge = true`. 게임 내장 오토 경로를 그대로 씁니다.
+`Judge()` / `EnsureSession`에서 `IsAutoJudge = true`(세션당 1회 적용). 게임 내장 오토 경로를 그대로 씁니다.
 `set_IsAutoJudge`는 44개 함수와 코드를 공유하므로 **호출만** 하고 패치하지 않습니다.
 
 ## AllPerfect
 
-`OnTickEvent(JudgeResult)` Prefix에서 `result.judgeID = 0`. 히트, 오토, 미스(3) 모두 이 함수를 지나므로 콤보·점수·결과에 다 반영됩니다.
+`OnTickEvent(JudgeResult)` Prefix에서 `result.judgeID = 0`. 히트, 오토, 미스(3) 모두 이 함수를 지나므로 콤보·점수·결과에 다 반영됩니다. `AutoPlay=1`이 함께 켜져 있으면 레인 불빛을 끄지 않습니다(v2.4.5).
 
 **레인 불빛 문제 (2026-10-30 수정):** `NoteEffectObject.Play(judge)`는 REDSTAR용 이펙트가 없으면 아무것도 안 켭니다. 그래서 원래 게임은 안 누른 롱노트 몸통 틱이나 놓친 머리에 불빛이 없습니다.
 AllPerfect가 이걸 BLUESTAR로 바꾸자 BLUESTAR 불빛이 켜져, 롱노트를 안 누르고 있어도 틱마다 레인이 눌린 것처럼 깜빡였습니다.
@@ -45,7 +45,7 @@ AllPerfect가 이걸 BLUESTAR로 바꾸자 BLUESTAR 불빛이 켜져, 롱노트�
 ## MaxScore
 
 `ScoreProcessor.UpdateScore`는 `floor(fraction / notes * 1000000.0)`을 네이티브 상수로 계산합니다(Transpiler 불가).
-→ Prefix에서 `OnScoreUpdate` / `OnReverseScoreUpdate` 델리게이트를 배율을 곱하는 래퍼로 바꿨다가 Postfix에서 원래대로 돌립니다.
+→ Prefix에서 `OnScoreUpdate` / `OnReverseScoreUpdate` 델리게이트를 `ScoreMath` 배율 래퍼(상한 10억·int 포화)로 바꿨다가 `Finalizer`에서 원래대로 돌립니다(v2.3.8, `IsMaxScoreCustom == false && OnReverseScoreUpdate == null`이면 조기 반환해 무비용 통과, v2.4.5).
 
 점수 반전 옵션의 시작값: `GearObject.SubscribeObserver`(RVA `0x678FE0`)가 `ReverseScoreObserver`를 만들며 `targetNumber = 1000000f`로 시작합니다. Postfix에서 MaxScore로 바꿉니다.
 
@@ -58,7 +58,7 @@ AllPerfect가 이걸 BLUESTAR로 바꾸자 BLUESTAR 불빛이 켜져, 롱노트�
 ## 기록 저장 차단
 
 `PlayRecordModule.RecordPlayData / RecordCoursePlayData / RecordLicensePlayData` Prefix에서 막습니다.
-조건: `BlockSave` 또는 AutoPlay, AllPerfect, MaxScore ≠ 1000000 중 하나라도 켜짐.
+조건: **커스텀 곡 플레이(`Core.IsCustomTrackActive`)**, `BlockSave`, AutoPlay, AllPerfect, MaxScore ≠ 1000000 중 하나라도 해당(v2.4.5).
 
 ## 판정 오프셋 부호
 
