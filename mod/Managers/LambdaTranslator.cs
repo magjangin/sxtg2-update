@@ -325,8 +325,9 @@ public static class LambdaTranslator
 
         if (!string.IsNullOrEmpty(accessedOwnerFieldName))
         {
-            targetFieldOffset = GetIl2CppFieldOffset(ownerType ?? outerType, accessedOwnerFieldName!);
-            (chosen, how) = ChooseByNativeBody(key, outerType, candidates, idx, accessedOwnerFieldName!, targetFieldOffset);
+            Type effectiveOwner = ownerType ?? outerType;
+            targetFieldOffset = GetIl2CppFieldOffset(effectiveOwner, accessedOwnerFieldName!);
+            (chosen, how) = ChooseByNativeBody(key, effectiveOwner, candidates, idx, accessedOwnerFieldName!, targetFieldOffset);
         }
         else
         {
@@ -342,23 +343,23 @@ public static class LambdaTranslator
         }
 
         _resolvedMethods[key] = chosen;
-        RecordTranslation(key, outerType, chosen, targetFieldOffset, how, candidates.Count);
+        RecordTranslation(key, outerType, ownerType ?? outerType, chosen, targetFieldOffset, how, candidates.Count);
         return chosen;
     }
 
     private static (MethodInfo Chosen, string How) ChooseByNativeBody(
-        string key, Type outerType, List<Candidate> candidates, int idx, string fieldName, int targetFieldOffset)
+        string key, Type effectiveOwner, List<Candidate> candidates, int idx, string fieldName, int targetFieldOffset)
     {
         var results = new NativeLambdaScan.Result[candidates.Count];
         Array.Fill(results, NativeLambdaScan.Result.Inconclusive);
         if (targetFieldOffset > 0)
         {
             // 엄격 모드(레지스터 추적) → 아무것도 못 맞히면 느슨 모드
-            var hits = ScanAll(outerType, candidates, targetFieldOffset, strict: true, results);
+            var hits = ScanAll(effectiveOwner, candidates, targetFieldOffset, strict: true, results);
             string how = How.Native;
             if (hits.Count == 0)
             {
-                hits = ScanAll(outerType, candidates, targetFieldOffset, strict: false, null);
+                hits = ScanAll(effectiveOwner, candidates, targetFieldOffset, strict: false, null);
                 how = How.NativeLoose;
             }
 
@@ -393,13 +394,13 @@ public static class LambdaTranslator
         return (chosen, How.Single);
     }
 
-    private static List<int> ScanAll(Type outerType, List<Candidate> candidates, int targetFieldOffset, bool strict, NativeLambdaScan.Result[]? results)
+    private static List<int> ScanAll(Type effectiveOwner, List<Candidate> candidates, int targetFieldOffset, bool strict, NativeLambdaScan.Result[]? results)
     {
         var hits = new List<int>();
         for (int i = 0; i < candidates.Count; i++)
         {
             var c = candidates[i];
-            int ownerPtrOffset = c.OnOuter ? 0 : GetOwnerFieldOffsetOnClosure(c.Method.DeclaringType!, outerType);
+            int ownerPtrOffset = c.OnOuter ? 0 : GetOwnerFieldOffsetOnClosure(c.Method.DeclaringType!, effectiveOwner);
             var r = ownerPtrOffset < 0
                 ? NativeLambdaScan.Result.Inconclusive
                 : ScanNative(c.Method, ownerPtrOffset, targetFieldOffset, strict);
@@ -426,16 +427,16 @@ public static class LambdaTranslator
         }
     }
 
-    private static int SafeReadableBytes(IntPtr ptr, int maxBytes)
+    internal static int SafeReadableBytes(IntPtr ptr, int maxBytes)
     {
         const uint MEM_COMMIT = 0x1000;
-        const uint PAGE_NOACCESS = 0x01;
         const uint PAGE_GUARD = 0x100;
+        const uint READABLE = 0x02 | 0x04 | 0x08 | 0x20 | 0x40 | 0x80; // R, RW, WC, XR, XRW, XWC
         try
         {
             if (VirtualQuery(ptr, out var mbi, (UIntPtr)System.Runtime.InteropServices.Marshal.SizeOf<MEMORY_BASIC_INFORMATION>()) == UIntPtr.Zero)
-                return maxBytes;
-            if (mbi.State != MEM_COMMIT || (mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD)) != 0)
+                return 0;
+            if (mbi.State != MEM_COMMIT || (mbi.Protect & PAGE_GUARD) != 0 || (mbi.Protect & READABLE) == 0)
                 return 0;
             long avail = mbi.BaseAddress.ToInt64() + mbi.RegionSize.ToInt64() - ptr.ToInt64();
             if (avail <= 0) return 0;
@@ -443,7 +444,7 @@ public static class LambdaTranslator
         }
         catch (Exception)
         {
-            return maxBytes;
+            return 0;
         }
     }
 
@@ -509,8 +510,11 @@ public static class LambdaTranslator
         {
             if (closureType == outerType || closureType.IsAssignableFrom(outerType))
             {
-                // this만 잡은 람다는 바깥 형식의 인스턴스 메서드라 __instance가 곧 소유자
-                getOwner = inst => inst as TOwner;
+                // this만 잡은 람다는 바깥 형식의 인스턴스 메서드라 __instance가 곧 소유자 (IL2CPP TryCast 폴백 지원)
+                var tryCast = BuildTryCast<TOwner>();
+                getOwner = tryCast == null
+                    ? (inst => inst as TOwner)
+                    : (inst => inst as TOwner ?? tryCast(inst));
             }
             else
             {
@@ -578,7 +582,7 @@ public static class LambdaTranslator
                     $"{LOG_PREFIX} '{key}' {closureType.Name}에서 시그니처가 같은 메서드 {candidates.Count}개({Names(candidates)}) → 번호가 가장 작은 {chosen.Name} 선택");
             }
             _resolvedMethods[key] = chosen;
-            RecordTranslation(key, outerType, chosen, -1, how, candidates.Count);
+            RecordTranslation(key, outerType, outerType, chosen, -1, how, candidates.Count);
             return chosen;
         }
         finally { _stopwatch.Stop(); }
@@ -643,9 +647,13 @@ public static class LambdaTranslator
 
         // 2단계 래퍼 (Smart Translator): 이름이 정확히 "접두사 + 번호"인 상태머신만(예: _WaitUpdateCheck_d__6).
         // 전에는 StartsWith라 "_WaitUpdateCheck_d__" 뒤에 다른 글자가 붙은 형식도 맞았음.
-        string core = coroutinePrefix.StartsWith("_", StringComparison.Ordinal) && coroutinePrefix.EndsWith("_d__", StringComparison.Ordinal)
-            ? coroutinePrefix.Substring(1, coroutinePrefix.Length - 5)
-            : coroutinePrefix.TrimEnd('_');
+        string core;
+        if (coroutinePrefix.StartsWith("_", StringComparison.Ordinal) && coroutinePrefix.EndsWith("_d__", StringComparison.Ordinal) && coroutinePrefix.Length > 5)
+            core = coroutinePrefix.Substring(1, coroutinePrefix.Length - 5);
+        else if (coroutinePrefix.StartsWith("<", StringComparison.Ordinal) && coroutinePrefix.Contains(">d__", StringComparison.Ordinal))
+            core = coroutinePrefix.Substring(1, coroutinePrefix.IndexOf(">d__", StringComparison.Ordinal) - 1);
+        else
+            core = coroutinePrefix.TrimEnd('_');
         var nameRx = new Regex("^(?:_" + Regex.Escape(core) + "_d__|<" + Regex.Escape(core) + ">d__)(\\d+)$");
 
         var group = GetOrBuildGroupIndex(outerType);
@@ -674,7 +682,7 @@ public static class LambdaTranslator
         if (getState == null || setState == null)
             Melon<Core>.Logger.Warning($"{LOG_PREFIX} '{key}' {chosen.Type.Name}에 상태 필드(<>1__state)가 없음 → 패치는 붙지만 아무것도 안 함");
         _resolvedMethods[key] = chosen.MoveNext;
-        RecordTranslation(key, outerType, chosen.MoveNext, -1, How.Coroutine, matches.Count);
+        RecordTranslation(key, outerType, outerType, chosen.MoveNext, -1, How.Coroutine, matches.Count);
         return chosen.MoveNext;
     }
 
@@ -850,12 +858,31 @@ public static class LambdaTranslator
             IntPtr fieldPtr = IL2CPP.il2cpp_class_get_field_from_name(classPtr, fieldName);
             if (fieldPtr == IntPtr.Zero)
                 fieldPtr = IL2CPP.il2cpp_class_get_field_from_name(classPtr, $"<{fieldName}>k__BackingField");
+            if (fieldPtr == IntPtr.Zero && fieldName.StartsWith("_", StringComparison.Ordinal) && fieldName.EndsWith("_k__BackingField", StringComparison.Ordinal) && fieldName.Length > 17)
+                fieldPtr = IL2CPP.il2cpp_class_get_field_from_name(classPtr, $"<{fieldName.Substring(1, fieldName.Length - 17)}>k__BackingField");
             if (fieldPtr == IntPtr.Zero) return -1;
             return (int)IL2CPP.il2cpp_field_get_offset(fieldPtr);
         }
         catch
         {
             return -1;
+        }
+    }
+
+    private static Func<Il2CppObjectBase, TOwner?>? BuildTryCast<TOwner>() where TOwner : class
+    {
+        if (!typeof(Il2CppObjectBase).IsAssignableFrom(typeof(TOwner))) return null;
+        try
+        {
+            var mi = typeof(Il2CppObjectBase).GetMethod("TryCast", BindingFlags.Public | BindingFlags.Instance)?.MakeGenericMethod(typeof(TOwner));
+            if (mi == null) return null;
+            var p = System.Linq.Expressions.Expression.Parameter(typeof(Il2CppObjectBase), "inst");
+            var call = System.Linq.Expressions.Expression.Call(p, mi);
+            return System.Linq.Expressions.Expression.Lambda<Func<Il2CppObjectBase, TOwner?>>(call, p).Compile();
+        }
+        catch
+        {
+            return null;
         }
     }
 
@@ -875,13 +902,13 @@ public static class LambdaTranslator
         return -1; // 소유자 필드 오프셋을 못 구하면 임의 추측(0x18 등) 대신 미확인(Inconclusive) 처리
     }
 
-    private static void RecordTranslation(string key, Type outerType, MethodInfo chosen, int targetFieldOffset, string how, int candidateCount)
+    private static void RecordTranslation(string key, Type outerType, Type effectiveOwner, MethodInfo chosen, int targetFieldOffset, string how, int candidateCount)
     {
         string closureName = chosen.DeclaringType?.Name ?? "";
         string ownerFieldName = "";
         if (chosen.DeclaringType != null && chosen.DeclaringType != outerType)
         {
-            var ownerProp = PatchResilience.FindProperty(chosen.DeclaringType, outerType, "__4__this", "<>4__this");
+            var ownerProp = PatchResilience.FindProperty(chosen.DeclaringType, effectiveOwner, "__4__this", "<>4__this");
             if (ownerProp != null) ownerFieldName = ownerProp.Name;
         }
 
@@ -995,5 +1022,26 @@ public static class LambdaTranslator
         => string.IsNullOrEmpty(s) ? "" : s.Replace("\\", "\\\\").Replace("\"", "\\\"");
 
     private static string Unescape(string s)
-        => s.IndexOf('\\') < 0 ? s : s.Replace("\\\"", "\"").Replace("\\\\", "\\");
+    {
+        int bs = s.IndexOf('\\');
+        if (bs < 0) return s;
+        var sb = new StringBuilder(s.Length);
+        sb.Append(s, 0, bs);
+        for (int i = bs; i < s.Length; i++)
+        {
+            char c = s[i];
+            if (c == '\\' && i + 1 < s.Length)
+            {
+                char next = s[i + 1];
+                if (next == '"' || next == '\\')
+                {
+                    sb.Append(next);
+                    i++;
+                    continue;
+                }
+            }
+            sb.Append(c);
+        }
+        return sb.ToString();
+    }
 }

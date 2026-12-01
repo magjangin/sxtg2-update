@@ -52,15 +52,26 @@ public static class IcfScanner
         string cachePath = Path.Combine(gameRoot, "UserData", CacheFileName);
         string fingerprint = LambdaTranslator.BuildFingerprint;
         bool hasFingerprint = !string.IsNullOrEmpty(fingerprint);
+        if (hasFingerprint)
+        {
+            try
+            {
+                if (TryLoadCache(cachePath, fingerprint, targets))
+                {
+                    Available = true;
+                    Core.DebugLog($"{LOG_PREFIX} 같은 빌드의 검사 결과 사용 ({CacheFileName}, 대상 {targets.Count}개)");
+                    return;
+                }
+            }
+            catch (Exception ex)
+            {
+                _byRva.Clear();
+                Melon<Core>.Logger.Warning($"{LOG_PREFIX} 캐시 읽기 실패 — 새로 스캔합니다: {ex.Message}");
+            }
+        }
+
         try
         {
-            if (hasFingerprint && TryLoadCache(cachePath, fingerprint, targets))
-            {
-                Available = true;
-                Core.DebugLog($"{LOG_PREFIX} 같은 빌드의 검사 결과 사용 ({CacheFileName}, 대상 {targets.Count}개)");
-                return;
-            }
-
             var sw = Stopwatch.StartNew();
             int methods = Scan(targets);
             sw.Stop();
