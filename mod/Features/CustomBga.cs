@@ -25,6 +25,9 @@ public static class CustomBga
         return Core.IsCustomTrackActive && album != null && album.HasCustomBga && p != null && p.bgaPlayer != null;
     }
 
+    private static bool IsCustomBgaPlayable(BackgroundUIProcessor p)
+        => IsCustomBga(p) && p.bgaPlayer.source == VideoSource.Url && !string.IsNullOrEmpty(p.bgaPlayer.url);
+
     [HarmonyPatch(typeof(BackgroundUIProcessor), nameof(BackgroundUIProcessor.Initialize))]
     public static class BackgroundUIProcessor_Initialize_Patch
     {
@@ -60,7 +63,7 @@ public static class CustomBga
     {
         public static void Postfix(BackgroundUIProcessor __instance, ref bool __result)
         {
-            if (!__result && IsCustomBga(__instance)) __result = true;
+            if (!__result && IsCustomBgaPlayable(__instance)) __result = true;
         }
     }
 
@@ -69,7 +72,7 @@ public static class CustomBga
     {
         public static bool Prefix(BackgroundUIProcessor __instance)
         {
-            if (!IsCustomBga(__instance)) return true;
+            if (!IsCustomBgaPlayable(__instance)) return true;
 
             // Same as the original body minus the clip == null early return.
             __instance._isPlayStarted = true;
@@ -112,7 +115,7 @@ public static class CustomBga
     {
         public static bool Prefix(BackgroundUIProcessor __instance)
         {
-            if (!IsCustomBga(__instance)) return true;
+            if (!IsCustomBgaPlayable(__instance)) return true;
 
             _playSeq++;
             if (!__instance._isPlayStarted)

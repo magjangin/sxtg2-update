@@ -34,6 +34,11 @@ public static class AttendancePopup
         {
             var moveNext = PatchResilience.FindCoroutineMoveNext(
                 typeof(AttendanceController), "_WaitUpdateCheck_d__", out _getState, out _setState);
+            if (_getState == null)
+            {
+                Melon<Core>.Logger.Warning("[Attendance] 상태 머신 상태 필드(__1__state)를 찾지 못해 출석 팝업 생략 패치를 건너뜀");
+                return null;
+            }
             if (moveNext?.DeclaringType is Type smType)
             {
                 _getOwner = PatchResilience.CreateGetter<AttendanceController>(smType, "__4__this", "<>4__this");

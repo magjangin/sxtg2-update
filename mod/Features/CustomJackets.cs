@@ -68,14 +68,22 @@ public static class CustomJackets
     // leaving an empty box), so re-apply after both. Each row costs one dictionary lookup for official songs.
     private static readonly Dictionary<IntPtr, string> _rowTrackIds = new();
 
-    private static void ApplyListThumbnail(TrackObject? owner, ITrack? track)
+    private static void ApplyListThumbnail(TrackObject? owner, ITrack? track, bool isCallback)
     {
         // 목록을 스크롤하면 행마다 두 번(SetTrack + 번들 콜백) 불린다. 공식 곡 행은 곡 ID 기록과 사전 조회만 하고 끝내도록
         // thumbnail 필드 읽기(래퍼 생성)와 Unity null 비교(IL2CPP 호출)는 커스텀 자켓이 있을 때만 한다(2026-11-23).
+        // 빠른 스크롤 중 재활용된 행에 이전 곡의 지연 콜백이 도착하면 덮어쓰지 않고 무시한다(2026-12-01).
         if (owner is null || track is null) return;
         string trackId = track.TrackID ?? "";
         IntPtr ownerPtr = owner.Pointer;
-        _rowTrackIds[ownerPtr] = trackId;
+        if (isCallback)
+        {
+            if (!_rowTrackIds.TryGetValue(ownerPtr, out var currentId) || currentId != trackId) return;
+        }
+        else
+        {
+            _rowTrackIds[ownerPtr] = trackId;
+        }
         var album = CustomTrackManager.FindAlbum(trackId);
         if (album == null || !album.HasCustomJacket) return;
         var thumb = owner.thumbnail;
@@ -104,13 +112,13 @@ public static class CustomJackets
         }
 
         public static void Postfix(Il2CppObjectBase __instance)
-            => ApplyListThumbnail(_getOwner?.Invoke(__instance), _getTrack?.Invoke(__instance));
+            => ApplyListThumbnail(_getOwner?.Invoke(__instance), _getTrack?.Invoke(__instance), isCallback: true);
     }
 
     [HarmonyPatch(typeof(TrackObject), nameof(TrackObject.SetTrack), new Type[] { typeof(ITrack) })]
     public static class TrackObject_SetTrack_Patch
     {
-        public static void Postfix(TrackObject __instance, ITrack track) => ApplyListThumbnail(__instance, track);
+        public static void Postfix(TrackObject __instance, ITrack track) => ApplyListThumbnail(__instance, track, isCallback: false);
     }
 
     private static void ApplyCurrentAlbumJacket(Image? img, string where)
