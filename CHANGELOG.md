@@ -2,6 +2,20 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.4.6] - 2026-12-01
+
+### 버그 수정·안정성·성능
+- `TrackInfoParser`: `"작곡"` / `"작사·작곡"` / `"작사/작곡"` 아티스트 키 누락 수정 및 `ParseLevels` `CultureInfo.InvariantCulture` 지정.
+- `BmsParser` / `SxtgBmsConverter`: 데이터 줄의 유니코드 전각 숫자(`０`–`９`) 거대 배열 할당·`FormatException` 차단(ASCII 숫자 한정 + 무할당 `TryParseDataSpan` 재사용), `#WAVCMD` 헤더의 3자리 차트 오탐 제외, 3자리 미만 데이터 줄 빈 페이로드 방어, `BmsParser.Parse(ReadOnlySpan<char>)` 오버로드 도입으로 `.Split('\n')` 제거 및 레인별 마지막 유효 노트 1회 시각 계산 최적화.
+- `TextDecoder` / `PngDecoder`: UTF-32 LE/BE 4바이트 BOM 선행 판별 추가, `PngDecoder` `IHDR` 직후 `MaxPixels` 조기 검증 및 `ZLibStream` 행 단위 스트리밍 디코딩으로 피크 메모리 절반 절감.
+- `HwaStamp` / `ScoreMath`: 읽기 권한 없는 하위 폴더가 다른 폴더 변경 감지를 막지 않도록 폴더별 예외 격리, `ScoreMath.Scale`/`Total`의 `NaN`/`Infinity` 입력 `0` 반환 가드.
+- `MediaOverrideManager` / `ModConfig` / `CustomTrackManager` / `CustomAudioManager`: `TextureFromRgba` 입력 인자 선검증, `MelonCoroutines.Start` 예외 시 `Pending`/`_preloading` 복구, `_rawUploadBroken` 시 중복 디코딩·이중 디스크 읽기 제거, `ModConfig` ANSI/CP949 한글 설정 값 디코딩·`FileShare.ReadWrite` 통일·`(LastWriteTimeUtc, Length)` 비교, `CustomTrackManager` 차트 캐시 크기 포함 및 템플릿 상수 루프 밖 호이스팅, `CustomAudioManager` 재생 완료 후 `GetTimelinePosition` 길이 유지 및 `ResumeAt` finite/상한 클램프.
+
+### 도구·테스트·문서
+- `tools/version_diff` / `tools/lambdascan`: `check_update.ps1` `dumpdiff.exe` 자동 재빌드·임시 파일/종료 코드 검증·`sigcheck -c Release` 호출, `Program.cs` `SigProvider` 중첩 타입/`TypeSpecification` 디코딩, `icf_check.py` O(N) 베어 메서드 인덱싱·오버로드 `moved` 카운트 수정, `slicecmp.py` 음수/길이 불일치 차분 보강, `dis.py` 캐시 mtime 무효화·RIP 조회 보강, `xrefs.py` ICF 다중 이름·실행 섹션별 스캔·`seg[:-4]` 교정, `lambdascan` 인자·섹션 원시 크기 클램프 추가.
+- xUnit 테스트 120건 → **140건** (`TrackInfoParserTests` +3, `TextDecoderTests` +3, `BmsParserTests` +4, `SxtgBmsConverterTests` +4, `PngDecoderTests` +4, `ScoreMathTests` +1, `HwaStampTests` +1).
+- [REVIEW_2026-12-01.md](docs/03-development/REVIEW_2026-12-01.md) 3차 장 완성, `ARCHITECTURE.md`·`TROUBLESHOOTING.md`·`CUSTOM_TRACKS.md`·`AUDIO_SYSTEM.md`·`BMS_CONVERSION.md`·`CODE_STRUCTURE.md`·`CURRENT_STATUS.md`·`docs/README.md`·`README.md`·`AGENTS.md` 최종 현행화.
+
 ## [2.4.5] - 2026-12-01
 
 ### 버그 수정·안정성

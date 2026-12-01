@@ -19,7 +19,7 @@
 module.Stop(channel)                                    이전 스트림 정리
 RuntimeManager.CoreSystem.createStream(path, CREATESTREAM | LOOP_OFF)
 core.playSound(sound, masterGroup, paused: true)
-channel.setVolume(module.GetVolume(ch) * module.CurrectionVolume)
+channel.setVolume(module.GetVolume(ch) * CurrectionVolume(동적 getter))
 position > 0 이면 setPosition
 channel.setPaused(false)
 return false
@@ -37,17 +37,18 @@ return false
 | `Play` (공식 곡) | Prefix: 기존 커스텀 스트림이 돌고 있으면 누수/혼선 방지를 위해 즉시 `StopLocal(channel)` 호출 |
 | `Pause(channel)` | Prefix: `setPaused(true)` |
 | `Resume(channel)` | Prefix: `setPaused(false)` |
-| `Resume(time, channel)` | Prefix: `setPosition(time*1000)` 후 재개 |
-| `GetTimelinePosition(channel)` | Postfix: 스트림 위치 반환 |
+| `Resume(time, channel)` | Prefix: finite·길이 클램프 후 `setPosition(time*1000)` 및 재개 |
+| `GetTimelinePosition(channel)` | Postfix: 스트림 위치 반환 (재생 완료 시 `LengthSeconds` 유지, v2.4.6) |
 | `GetGamePlayAudioLength` | Postfix: 곡 길이 반환 ([PLAY_PIPELINE.md](PLAY_PIPELINE.md)) |
 
-## 볼륨 따라가기
+## 볼륨 따라가기 & 종료 처리
 
 - 씬 전환: `SceneLoader.<FadeIn>` / `<FadeOut>`이 매 프레임 `CurrectionVolume`을 1→0 / 0→1로 바꿈
 - 옵션 변경: `ChangeVolume`(RVA `0x7DF860`)
 
-둘 다 원본은 Studio 이벤트에만 `setVolume`합니다. `set_CurrectionVolume`(RVA `0x7E27B0`)과 `ChangeVolume` Postfix에서 스트림에도 `GetVolume(ch) * CurrectionVolume`을 다시 적용합니다.
+둘 다 원본은 Studio 이벤트에만 `setVolume`합니다. `set_CurrectionVolume`(RVA `0x7E27B0`, 오타 수정 대비 `CorrectionVolume` 폴백)과 `ChangeVolume` Postfix에서 활성 커스텀 스트림이 있을 때만(`Streams.Count > 0` 조기 반환, v2.3.6) `PatchResilience.CreateValueGetter`로 읽은 `CurrectionVolume`을 곱해 다시 적용합니다.
 이게 없으면 곡 선택 진입 페이드 중에 시작된 프리뷰가 그 순간 볼륨으로 굳어 작게 들렸습니다.
+또한 게임 종료(`OnDeinitializeMelon`) 시에는 FMOD가 이미 정리 중이라 `Sound.release`를 부르지 않고 관리 목록만 비우는 `ForgetAll()`을 호출해 종료 크래시를 막습니다(v2.4.2).
 
 ## 실패했던 방법
 

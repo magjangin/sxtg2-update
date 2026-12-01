@@ -168,4 +168,57 @@ public class BmsParserTests
         Assert.True(float.IsFinite(result.MaxTime));
         Assert.True(result.MaxTime > 0f);
     }
+
+    [Fact]
+    public void Parse_UnicodeDigitsInDataLine_AreIgnoredSafely()
+    {
+        // 전각 유니코드 숫자 '０'(U+FF10)는 데이터 줄로 취급하지 않아 거대 마디 배열 할당이 일어나지 않음
+        var result = BmsParser.Parse(new[]
+        {
+            "#BPM 120",
+            "#００１16:0100",
+            "#00116:0100",
+        });
+
+        Assert.Equal(2.0f, result.MaxTime, 3);
+    }
+
+    [Fact]
+    public void Parse_WavCmdHeader_DoesNotTriggerThreeCharMode()
+    {
+        var result = BmsParser.Parse(new[]
+        {
+            "#WAVCMD 01 128",
+            "#BPM 120",
+            "#00116:0100", // 2자리 차트: 3자리 모드로 오인되면 noteCount=1 -> 마디 시작 2.0s가 아니라 0.5/1에서 틀어짐
+            "#00111:0001", // 2.0 + 1.0 = 3.0s
+        });
+
+        Assert.Equal(3.0f, result.MaxTime, 3);
+    }
+
+    [Fact]
+    public void Parse_DropsReplacementCharHeaders_AndHandlesEmptyInput()
+    {
+        var empty = BmsParser.Parse(System.Array.Empty<string>());
+        Assert.Equal(150f, empty.BaseBpm);
+        Assert.Equal(0f, empty.MaxTime);
+
+        var bad = BmsParser.Parse(new[]
+        {
+            "#TITLE Bad\uFFFDTitle",
+            "#ARTIST Bad\uFFFDArtist",
+        });
+        Assert.Equal("", bad.Title);
+        Assert.Equal("", bad.Artist);
+    }
+
+    [Fact]
+    public void Parse_SpanOverload_MatchesLineArrayOverload()
+    {
+        string text = "#BPM 120\r\n#TITLE Span Test\r\n#00116:0100\r\n#00211:0001\r\n";
+        var fromSpan = BmsParser.Parse(text.AsSpan());
+        var fromLines = BmsParser.Parse(text.Split('\n'));
+        Assert.Equal(fromLines, fromSpan);
+    }
 }

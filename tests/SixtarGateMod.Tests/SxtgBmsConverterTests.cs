@@ -129,4 +129,48 @@ public class SxtgBmsConverterTests
         Assert.Equal(2, notes);
         Assert.Contains("#00156:00000101", converted);
     }
+
+    [Fact]
+    public void Convert_UnicodeDigitsDoNotThrowFormatException()
+    {
+        string sxtg = "#BPM 120\n#００１16:0100\n#00116:0100\n";
+        string converted = SxtgBmsConverter.Convert(sxtg, out int notes);
+        Assert.Equal(1, notes);
+        Assert.Contains("#００１16:0100", converted);
+        Assert.Contains("#00111:0100", converted);
+    }
+
+    [Fact]
+    public void NormalizeValueWidth_IgnoresWavCmdAndPreservesShortData()
+    {
+        string standard = "#WAVCMD 01 128\n#00116:0100\n";
+        Assert.Equal(standard, SxtgBmsConverter.NormalizeValueWidth(standard, out bool changedStd));
+        Assert.False(changedStd);
+
+        string sxtg3 = "#WAV001 note.wav\n#WAV100 skip.wav\n#00103:78\n#00116:100001\n";
+        string normalized = SxtgBmsConverter.NormalizeValueWidth(sxtg3, out bool changed3);
+        Assert.True(changed3);
+        Assert.Contains("#WAV01 note.wav", normalized);
+        Assert.Contains("#WAV100 skip.wav", normalized);
+        Assert.Contains("#00103:78", normalized);       // 3자리 미만은 빈 값(#00103:)으로 망가지지 않고 보존
+        Assert.Contains("#00116:0001", normalized);     // 선행 '0'이 없는 100 -> 00, 001 -> 01
+    }
+
+    [Fact]
+    public void IsSxtgFormat_ReturnsFalseWhenNativeChannelsCoexist()
+    {
+        string bms = "#BPM 160\n#00116:0100\n#00251:0100\n";
+        Assert.False(SxtgBmsConverter.IsSxtgFormat(bms));
+    }
+
+    [Fact]
+    public void Convert_PreservesNonMappedChannelsAndHeaders()
+    {
+        string sxtg = "#TITLE Hello\n#00101:AA00\n#00103:78\n#00116:0100\n";
+        string converted = SxtgBmsConverter.Convert(sxtg, out int notes);
+        Assert.Equal(1, notes);
+        Assert.Contains("#TITLE Hello", converted);
+        Assert.Contains("#00101:AA00", converted);
+        Assert.Contains("#00103:78", converted);
+    }
 }

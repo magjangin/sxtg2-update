@@ -19,7 +19,7 @@ foreach (var file in Directory.GetFiles(dir, "*.dll"))
     foreach (var th in md.TypeDefinitions)
     {
         var td = md.GetTypeDefinition(th);
-        var tname = FullName(md, th);
+        var tname = SigProvider.FullName(md, th);
         foreach (var fh in td.GetFields())
         {
             var f = md.GetFieldDefinition(fh);
@@ -56,16 +56,6 @@ foreach (var file in Directory.GetFiles(dir, "*.dll"))
 lines.Sort(StringComparer.Ordinal);
 File.WriteAllLines(outPath, lines, new UTF8Encoding(false));
 Console.WriteLine($"{lines.Count} lines -> {outPath}");
-
-static string FullName(MetadataReader md, TypeDefinitionHandle h)
-{
-    var td = md.GetTypeDefinition(h);
-    var name = md.GetString(td.Name);
-    var decl = td.GetDeclaringType();
-    if (!decl.IsNil) return FullName(md, decl) + "/" + name;
-    var ns = md.GetString(td.Namespace);
-    return ns.Length > 0 ? ns + "." + name : name;
-}
 
 static (string, Dictionary<string, string>) AttrArgs(MetadataReader md, CustomAttributeHandle ch)
 {
@@ -111,18 +101,30 @@ sealed class SigProvider : ISignatureTypeProvider<string, object?>
     public string GetPrimitiveType(PrimitiveTypeCode t) => t.ToString();
     public string GetSZArrayType(string e) => e + "[]";
     public string GetTypeFromDefinition(MetadataReader r, TypeDefinitionHandle h, byte k)
+        => FullName(r, h);
+
+    public static string FullName(MetadataReader md, TypeDefinitionHandle h)
     {
-        var td = r.GetTypeDefinition(h);
-        var ns = r.GetString(td.Namespace);
-        return (ns.Length > 0 ? ns + "." : "") + r.GetString(td.Name);
+        var td = md.GetTypeDefinition(h);
+        var name = md.GetString(td.Name);
+        var decl = td.GetDeclaringType();
+        if (!decl.IsNil) return FullName(md, decl) + "/" + name;
+        var ns = md.GetString(td.Namespace);
+        return ns.Length > 0 ? ns + "." + name : name;
     }
+
     public string GetTypeFromReference(MetadataReader r, TypeReferenceHandle h, byte k)
     {
         var tr = r.GetTypeReference(h);
+        var name = r.GetString(tr.Name);
+        if (tr.ResolutionScope.Kind == HandleKind.TypeReference)
+            return GetTypeFromReference(r, (TypeReferenceHandle)tr.ResolutionScope, k) + "/" + name;
         var ns = r.GetString(tr.Namespace);
-        return (ns.Length > 0 ? ns + "." : "") + r.GetString(tr.Name);
+        return (ns.Length > 0 ? ns + "." : "") + name;
     }
-    public string GetTypeFromSpecification(MetadataReader r, object? c, TypeSpecificationHandle h, byte k) => "spec";
+
+    public string GetTypeFromSpecification(MetadataReader r, object? c, TypeSpecificationHandle h, byte k)
+        => r.GetTypeSpecification(h).DecodeSignature(this, c);
 }
 
 sealed class AttrProvider : ICustomAttributeTypeProvider<string>

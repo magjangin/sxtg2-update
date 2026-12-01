@@ -23,17 +23,20 @@ for path in sorted(glob.glob(os.path.join(slice_dir, "*.dll"))):
     for f in meta["functions"]:
         va = int(f["va"], 16); rva = int(f["rva"], 16); size = int(f["size"], 16)
         off = va - sbase  # 슬라이스 안의 RVA
+        total += 1
+        if off < 0 or rva < 0 or size <= 0:
+            missing += 1
+            continue
         old = sdata[off:off + size]
         new = gdata[rva:rva + size]
-        total += 1
         if len(old) != size or not any(old):
             missing += 1
             continue
-        if old == new:
+        if len(new) == size and old == new:
             same += 1
         else:
             diff += 1
-            ndiff = sum(1 for a, b in zip(old, new) if a != b)
+            ndiff = sum(1 for a, b in zip(old, new) if a != b) + abs(len(old) - len(new))
             diffs.append((os.path.basename(path), f["rva"], f["size"], ndiff, f["name"]))
 
 print(f"functions={total} same={same} diff={diff} unreadable={missing}")

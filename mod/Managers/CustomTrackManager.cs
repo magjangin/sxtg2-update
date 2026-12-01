@@ -279,6 +279,7 @@ public static class CustomTrackManager
 
     private static string? _chartPath, _chart;
     private static DateTime _chartWrite;
+    private static long _chartLength = -1;
 
     /// <summary>
     /// Reads the album chart and, when it uses the sxtg2 encoding, rewrites it for the game's BMSConverter.
@@ -288,8 +289,10 @@ public static class CustomTrackManager
     public static string LoadChartText(CustomAlbumInfo album)
     {
         string path = album.BmsPath!;
-        var write = File.GetLastWriteTimeUtc(path);
-        if (_chart != null && _chartPath == path && _chartWrite == write) return _chart;
+        var fi = new FileInfo(path);
+        var write = fi.LastWriteTimeUtc;
+        long len = fi.Exists ? fi.Length : -1;
+        if (_chart != null && _chartPath == path && _chartWrite == write && _chartLength == len) return _chart;
 
         string rawText = TextDecoder.ReadAllText(path, TextDecoder.BmsFallback);
         string content = SxtgBmsConverter.NormalizeValueWidth(rawText, out bool widened);
@@ -300,7 +303,7 @@ public static class CustomTrackManager
             content = SxtgBmsConverter.Convert(content, out int notes);
             Core.DebugLog($"{LOG_PREFIX} sxtg2 차트 '{Path.GetFileName(path)}'를 게임 BMS 형식으로 변환 (마커 {notes}개)");
         }
-        (_chartPath, _chartWrite, _chart) = (path, write, content);
+        (_chartPath, _chartWrite, _chartLength, _chart) = (path, write, len, content);
         return content;
     }
 
@@ -356,30 +359,71 @@ public static class CustomTrackManager
     /// Builds the list of ITrack objects to present in the "CUSTOM" category tab.
     /// Uses template TrackData (Starting Point) as donor for required Unity structures.
     /// </summary>
+    private sealed class TemplateHoist
+    {
+        public TrackLoader.TrackData? Data;
+        public string[]? Levels;
+        public float BgaOffset;
+        public string? VisibilityId;
+        public string? UnlockId;
+        public int UpdateData;
+        public Il2CppSystem.Collections.Generic.Dictionary<string, string>? ArtistInfos;
+    }
+
     public static Il2CppSystem.Collections.Generic.List<ITrack> CreateCustomTrackList(ITrack template)
     {
         var resultList = new Il2CppSystem.Collections.Generic.List<ITrack>();
         var templateData = template.TryCast<TrackLoader.TrackData>();
+        var rawLevels = templateData?.solarLevels;
+        string[]? levels = null;
+        if (rawLevels != null && rawLevels.Length > 0)
+        {
+            levels = new string[rawLevels.Length];
+            for (int i = 0; i < rawLevels.Length; i++) levels[i] = rawLevels[i];
+        }
+        var hoist = new TemplateHoist
+        {
+            Data = templateData,
+            Levels = levels,
+            BgaOffset = template.BGAOffset,
+            VisibilityId = template.VisibilityID,
+            UnlockId = template.UnlockID,
+            UpdateData = template.UpdateData,
+            ArtistInfos = template.ArtistInfos,
+        };
 
         // With no album in hwa/ yet, the tab still shows a 1-note Starting Point so the pipeline can be tried out.
         if (LoadedAlbums.Count == 0)
-            resultList.Add(CloneTrackData(template, templateData, "CUSTOM_1NOTE_DEFAULT", "Starting Point (Custom 1-Note)", "Starting Point Custom", "LucaProject", 160f, null).Cast<ITrack>());
+            resultList.Add(CloneTrackData(hoist, "CUSTOM_1NOTE_DEFAULT", "Starting Point (Custom 1-Note)", "Starting Point Custom", "LucaProject", 160f, null).Cast<ITrack>());
 
         foreach (var album in Albums)
-            resultList.Add(CloneTrackData(template, templateData, album.TrackId, album.Title, album.Title, album.Artist, album.Bpm, album.Difficulties).Cast<ITrack>());
+            resultList.Add(CloneTrackData(hoist, album.TrackId, album.Title, album.Title, album.Artist, album.Bpm, album.Difficulties).Cast<ITrack>());
 
         return resultList;
     }
 
     private static readonly Action<TrackLoader.TrackData, TrackLoader.TrackData> CopyTemplateTrackProperties =
-        PatchResilience.CreatePropertyCloner<TrackLoader.TrackData>();
+        PatchResilience.CreatePropertyCloner<TrackLoader.TrackData>(
+            "TrackID", "_TrackID_k__BackingField",
+            "DisplayName", "_DisplayName_k__BackingField",
+            "DisplayNameEN", "_DisplayNameEN_k__BackingField",
+            "Composer", "_Composer_k__BackingField",
+            "Category", "_Category_k__BackingField",
+            "LicenseCopy", "_LicenseCopy_k__BackingField",
+            "DisplayBPM", "_DisplayBPM_k__BackingField",
+            "BGAOffset", "_BGAOffset_k__BackingField",
+            "VisibilityID", "_VisibilityID_k__BackingField",
+            "UnlockID", "_UnlockID_k__BackingField",
+            "UpdateData", "_UpdateData_k__BackingField",
+            "ArtistInfos", "_ArtistInfos_k__BackingField",
+            "solarLevels", "lunarLevels");
 
     private static TrackLoader.TrackData CloneTrackData(
-        ITrack template, TrackLoader.TrackData? templateData, string trackId, string displayName, string displayNameEN,
+        TemplateHoist hoist, string trackId, string displayName, string displayNameEN,
         string composer, float bpm, List<int>? difficulties)
     {
         // Level array size follows the template (typically 4: Comet, Nova, SuperNova, Quasar).
-        var templateLevels = templateData?.solarLevels;
+        var templateLevels = hoist.Levels;
         int levelCount = templateLevels != null && templateLevels.Length > 0 ? templateLevels.Length : 4;
         var solarArr = new Il2CppStringArray(levelCount);
         var lunarArr = new Il2CppStringArray(levelCount);
@@ -394,8 +438,8 @@ public static class CustomTrackManager
 
         var cloned = new TrackLoader.TrackData();
         // Copy all properties from the donor TrackData first so any new fields added in future game updates are preserved.
-        if (templateData != null)
-            CopyTemplateTrackProperties(templateData, cloned);
+        if (hoist.Data != null)
+            CopyTemplateTrackProperties(hoist.Data, cloned);
 
         cloned._TrackID_k__BackingField = trackId;
         cloned._DisplayName_k__BackingField = displayName;
@@ -404,11 +448,11 @@ public static class CustomTrackManager
         cloned._Category_k__BackingField = Core.CUSTOM_CATEGORY_NAME;
         cloned._LicenseCopy_k__BackingField = "";
         cloned._DisplayBPM_k__BackingField = $"{bpm:F0}";
-        cloned._BGAOffset_k__BackingField = template.BGAOffset;
-        cloned._VisibilityID_k__BackingField = template.VisibilityID;
-        cloned._UnlockID_k__BackingField = template.UnlockID;
-        cloned._UpdateData_k__BackingField = template.UpdateData;
-        cloned._ArtistInfos_k__BackingField = template.ArtistInfos;
+        cloned._BGAOffset_k__BackingField = hoist.BgaOffset;
+        cloned._VisibilityID_k__BackingField = hoist.VisibilityId;
+        cloned._UnlockID_k__BackingField = hoist.UnlockId;
+        cloned._UpdateData_k__BackingField = hoist.UpdateData;
+        cloned._ArtistInfos_k__BackingField = hoist.ArtistInfos;
         cloned.solarLevels = solarArr;
         cloned.lunarLevels = lunarArr;
         return cloned;

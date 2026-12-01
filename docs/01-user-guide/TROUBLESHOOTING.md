@@ -37,7 +37,7 @@
 - 오프라인에서 플레이 직후 멈추면 `Player.log`의 `UnitySessionModule`/`get_IsConnect` NRE를 보세요([OFFLINE_AND_UNLOCK.md](../02-systems/OFFLINE_AND_UNLOCK.md)).
 
 ### 노트가 이상하다 / 하나도 없다
-- sxtg2 형식인지 게임 형식인지 자동 판별합니다([BMS_CONVERSION.md](../02-systems/BMS_CONVERSION.md)). 채널 16이나 값 02/03/05가 있고 19, 5x 채널이 없으면 sxtg2로 봅니다.
+- sxtg2 형식인지 게임 형식인지 자동 판별합니다([BMS_CONVERSION.md](../02-systems/BMS_CONVERSION.md)). 채널 16이나 값 02/03/04/05가 있고 19, 5x 채널이 없으면 sxtg2로 봅니다.
 - `DebugLog=1`로 켜면 변환한 마커 수가 나옵니다.
 
 ### 음악이 안 나온다 / 중간에 끊긴다

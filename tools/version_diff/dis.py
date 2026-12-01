@@ -5,7 +5,8 @@ import pefile, capstone
 
 dll, sj = sys.argv[1], sys.argv[2]
 cache = sj + ".addr.pickle"
-if os.path.exists(cache):
+sj_mtime = os.path.getmtime(sj)
+if os.path.exists(cache) and os.path.getmtime(cache) >= sj_mtime:
     with open(cache, "rb") as f:
         names, meta = pickle.load(f)
 else:
@@ -51,9 +52,10 @@ for q in sys.argv[3:]:
                 n = nm(int(m.group(1), 16) - base)
                 if n: s += f"    ; {n}"
             elif "rip" in ins.op_str:
-                mm = re.search(r"rip ([+-]) (0x[0-9a-f]+)", ins.op_str)
+                mm = re.search(r"\[rip(?:\s*([+-])\s*(0x[0-9a-f]+|\d+))?\]", ins.op_str)
                 if mm:
-                    off = int(mm.group(2), 16) * (1 if mm.group(1) == "+" else -1)
+                    off = 0 if not mm.group(2) else int(mm.group(2), 0) * (1 if mm.group(1) == "+" else -1)
                     t2 = ins.address + ins.size - base + off
-                    if meta.get(t2): s += f"    ; {meta[t2]}"
+                    n2 = nm(t2)
+                    if n2: s += f"    ; {n2}"
             print(s)

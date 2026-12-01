@@ -26,7 +26,11 @@ def owner(rva):
 def cls_match(n):
     return any(n.startswith(c + "$$") for c in classes)
 
-targets = {a: n for a, ns in names.items() for n in ns if cls_match(n)}
+targets = {}
+for a, ns in names.items():
+    matched = [n for n in ns if cls_match(n)]
+    if matched:
+        targets[a] = matched
 meta = {}
 for key in ("ScriptMetadataMethod", "ScriptMetadata"):
     for m in d.get(key, []):
@@ -37,33 +41,40 @@ for key in ("ScriptMetadataMethod", "ScriptMetadata"):
 pe = pefile.PE(dll, fast_load=True)
 img = np.frombuffer(pe.get_memory_mapped_image(), dtype=np.uint8)
 ex = [s for s in pe.sections if s.Characteristics & 0x20000000]  # .text + il2cpp
-t0 = min(s.VirtualAddress for s in ex); t1 = max(s.VirtualAddress + s.Misc_VirtualSize for s in ex)
 pe.close()
-seg = img[t0:t1]
 
-def rel32_at(idx):  # idx: positions in seg of the 4-byte field
-    b = seg
+def rel32_at(b, idx):  # idx: positions in section slice of the 4-byte field
     return (b[idx].astype(np.int64) | (b[idx+1].astype(np.int64) << 8) | (b[idx+2].astype(np.int64) << 16) | (b[idx+3].astype(np.int64) << 24)).astype(np.int32).astype(np.int64)
 
-# 1) E8/E9 rel32
-pos = np.nonzero((seg[:-5] == 0xE8) | (seg[:-5] == 0xE9))[0]
-dest = pos + 5 + rel32_at(pos + 1) + t0
 tset = np.array(sorted(targets), dtype=np.int64)
-hit = np.isin(dest, tset)
-callers = {}
-for p, dst in zip(pos[hit], dest[hit]):
-    callers.setdefault(targets[int(dst)], set()).add(owner(int(p) + t0))
-
-# 2) rip 상대 [rip+disp32] -> meta (명령 끝 = disp 위치+4, 즉값 없는 경우만 근사)
-# 후보 줄이기: ModRM rip 형식(mod=00, rm=101) 바이트 바로 뒤가 disp
-modrm = seg[:-5]
-cand = np.nonzero((modrm & 0xC7) == 0x05)[0] + 1
-dst2 = cand + 4 + rel32_at(cand) + t0
 mset = np.array(sorted(meta), dtype=np.int64)
-hit2 = np.isin(dst2, mset)
+callers = {}
 users = {}
-for p, dst in zip(cand[hit2], dst2[hit2]):
-    users.setdefault(meta[int(dst)], set()).add(owner(int(p) + t0))
+
+for sec in ex:
+    t0 = sec.VirtualAddress
+    t1 = t0 + sec.Misc_VirtualSize
+    seg = img[t0:t1]
+    if len(seg) < 5:
+        continue
+
+    # 1) E8/E9 rel32
+    pos = np.nonzero((seg[:-4] == 0xE8) | (seg[:-4] == 0xE9))[0]
+    dest = pos + 5 + rel32_at(seg, pos + 1) + t0
+    hit = np.isin(dest, tset)
+    for p, dst in zip(pos[hit], dest[hit]):
+        own_name = owner(int(p) + t0)
+        for tname in targets[int(dst)]:
+            callers.setdefault(tname, set()).add(own_name)
+
+    # 2) rip 상대 [rip+disp32] -> meta (명령 끝 = disp 위치+4, 즉값 없는 경우만 근사)
+    # 후보 줄이기: ModRM rip 형식(mod=00, rm=101) 바이트 바로 뒤가 disp
+    modrm = seg[:-4]
+    cand = np.nonzero((modrm & 0xC7) == 0x05)[0] + 1
+    dst2 = cand + 4 + rel32_at(seg, cand) + t0
+    hit2 = np.isin(dst2, mset)
+    for p, dst in zip(cand[hit2], dst2[hit2]):
+        users.setdefault(meta[int(dst)], set()).add(owner(int(p) + t0))
 
 own = lambda n: cls_match(n) or any(c in n for c in classes)
 print("== 직접 호출 (대상 메서드 <- 호출자, 같은 클래스 안 호출 제외)")
