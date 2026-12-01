@@ -3,7 +3,7 @@
 Sixtar Gate: STARTRAIL(Unity IL2CPP)용 MelonLoader 모드 **SixtarGateMod** 문서 모음입니다.
 Mono 시절 모드 `sxtg2`의 문서 구성(`sxtg2 커스텀 리드미`)을 따라 나눴습니다.
 
-기준 시점: 2026-11-30, Steam Build `26945073` (v2.4.3), 모드 소스 `mod/`.
+기준 시점: 2026-12-01, Steam Build `26945073` (v2.4.4), 모드 소스 `mod/`.
 
 ## 먼저 볼 문서
 
@@ -74,10 +74,11 @@ docs/
 - [REVIEW_2026-11-19.md](03-development/REVIEW_2026-11-19.md): 코드 리뷰 — 패치 인자 ↔ 훅 대상 시그니처 대조(`PatchSignatureCheck`), 오버로드 생김 대응, 오프라인 대조 도구 `tools/sigcheck`
 - [REVIEW_2026-11-22.md](03-development/REVIEW_2026-11-22.md): 빈 `catch` 12곳 정리, `PngDecoder` 픽셀 상한, 테스트 71건(PNG·AtomicFile·소스 규칙), v2.3.1
 - [REVIEW_2026-11-23.md](03-development/REVIEW_2026-11-23.md): 인자 형식을 지정한 훅 대상의 시그니처 변경 대체 해석(`PickChangedSignature`), 대체 해석 시 점검 결과 경고, 매 프레임·매 노트 Unity null 비교 제거, 테스트 74건, v2.3.2 / 추가 점검: 로더 버전 지문, CUSTOM 대소문자 무시 비교, 테스트 77건, v2.3.3
+- [REVIEW_2026-11-24.md](03-development/REVIEW_2026-11-24.md): `hwa\` 증분 재스캔, 자켓 교체 재시작 없이 반영, v2.3.4 / 2차 전 파일 심층 감사(업데이트 내성·병목·버그·문서 현행화, 테스트 94건), v2.3.5
 - [REVIEW_2026-11-25.md](03-development/REVIEW_2026-11-25.md): 3차 전 파일 감사 — 커스텀 곡 경로 패치가 반쪽이면 CUSTOM 탭 숨김, 노트 위치 훅 래퍼 할당 제거, 페이드 중 볼륨 호출 제거, 테스트 95건, v2.3.6 / 6장 2차 점검 — 판정바 모양 실패 캐시, 자켓 이중 해독 제거, 랜덤 노트 스킨 setter 축소, 기증 곡 선택 내성, v2.3.7
 - [REVIEW_2026-11-26.md](03-development/REVIEW_2026-11-26.md): 관리자 점검 — hwa 폴더 지문 불일치와 `MaxScore` 넘침 수정, 메타데이터 정규화 Fast-Path, v2.3.8~v2.3.9
 - [REVIEW_2026-11-27.md](03-development/REVIEW_2026-11-27.md): 심층 최적화 — 판정바 메모리 복사 제거, BMS 최대 해상도 3072 가드, CJK 인코딩 캐싱, 필드 주입 대소문자 내성, 커스텀 노트 핫리로드, 테스트 111건, v2.4.0
-- [REVIEW_2026-11-24.md](03-development/REVIEW_2026-11-24.md): `hwa\` 증분 재스캔, 자켓 교체 재시작 없이 반영, v2.3.4 / 2차 전 파일 심층 감사(업데이트 내성·병목·버그·문서 현행화, 테스트 94건), v2.3.5
+- [REVIEW_2026-12-01.md](03-development/REVIEW_2026-12-01.md): 2026-12-01 전수 감사 — 패치 인프라·업데이트 내성·정적 도구 강화(v2.4.4) 및 후속 라운드 기록
 
 **04-game-reference**
 - [MODE_SELECT.md](04-game-reference/MODE_SELECT.md): 모드 7종과 테마 8종

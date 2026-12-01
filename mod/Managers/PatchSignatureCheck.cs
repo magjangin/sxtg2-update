@@ -112,7 +112,8 @@ public static class PatchSignatureCheck
     }
 
     /// <summary>
-    /// <paramref name="declType"/>부터 기반 형식으로 올라가며 이름이 같은 비제네릭 메서드를 모은다(처음 찾은 형식에서 멈춤).
+    /// <paramref name="declType"/>부터 기반 형식으로 올라가며 이름이 같은 비제네릭 메서드를 모은다.
+    /// 가상 메서드 재정의는 기반 정의(<c>GetBaseDefinition</c>) 기준으로 중복을 제거한다.
     /// 부팅 시 해석(<c>PatchResilience</c>)과 오프라인 대조(<c>tools/sigcheck</c>)가 같은 후보를 쓰도록 여기 둔다.
     /// </summary>
     public static List<MethodInfo> SameNameMethods(Type declType, string methodName)
@@ -120,10 +121,16 @@ public static class PatchSignatureCheck
         const BindingFlags all = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance |
                                  BindingFlags.Static | BindingFlags.DeclaredOnly;
         var candidates = new List<MethodInfo>();
-        for (Type? t = declType; t != null && candidates.Count == 0; t = t.BaseType)
+        var seenVirtuals = new HashSet<MethodInfo>();
+        for (Type? t = declType; t != null && t != typeof(object); t = t.BaseType)
+        {
             foreach (var m in t.GetMethods(all))
-                if (string.Equals(m.Name, methodName, StringComparison.Ordinal) && !m.IsGenericMethodDefinition)
-                    candidates.Add(m);
+            {
+                if (!string.Equals(m.Name, methodName, StringComparison.Ordinal) || m.IsGenericMethodDefinition) continue;
+                if (m.IsVirtual && !seenVirtuals.Add(m.GetBaseDefinition())) continue;
+                candidates.Add(m);
+            }
+        }
         return candidates;
     }
 

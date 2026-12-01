@@ -74,8 +74,8 @@ public static class UpdateGuard
     public static void Initialize(string gameRoot)
     {
         _gameRoot = gameRoot;
-        string gaInfo = ReportBuild(gameRoot);
-        CheckFingerprint(gameRoot);
+        string gaInfo = ReportBuild(gameRoot, out string gaSize, out string gaStamp);
+        CheckFingerprint(gameRoot, gaSize, gaStamp);
         LogBuildVerdict(gaInfo);
         HookUnityLog();
     }
@@ -97,11 +97,11 @@ public static class UpdateGuard
     private static bool _canRecordVerifiedPlay;
     private static int _appliedPatches;
 
-    private static void CheckFingerprint(string gameRoot)
+    private static void CheckFingerprint(string gameRoot, string gaSize, string gaStamp)
     {
         try
         {
-            _current = ReadFingerprint(gameRoot);
+            _current = ReadFingerprint(gameRoot, gaSize, gaStamp);
             var previous = BuildFingerprint.Parse(File.Exists(StatePath(gameRoot)) ? File.ReadAllLines(StatePath(gameRoot)) : null);
             if (previous == null)
             {
@@ -129,12 +129,12 @@ public static class UpdateGuard
 
     private static string StatePath(string gameRoot) => Path.Combine(gameRoot, "UserData", StateFileName);
 
-    private static Dictionary<string, string> ReadFingerprint(string gameRoot)
+    private static Dictionary<string, string> ReadFingerprint(string gameRoot, string gaSize, string gaStamp)
     {
         var d = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             ["buildId"] = CurrentBuildId ?? "?",
-            ["gameAssemblySize"] = SizeOf(Path.Combine(gameRoot, "GameAssembly.dll")),
+            ["gameAssemblySize"] = gaSize,
             ["unityPlayerSize"] = SizeOf(Path.Combine(gameRoot, "UnityPlayer.dll")),
         };
         // 메타데이터는 {게임}_Data\il2cpp_data\Metadata\global-metadata.dat. 폴더 이름이 실행 파일 이름에서 오므로 *_Data를 훑는다.
@@ -152,7 +152,7 @@ public static class UpdateGuard
         BuildFingerprint.MetadataHeader(meta == null ? Array.Empty<byte>() : ReadHead(meta, 0x1000), out string metaVersion, out string metaHeader);
         d["metadataVersion"] = metaVersion;
         d["metadataHeader"] = metaHeader;
-        d["gameAssemblyStamp"] = BuildFingerprint.PeTimestamp(ReadHead(Path.Combine(gameRoot, "GameAssembly.dll"), 0x1000));
+        d["gameAssemblyStamp"] = gaStamp;
         d["unityPlayerStamp"] = BuildFingerprint.PeTimestamp(ReadHead(Path.Combine(gameRoot, "UnityPlayer.dll"), 0x1000));
         d["loaderVersion"] = LoaderVersion();
         return d;
@@ -250,16 +250,22 @@ public static class UpdateGuard
 
     /// <summary>빌드 ID를 정하고(매니페스트 + GameAssembly 크기 대조) 어긋남만 경고한다. 검증 여부 줄은 지문을 본 뒤
     /// <see cref="LogBuildVerdict"/>가 찍는다(이 PC의 실기 확인 기록이 있으면 "검증 안 됨" 경고를 내지 않으려고).</summary>
-    private static string ReportBuild(string gameRoot)
+    private static string ReportBuild(string gameRoot, out string gaSizeStr, out string gaStamp)
     {
         string gaInfo = "";
+        gaSizeStr = "?";
+        gaStamp = "?";
         try
         {
             // {steamapps}\common\{게임} → {steamapps}\appmanifest_1802720.acf
             string? steamapps = Directory.GetParent(gameRoot)?.Parent?.FullName;
             string acf = steamapps == null ? "" : Path.Combine(steamapps, $"appmanifest_{SteamAppId}.acf");
             var ga = new FileInfo(Path.Combine(gameRoot, "GameAssembly.dll"));
-            string gaStamp = ga.Exists ? BuildFingerprint.PeTimestamp(ReadHead(ga.FullName, 0x1000)) : "?";
+            if (ga.Exists)
+            {
+                gaSizeStr = ga.Length.ToString();
+                gaStamp = BuildFingerprint.PeTimestamp(ReadHead(ga.FullName, 0x1000));
+            }
             gaInfo = ga.Exists ? $"GameAssembly {ga.Length:N0}바이트, PE {gaStamp}, {ga.LastWriteTime:yyyy-MM-dd HH:mm}" : "GameAssembly 없음";
             string? binaryMatch = null;
             if (ga.Exists && gaStamp != "?")
@@ -283,7 +289,7 @@ public static class UpdateGuard
             }
 
             var m = Regex.Match(File.ReadAllText(acf), "\"buildid\"\\s+\"(\\d+)\"");
-            CurrentBuildId = m.Success ? m.Groups[1].Value : null;
+            CurrentBuildId = m.Success ? m.Groups[1].Value : binaryMatch;
 
             // .acf가 검증된 빌드라고 해도 바이너리 크기나 PE TimeDateStamp가 기록과 다르면 실제로는 다른 빌드
             if (CurrentBuildId != null && ga.Exists
@@ -381,6 +387,7 @@ public static class UpdateGuard
     {
         if (type != LogType.Exception && type != LogType.Assert) return;
         System.Threading.Interlocked.Increment(ref _unityExceptionCount); // 같은 예외 반복·상한 초과로 출력을 생략해도 세기는 한다(실기 확인 기록 판정용)
+        if (_suppressed > 0) return; // 이미 상한 초과 안내 후에는 문자열 할당·해시 조회 생략
         try
         {
             string firstFrame = FirstLine(stackTrace);

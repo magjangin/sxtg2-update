@@ -221,8 +221,15 @@ public class PatchSignatureCheckTests
     }
 
     // ---- 업데이트로 시그니처가 바뀐 대상(인자 형식을 지정한 [HarmonyPatch]가 정확히 맞는 메서드를 못 찾음) ----
-    private class ChangedBase { public void Start(int track, float level) { } }
-    private class ChangedDerived : ChangedBase { }
+    private class ChangedBase
+    {
+        public void Start(int track, float level) { }
+        public void Overloaded(int track) { }
+    }
+    private class ChangedDerived : ChangedBase
+    {
+        public void Overloaded(int track, bool flag) { }
+    }
 
     private class Changed
     {
@@ -273,6 +280,9 @@ public class PatchSignatureCheckTests
         var cands = PatchSignatureCheck.SameNameMethods(typeof(ChangedDerived), nameof(ChangedBase.Start));
         Assert.Single(cands);
         Assert.NotNull(PatchSignatureCheck.PickChangedSignature(typeof(StartPatch), cands, out _));
+
+        var inheritedOverloads = PatchSignatureCheck.SameNameMethods(typeof(ChangedDerived), nameof(ChangedBase.Overloaded));
+        Assert.Equal(2, inheritedOverloads.Count);
     }
 
     private static class RefObjectValueTypePatch { public static void Prefix(ref object lane) { } }

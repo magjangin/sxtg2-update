@@ -53,19 +53,19 @@
 - v2.3.6(2026-11-25): 커스텀 곡 경로 게이트·노트 위치 훅 최적화. 실기 때 부팅 로그 `[CustomCategory] 커스텀 곡 플레이 경로 패치 모두 적용됨, CUSTOM 탭 사용 가능`, 속도 카오스(노트별)·히든 켠 커스텀 곡 플레이 → 결과 화면 확인 필요. 오프라인 검증은 xUnit 95건·sigcheck 114·lambdascan 통과.
 - 2026-11-18~24 변경분(v2.3.0~v2.3.5: 파일 분리, `verifiedPlay`, 시그니처 대조·오버로드/바뀐 시그니처 자동 선택, 로더 지문, 증분 재스캔, 2차 전 파일 감사)은 **Release/Debug 빌드(경고/오류 0), xUnit 94건, `tools/bodycheck` 통과, `tools/sigcheck` 114개 통과·오류 0·대체 해석 0, `lambdascan` `ALL PASS`**까지 오프라인 검증 완료 상태.
 - v2.3.5부터 `VerifiedBuilds` 빌드라도 메타데이터·UnityPlayer·로더가 바뀌면 실기 플레이를 통과할 때까지 `BuildState.txt`를 갱신하지 않습니다(전에는 2번째 부팅부터 실기 없이 "검증된 빌드"로 통과).
-- 다음 실기 세션에서 **커스텀 곡 1곡 플레이 → `Result` → `MusicSelect` 복귀** 및 `Latest.log`(`패치 118개 모두 적용 완료`, `verifiedPlay=` 기록) / `Player.log`(예외 0) 확인이 필요함.
+- 다음 실기 세션(v2.4.3~)에서 **커스텀 곡 1곡 플레이 → `Result` → `MusicSelect` 복귀** 및 `Latest.log`(`패치 123개 모두 적용 완료`, `verifiedPlay=` 기록) / `Player.log`(예외 0) 확인으로 변경분을 한꺼번에 실기 재확인합니다.
 
 ## 7. 패치 인자 시그니처 대조 (2026-11-19, 11-20 보강)
 
 - **문제:** Harmony는 Prefix/Postfix/Finalizer 인자를 대상 인자에 **이름으로만** 묶는다. 게임 업데이트로 대상 인자의 형식이 바뀌어도(예: `int` → `long`, `Il2CppSystem.Action<int>` → `Action<long>`) 패치는 그대로 붙고, 첫 호출에서 크기가 다른 값을 읽는다. 모드는 옛 인터롭으로 컴파일됐으니 컴파일 오류도 없고, `PatchPreflight`는 "사라진 멤버"만, ICF 검사는 "공유 주소"만 보므로 이 경우는 빈틈이었다.
 - **해결:** `Managers/PatchSignatureCheck.cs`(순수 리플렉션). `PatchResilience.ApplyAllPatches`에서 대상 해석 직후, ICF 스캔 전에 실행한다. 판정 기준:
-  - 건너뜀(`[Harmony/Signature] … 건너뜀`, 사전 검사 개수에 합산, `[CriticalPatch]`면 필수 빠짐): 대상에 없는 인자 이름 / 값·포인터 형식 불일치(같은 크기의 정수·열거형·`bool`끼리는 허용) / 위치 인자(`__0` 등) 범위 초과·형식 불일치 / 정적 대상의 `__instance` 또는 값↔참조 불일치 / void 대상의 `__result`.
+  - 건너뜀(`[Harmony/Signature] … 건너뜀`, 사전 검사 개수에 합산, `[CriticalPatch]`면 필수 빠짐): 대상에 없는 인자 이름 / 값·포인터 형식 불일치(같은 크기의 정수·열거형끼리는 허용) / 위치 인자(`__0` 등) 범위 초과·형식 불일치 / 정적 대상의 `__instance` 또는 값↔참조 불일치 / void 대상의 `__result`.
   - 경고만: 참조 형식이 서로 대입 불가 / 알 수 없는 `__*` 특수 인자 오타. 인터롭 래퍼는 포인터만 감싸므로 즉시 크래시는 아니고, 실제로 문제가 될지는 패치가 그 객체로 무엇을 하느냐에 달려서 건너뛰지 않는다.
   - 무시: `__state`, `__exception`, `__originalMethod`, `__runOriginal`, `__args`, 값으로 받는 `object` 인자.
   - v2.3.5 보강: `ref object`로 값 형식을 받으면 오류, `bool`↔`byte`·`char`↔`short`는 더 이상 같은 크기 정수로 보지 않음, `___필드` 주입 인자는 대상 클래스(기반 형식 포함)에 그 필드/프로퍼티가 있고 형식이 맞는지 대조.
-- **오탐 검증:** 현재 빌드 `26455233`의 실제 `Il2CppAssemblies`로 `tools/sigcheck`를 돌려 114개 통과, 오류 0, 경고 0. 나머지 4개(`PlayLoading_JacketCallback/ThumbnailCallback`, `ResultTrackInfo_Callback3/4`)는 `LambdaTranslator`가 네이티브 기계어를 봐야 대상이 정해져 오프라인에선 대상 미확인이지만, 인자가 `Il2CppObjectBase __instance` 하나라 어떤 클로저에도 통과한다.
-- **`ResolveMethod` 보강:** 인자 형식 없이 이름으로 찾다 업데이트로 오버로드가 생기면 HarmonyX `AccessTools.Method`가 `AmbiguousMatchException`을 던져 `TargetMethod` 전체가 실패했다. 이제 잡아서 이름·개수 대조로 넘기고, 후보가 여럿이면 고르지 않고 `[Harmony/Resolve]` 경고. 이름·개수 대체로 찾은 경우도 경고(전에는 조용히 대체 → 형식이 바뀐 대상에 패치가 붙을 수 있었음, 지금은 `PatchSignatureCheck`가 이어서 형식을 대조).
-- **실기:** 미실행. 다음 실기 부팅에서 `[Harmony/Signature]`·`[Harmony/Resolve]` 줄이 **0개**이고 `패치 118개 모두 적용 완료`인지 확인할 것(오프라인 대조와 같은 결과여야 함).
+- **오탐 검증:** 현재 빌드 `26945073`의 실제 `Il2CppAssemblies`로 `tools/sigcheck`를 돌려 119개 통과, 오류 0, 경고 0. 나머지 4개(`PlayLoading_JacketCallback/ThumbnailCallback`, `ResultTrackInfo_Callback3/4`)는 `LambdaTranslator`가 네이티브 기계어를 봐야 대상이 정해져 오프라인에선 대상 미확인이지만, 인자가 `Il2CppObjectBase __instance` 하나라 어떤 클로저에도 통과한다.
+- **`ResolveMethod` 보강:** 인자 형식 없이 이름으로 찾다 업데이트로 오버로드가 생기면 HarmonyX `AccessTools.Method`가 `AmbiguousMatchException`을 던지거나(0-인자 오버로드가 있으면 `AmbiguousMatchException`을 삼켜 0-인자 메서드를 반환) 문제가 생겼다. 이제 `SameNameMethods`로 후보를 먼저 세어 이름·개수 대조로 넘기고, 후보가 여럿이면 고르지 않고 `[Harmony/Resolve]` 경고. 이름·개수 대체로 찾은 경우도 경고(전에는 조용히 대체 → 형식이 바뀐 대상에 패치가 붙을 수 있었음, 지금은 `PatchSignatureCheck`가 이어서 형식을 대조).
+- **실기:** 빌드 `26945073` 기준 실기 부팅에서 `[Harmony/Signature]`·`[Harmony/Resolve]` 줄 **0개** 및 `패치 123개 모두 적용 완료` 확인(2026-11-30). v2.4.4+ 변경분은 다음 실기 부팅에서 재확인할 것.
 
 ## 8. 오버로드 자동 선택 (2026-11-20)
 

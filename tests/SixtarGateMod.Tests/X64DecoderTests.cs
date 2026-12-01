@@ -106,4 +106,56 @@ public class X64DecoderTests
         Assert.Equal(2, ins.Length);
         Assert.Equal(0, ins.Writes);
     }
+
+    [Fact]
+    public void TryDecode_CdqeCdqLeaveAndRexXchgR8_MarkWrittenRegisters()
+    {
+        // 48 98 => cdqe (RAX)
+        Assert.True(X64Decoder.TryDecode(new byte[] { 0x48, 0x98 }, 0, out var cdqe));
+        Assert.Equal(1 << 0, cdqe.Writes);
+
+        // 99 => cdq (RDX)
+        Assert.True(X64Decoder.TryDecode(new byte[] { 0x99 }, 0, out var cdq));
+        Assert.Equal(1 << 2, cdq.Writes);
+
+        // C9 => leave (RSP, RBP)
+        Assert.True(X64Decoder.TryDecode(new byte[] { 0xC9 }, 0, out var leave));
+        Assert.Equal((1 << 4) | (1 << 5), leave.Writes);
+
+        // 41 90 => xchg r8d, eax (RAX, R8)
+        Assert.True(X64Decoder.TryDecode(new byte[] { 0x41, 0x90 }, 0, out var xchg));
+        Assert.Equal((1 << 0) | (1 << 8), xchg.Writes);
+    }
+
+    [Fact]
+    public void TryDecode_TwoByteCmovAndMovzx_PreserveSourceRmRegister()
+    {
+        // 48 0F 45 C3 => cmovne rax, rbx (writes RAX only, preserves RBX)
+        Assert.True(X64Decoder.TryDecode(new byte[] { 0x48, 0x0F, 0x45, 0xC3 }, 0, out var cmov));
+        Assert.Equal(4, cmov.Length);
+        Assert.Equal(1 << 0, cmov.Writes);
+
+        // 0F B6 C3 => movzx eax, bl (writes RAX only, preserves RBX)
+        Assert.True(X64Decoder.TryDecode(new byte[] { 0x0F, 0xB6, 0xC3 }, 0, out var movzx));
+        Assert.Equal(3, movzx.Length);
+        Assert.Equal(1 << 0, movzx.Writes);
+
+        // 48 0F B1 D9 => cmpxchg rcx, rbx (writes RAX and RCX)
+        Assert.True(X64Decoder.TryDecode(new byte[] { 0x48, 0x0F, 0xB1, 0xD9 }, 0, out var cmpx));
+        Assert.Equal((1 << 0) | (1 << 1), cmpx.Writes);
+    }
+
+    [Fact]
+    public void TryDecode_VexShiftImm8Length_AndXmmOpDoesNotClobberGpr()
+    {
+        // C5 F9 73 D0 04 => vpsrlq xmm0, xmm0, 4 (5 bytes, no GPR writes)
+        Assert.True(X64Decoder.TryDecode(new byte[] { 0xC5, 0xF9, 0x73, 0xD0, 0x04 }, 0, out var vpsrl));
+        Assert.Equal(5, vpsrl.Length);
+        Assert.Equal(0, vpsrl.Writes);
+
+        // C5 FA 10 43 20 => vmovss xmm0, [rbx+0x20] (5 bytes, no GPR writes)
+        Assert.True(X64Decoder.TryDecode(new byte[] { 0xC5, 0xFA, 0x10, 0x43, 0x20 }, 0, out var vmovss));
+        Assert.Equal(5, vmovss.Length);
+        Assert.Equal(0, vmovss.Writes);
+    }
 }

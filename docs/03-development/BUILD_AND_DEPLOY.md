@@ -55,8 +55,8 @@ dotnet run --project tools/bodycheck -c Release -- --interop "<게임>\MelonLoad
 
 - 버전 기준은 csproj `<Version>`. `Core.cs` `MelonInfo`와 `CHANGELOG.md` `## [<버전>]`이 다르면 중단합니다(`SourceHygieneTests`도 csproj·MelonInfo 일치를 강제).
 - 이미 있는 태그면 중단하므로 먼저 세 곳의 버전을 올립니다.
-- 네이티브 명령은 종료 코드로만 판정합니다(Windows PowerShell 5.1이 정상 stderr를 예외로 바꾸는 문제, v2.3.3·v2.3.5). `-Publish` 없이 돌릴 때는 오프라인이어도 `git fetch` 실패를 경고로만 남깁니다.
-- `tools/sigcheck`는 `mod/Directory.Build.props.user`의 `<GameDir>`도 읽습니다(v2.3.5).
+- 네이티브 명령은 종료 코드로만 판정합니다(Windows PowerShell 5.1이 정상 stderr를 예외로 바꾸는 문제, v2.3.3·v2.3.5). `-Publish` 없이 돌릴 때는 오프라인이어도 `git fetch`와 `git ls-remote` 실패를 건너뜁니다(v2.4.4).
+- `tools/sigcheck`는 실행 인자(`args[1]`) → `SIXTAR_GAME_DIR` → 빌드 시 `mod/Directory.Build.props.user`의 `<GameDir>`(어셈블리 메타데이터) → 기본 `H:\` 순으로 게임 폴더를 찾습니다(v2.4.4).
 
 ## 확인
 

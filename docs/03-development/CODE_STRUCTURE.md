@@ -1,6 +1,6 @@
 # 코드 구조
 
-`mod/` 39개 파일, 10,597줄 (2026-11-30 v2.4.3 갱신). 순수 모듈 단위 테스트는 `tests/SixtarGateMod.Tests/`(13개 테스트 파일, 115건)에 있습니다. 모듈 관계는 [ARCHITECTURE.md](../00-overview/ARCHITECTURE.md), 훅 목록은 [HOOK_TABLE.md](../02-systems/HOOK_TABLE.md).
+`mod/` 39개 파일 (2026-12-01 v2.4.4 갱신). 순수 모듈 단위 테스트는 `tests/SixtarGateMod.Tests/`(13개 테스트 파일, 120건)에 있습니다. 모듈 관계는 [ARCHITECTURE.md](../00-overview/ARCHITECTURE.md), 훅 목록은 [HOOK_TABLE.md](../02-systems/HOOK_TABLE.md).
 
 | 파일 | 줄 | 역할 |
 | --- | ---: | --- |
@@ -23,8 +23,8 @@
 | `Managers/PatchPreflight.cs` | 242 | 패치 적용 전 사전 JIT·토큰(`Method`/`Field`/`Type`/`Tok` + 어셈블리 로드 예외 + 외부 도우미 코루틴 `MoveNext()`) 검사, 서브그래프 메모이제이션, 부팅 후 캐시 정리 |
 | `Managers/IcfScanner.cs` | 237 | 실행 중 ICF 검사: 훅 대상 주소 공유 수(미스캔 `-1`), `[IcfShared]`, `UpdateGuard.BinaryFingerprint` 기반 원자적 캐시 |
 | `Features/RandomNoteSkin.cs` | 234 | 랜덤 노트 스킨 (프리팹 값 1회 읽기, 스폰 훅은 CustomNoteSkin과 공용) |
-| `Managers/CustomAudioManager.cs` | 214 | FMOD Core 스트림 재생/정지(예외 시 핸들 해제 보장), 공식 곡 전환 시 스트림 자동 해제, 종료 시 `ForgetAll` |
 | `Features/CustomNoteSkin.cs` | 230 | PNG 노트 스킨(작업 스레드 해독, `HwaStamp.FoldFiles` 실시간 핫리로드·리로드 시 이전 GPU 텍스처 파괴) + 노트 스폰 훅(`GetNoteObejct`, 랜덤 스킨 분기) |
+| `Managers/CustomAudioManager.cs` | 214 | FMOD Core 스트림 재생/정지(예외 시 핸들 해제 보장), 공식 곡 전환 시 스트림 자동 해제, 종료 시 `ForgetAll` |
 | `Features/JudgmentBar.cs` | 210 | 판정바 (인덱스 전진·16개 일괄 정리, 라벨 지연 생성, `ShapeCache`/실패 시 GPU 텍스처 파괴) |
 | `Loaders/PngDecoder.cs` | 206 | 관리 코드 PNG 디코더 (청크/CRC/크기 상한/필터/컬러 타입 0·2 `tRNS`·`IOException` 폴백 검증) |
 | `Features/CustomMarathon.cs` | 194 | 마라톤 (`Loading` 씬 유지, 비플레이 씬 이탈 정리, 연타 이중 진행·자동 전환 실패 1회 중단) |
@@ -44,20 +44,20 @@
 | `Managers/ScoreMath.cs` | 35 | `MaxScore` 범위 맞춤과 int 포화 점수 환산(순수 계산) |
 | `Models/CustomAlbumInfo.cs` | 34 | 앨범 정보 |
 
-## 순수 모듈 테스트 (`tests/SixtarGateMod.Tests/`, 115건)
+## 순수 모듈 테스트 (`tests/SixtarGateMod.Tests/`, 120건)
 
 | 파일 | 건수 | 대상 |
 | --- | ---: | --- |
-| `PatchSignatureCheckTests.cs` | 20 | `PatchSignatureCheck` 정상 통과·인자 이름/값/포인터 변경·위치 인자(`__0`)·`__instance`/`__result`·`Finalizer`/생성자/속성·`PickOverload`·`PickChangedSignature`·언더스코어/대소문자 필드 주입 |
+| `PatchSignatureCheckTests.cs` | 21 | `PatchSignatureCheck` 정상 통과·인자 이름/값/포인터 변경·위치 인자(`__0`)·`__instance`/`__result`·`Finalizer`/생성자/속성·`PickOverload`·`PickChangedSignature`·`SameNameMethods` 상속 오버로드·언더스코어/대소문자 필드 주입 |
 | `PngDecoderTests.cs` | 14 | `PngDecoder` 필터 1·2(Sub·Up)·팔레트+tRNS·박스 축소·인터레이스/16비트 거부·잘린 데이터·픽셀 상한(`MaxPixels`)·손상 zlib 폴백 |
+| `X64DecoderTests.cs` | 13 | `X64Decoder` `MovLoad64`·`REX.W`+`0x66`·`cdqe`/`cdq`/`leave`/`xchg`·`cmov`/`movzx` `Rm` 보존·`cmpxchg` `RAX`·VEX `map==1` imm8 & XMM 비오염·RIP-relative·SIB·`vzeroupper`·잘린 입력 |
 | `BmsParserTests.cs` | 11 | `BmsParser` BPM·0/극소 BPM·변속·변박·롱노트·중복 BPM 덮어쓰기·희소/비정상 마디 가드 |
 | `BuildFingerprintTests.cs` | 11 | `BuildFingerprint` 지문 비교·왕복·PE 타임스탬프·메타데이터 헤더·`loaderVersion` 선택 키·`VerifiedPlayTracker` |
 | `SxtgBmsConverterTests.cs` | 11 | `SxtgBmsConverter` 포맷 판별·채널 매핑·3자리 정규화·채널 `02` 보존·OPEN 노트·최대 해상도/`Lcm` 오버플로 상한 |
-| `X64DecoderTests.cs` | 10 | `X64Decoder` `MovLoad64`·`REX.W`+`0x66`·VEX `map==1` imm8·RIP-relative·SIB·`vzeroupper`·잘린 입력 |
-| `NativeLambdaScanTests.cs` | 8 | `NativeLambdaScan` 레지스터 추적·`call`/`xor`/`lea`/즉값 위장/`int3` 경계 |
+| `NativeLambdaScanTests.cs` | 10 | `NativeLambdaScan` 레지스터 추적·`call`/`xor`/`lea`/즉값 위장/`disp32`·단일/이중 `int3` 경계·느슨 모드 |
+| `ScoreMathTests.cs` | 9 | `ScoreMath` `MaxScore` 범위 맞춤, 상한에서 넘침 없음, 게임과 같은 내림 |
 | `HwaStampTests.cs` | 5 | 스캔·변경 확인 지문 일치, 제자리/같은 크기 수정·새 폴더 감지, 하위 폴더 정렬 |
 | `SourceHygieneTests.cs` | 5 | 이유 없는 빈 `catch` 금지, `csproj`/`MelonInfo` 버전 일치, IL2CPP 금지 패턴, 게이트 패치 `[CriticalPatch]`, `HarmonyDontPatchAll` |
-| `ScoreMathTests.cs` | 4 | `MaxScore` 범위 맞춤, 상한에서 넘침 없음, 게임과 같은 내림 |
 | `TextDecoderTests.cs` | 4 | `TextDecoder` BOM·UTF-8·CP949/Shift-JIS 판별·캐시 일관성 |
 | `AtomicFileTests.cs` | 3 | `AtomicFile` 상위 폴더 생성·`.tmp` 미잔류·덮어쓰기·BOM 없음 |
 | `TrackInfoParserTests.cs` | 3 | `TrackInfoParser` 다국어 키·전각 구분자·축약형 정규화·Fast-Path |

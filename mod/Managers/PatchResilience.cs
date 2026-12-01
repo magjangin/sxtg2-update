@@ -303,22 +303,38 @@ public static class PatchResilience
             }
             else if (declType != null && !string.IsNullOrEmpty(methodName))
             {
-                MethodBase? resolved;
-                try
+                MethodBase? resolved = null;
+                if (methodType == MethodType.Normal && argTypes == null)
                 {
-                    resolved = methodType switch
+                    // Harmony AccessTools.Method(type, name, null)은 0-인자 오버로드가 있으면 AmbiguousMatchException을 삼키고
+                    // 0-인자 메서드를 반환해 다른 오버로드 패치를 깨뜨린다. 먼저 같은 이름 후보를 직접 센다.
+                    var candidates = PatchSignatureCheck.SameNameMethods(declType, methodName!);
+                    if (candidates.Count == 1)
                     {
-                        MethodType.Getter => AccessTools.PropertyGetter(declType, methodName),
-                        MethodType.Setter => AccessTools.PropertySetter(declType, methodName),
-                        _ => AccessTools.Method(declType, methodName, argTypes),
-                    };
+                        resolved = candidates[0];
+                    }
+                    else if (candidates.Count > 1)
+                    {
+                        resolved = PickOverloadForPatch(patchType, declType, methodName!, logger);
+                        if (resolved != null) ManualTargets.Add(patchType);
+                    }
                 }
-                catch (AmbiguousMatchException) when (methodType == MethodType.Normal && argTypes == null)
+                else
                 {
-                    // 업데이트로 같은 이름 오버로드가 생김: 패치 인자 목록으로 고르고, 고르면 Harmony의 속성 해석을
-                    // 거치지 않고 직접 붙인다(ApplyAllPatches의 ManualTargets).
-                    resolved = PickOverloadForPatch(patchType, declType, methodName!, logger);
-                    if (resolved != null) ManualTargets.Add(patchType);
+                    try
+                    {
+                        resolved = methodType switch
+                        {
+                            MethodType.Getter => AccessTools.PropertyGetter(declType, methodName),
+                            MethodType.Setter => AccessTools.PropertySetter(declType, methodName),
+                            _ => AccessTools.Method(declType, methodName, argTypes),
+                        };
+                    }
+                    catch (AmbiguousMatchException) when (methodType == MethodType.Normal && argTypes == null)
+                    {
+                        resolved = PickOverloadForPatch(patchType, declType, methodName!, logger);
+                        if (resolved != null) ManualTargets.Add(patchType);
+                    }
                 }
                 // 인자 형식을 지정했는데 정확히 맞는 메서드가 없음: 업데이트로 인자가 늘거나 형식이 바뀐 경우.
                 // 같은 이름이 하나뿐이고 패치 인자와 맞으면 그것을 고른다(2026-11-23). 전에는 필수 패치가 그대로 빠졌다.
@@ -418,30 +434,57 @@ public static class PatchResilience
         if (codePtr == IntPtr.Zero) return false;
         try
         {
+            int readable = LambdaTranslator.SafeReadableBytes(codePtr, 8);
+            if (readable <= 0) return false;
             byte* p = (byte*)codePtr;
             if (p[0] == 0xC3)
             {
                 description = "ret (1-byte empty stub)";
                 return true;
             }
-            if (p[0] == 0xC2 && p[1] == 0x00 && p[2] == 0x00)
+            if (readable >= 2 && p[0] == 0xF3 && p[1] == 0xC3)
+            {
+                description = "rep ret (2-byte empty stub)";
+                return true;
+            }
+            if (readable >= 3 && p[0] == 0xC2 && p[1] == 0x00 && p[2] == 0x00)
             {
                 description = "ret 0 (3-byte empty stub)";
                 return true;
             }
-            if (p[0] == 0x32 && p[1] == 0xC0 && p[2] == 0xC3)
+            if (readable >= 3 && (p[0] == 0x30 || p[0] == 0x32) && p[1] == 0xC0 && p[2] == 0xC3)
             {
                 description = "xor al,al; ret (3-byte false stub)";
                 return true;
             }
-            if (p[0] == 0x33 && p[1] == 0xC0 && p[2] == 0xC3)
+            if (readable >= 3 && (p[0] == 0x31 || p[0] == 0x33) && p[1] == 0xC0 && p[2] == 0xC3)
             {
                 description = "xor eax,eax; ret (3-byte zero/null stub)";
                 return true;
             }
-            if (p[0] == 0xB0 && p[1] == 0x01 && p[2] == 0xC3)
+            if (readable >= 3 && p[0] == 0xB0 && p[1] == 0x01 && p[2] == 0xC3)
             {
                 description = "mov al,1; ret (3-byte true stub)";
+                return true;
+            }
+            if (readable >= 4 && p[0] == 0x48 && (p[1] == 0x31 || p[1] == 0x33) && p[2] == 0xC0 && p[3] == 0xC3)
+            {
+                description = "xor rax,rax; ret (4-byte zero/null stub)";
+                return true;
+            }
+            if (readable >= 4 && p[0] == 0x0F && p[1] == 0x57 && p[2] == 0xC0 && p[3] == 0xC3)
+            {
+                description = "xorps xmm0,xmm0; ret (4-byte 0f stub)";
+                return true;
+            }
+            if (readable >= 5 && p[0] == 0x66 && p[1] == 0x0F && p[2] == 0x57 && p[3] == 0xC0 && p[4] == 0xC3)
+            {
+                description = "xorpd xmm0,xmm0; ret (5-byte 0.0 stub)";
+                return true;
+            }
+            if (readable >= 6 && p[0] == 0xB8 && p[1] == 0x01 && p[2] == 0x00 && p[3] == 0x00 && p[4] == 0x00 && p[5] == 0xC3)
+            {
+                description = "mov eax,1; ret (6-byte true stub)";
                 return true;
             }
         }
@@ -469,8 +512,8 @@ public static class PatchResilience
                 }
                 else
                 {
-                    var m = AccessTools.Method(type, name);
-                    if (m != null) return m;
+                    var same = PatchSignatureCheck.SameNameMethods(type, name);
+                    if (same.Count == 1) return same[0];
                 }
             }
             catch (AmbiguousMatchException)
@@ -486,9 +529,8 @@ public static class PatchResilience
         {
             MethodInfo? singleMatch = null;
             int matches = 0;
-            foreach (var m in type.GetMethods(AllFlags))
+            foreach (var m in PatchSignatureCheck.SameNameMethods(type, name))
             {
-                if (!string.Equals(m.Name, name, StringComparison.Ordinal)) continue;
                 if (paramTypes != null && m.GetParameters().Length != paramTypes.Length) continue;
                 singleMatch = m;
                 matches++;
@@ -621,26 +663,33 @@ public static class PatchResilience
             ? p.SetMethod != null && p.PropertyType.IsAssignableFrom(valueType)
             : p.GetMethod != null && valueType.IsAssignableFrom(p.PropertyType);
 
-        foreach (string name in preferredNames)
+        for (Type? t = targetType; t != null && t != typeof(Il2CppObjectBase) && t != typeof(object); t = t.BaseType)
         {
-            var p = targetType.GetProperty(name, AllFlags)
-                ?? targetType.GetProperty($"_{name}_k__BackingField", AllFlags);
-            if (p != null && Matches(p))
-                return p;
+            foreach (string name in preferredNames)
+            {
+                var p = t.GetProperty(name, AllFlags)
+                    ?? t.GetProperty($"_{name}_k__BackingField", AllFlags);
+                if (p != null && Matches(p))
+                    return p;
+            }
         }
 
         PropertyInfo? singleMatch = null;
         int count = 0;
-        foreach (var p in targetType.GetProperties(AllFlags))
+        var seenPropNames = new HashSet<string>(StringComparer.Ordinal);
+        for (Type? t = targetType; t != null && t != typeof(Il2CppObjectBase) && t != typeof(object); t = t.BaseType)
         {
-            if (BasePropertyNames.Contains(p.Name)) continue;
-            bool ok = requireSetter
-                ? p.SetMethod != null && (p.PropertyType == valueType || (valueType != typeof(Il2CppObjectBase) && p.PropertyType.IsAssignableFrom(valueType)))
-                : p.GetMethod != null && (p.PropertyType == valueType || (valueType != typeof(Il2CppObjectBase) && valueType.IsAssignableFrom(p.PropertyType)));
-            if (ok)
+            foreach (var p in t.GetProperties(AllFlags))
             {
-                singleMatch = p;
-                count++;
+                if (BasePropertyNames.Contains(p.Name) || !seenPropNames.Add(p.Name)) continue;
+                bool ok = requireSetter
+                    ? p.SetMethod != null && (p.PropertyType == valueType || (valueType != typeof(Il2CppObjectBase) && p.PropertyType.IsAssignableFrom(valueType)))
+                    : p.GetMethod != null && (p.PropertyType == valueType || (valueType != typeof(Il2CppObjectBase) && valueType.IsAssignableFrom(p.PropertyType)));
+                if (ok)
+                {
+                    singleMatch = p;
+                    count++;
+                }
             }
         }
         return count == 1 ? singleMatch : null;
@@ -746,10 +795,14 @@ public static class PatchResilience
         Action<Il2CppObjectBase, TArg> compiled;
         try
         {
+            var ps = method.GetParameters();
             var instParam = Expression.Parameter(typeof(Il2CppObjectBase), "inst");
             var argParam = Expression.Parameter(typeof(TArg), "arg");
             var castInst = Expression.Convert(instParam, targetType);
-            var call = Expression.Call(castInst, method, argParam);
+            Expression argExpr = ps.Length == 1 && ps[0].ParameterType != typeof(TArg)
+                ? Expression.Convert(argParam, ps[0].ParameterType)
+                : argParam;
+            var call = Expression.Call(castInst, method, argExpr);
             compiled = Expression.Lambda<Action<Il2CppObjectBase, TArg>>(call, instParam, argParam).Compile();
         }
         catch
@@ -764,25 +817,32 @@ public static class PatchResilience
     /// Compiles a fast property-by-property cloner for an IL2CPP class type so any new fields added to a data model
     /// in future game updates are automatically copied from the template object.
     /// </summary>
-    public static Action<T, T> CreatePropertyCloner<T>() where T : class
+    public static Action<T, T> CreatePropertyCloner<T>(params string[] excludeNames) where T : class
     {
+        var excluded = excludeNames.Length > 0 ? new HashSet<string>(excludeNames, StringComparer.Ordinal) : null;
+        var seen = new HashSet<string>(StringComparer.Ordinal);
         var actions = new List<Action<T, T>>();
-        foreach (var prop in typeof(T).GetProperties(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly))
+        for (Type? t = typeof(T); t != null && t != typeof(Il2CppObjectBase) && t != typeof(object); t = t.BaseType)
         {
-            if (BasePropertyNames.Contains(prop.Name)) continue;
-            if (prop.GetMethod == null || prop.SetMethod == null) continue;
-            if (prop.GetIndexParameters().Length > 0) continue;
+            foreach (var prop in t.GetProperties(AllFlags))
+            {
+                if (!seen.Add(prop.Name)) continue;
+                if (BasePropertyNames.Contains(prop.Name)) continue;
+                if (excluded != null && excluded.Contains(prop.Name)) continue;
+                if (prop.GetMethod == null || prop.SetMethod == null) continue;
+                if (prop.GetIndexParameters().Length > 0) continue;
 
-            try
-            {
-                var srcParam = Expression.Parameter(typeof(T), "src");
-                var dstParam = Expression.Parameter(typeof(T), "dst");
-                var assign = Expression.Assign(Expression.Property(dstParam, prop), Expression.Property(srcParam, prop));
-                actions.Add(Expression.Lambda<Action<T, T>>(assign, srcParam, dstParam).Compile());
-            }
-            catch
-            {
-                // Ignore properties that cannot be assigned directly.
+                try
+                {
+                    var srcParam = Expression.Parameter(typeof(T), "src");
+                    var dstParam = Expression.Parameter(typeof(T), "dst");
+                    var assign = Expression.Assign(Expression.Property(dstParam, prop), Expression.Property(srcParam, prop));
+                    actions.Add(Expression.Lambda<Action<T, T>>(assign, srcParam, dstParam).Compile());
+                }
+                catch
+                {
+                    // Ignore properties that cannot be assigned directly.
+                }
             }
         }
 

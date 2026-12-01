@@ -67,7 +67,7 @@ public static class NativeLambdaScan
 
         for (int i = 0; i < code.Length;)
         {
-            if (code[i] == 0xCC && i + 1 < code.Length && code[i + 1] == 0xCC) break; // 함수 끝 int3 패딩
+            if (code[i] == 0xCC) break; // 함수 끝 int3 패딩(1바이트 패딩에서도 다음 함수로 넘어가지 않음)
             if (!X64Decoder.TryDecode(code, i, out var ins) || ins.Length <= 0) break;  // 모르는 명령: 추측하지 않음
             i += ins.Length;
 
@@ -108,7 +108,7 @@ public static class NativeLambdaScan
         for (int i = 0; i + 3 < code.Length; i++)
         {
             byte b = code[i];
-            if (b == 0xCC && code[i + 1] == 0xCC) break;
+            if (b == 0xCC) break;
             if ((b & 0xF8) != 0x48 || code[i + 1] != 0x8B) continue;
             byte modRm = code[i + 2];
             int mod = modRm >> 6;

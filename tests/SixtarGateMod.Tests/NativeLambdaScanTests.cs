@@ -89,4 +89,27 @@ public class NativeLambdaScanTests
         Assert.Equal(NativeLambdaScan.Result.Inconclusive, NativeLambdaScan.Scan(code, 0x18, 0));
         Assert.Equal(NativeLambdaScan.Result.Inconclusive, NativeLambdaScan.Scan(code, 0x18, -8));
     }
+
+    [Fact]
+    public void Scan_StopsAtSingleInt3Padding()
+    {
+        // mov rcx, [rcx+0x18] ; int3 ; mov rcx, [rcx+0x30] (next function)
+        byte[] code = { 0x48, 0x8B, 0x49, 0x18, 0xCC, 0x48, 0x8B, 0x49, 0x30 };
+        Assert.Equal(NativeLambdaScan.Result.OwnerOnly, NativeLambdaScan.Scan(code, 0x18, 0x30, trackRegisters: true));
+        Assert.Equal(NativeLambdaScan.Result.OwnerOnly, NativeLambdaScan.Scan(code, 0x18, 0x30, trackRegisters: false));
+    }
+
+    [Fact]
+    public void Scan_Disp32AndLooseMode_DetectLargeFieldOffsets()
+    {
+        // mov rax, [rcx+0x120] ; mov rcx, [rax+0x240] ; ret
+        byte[] strictCode =
+        {
+            0x48, 0x8B, 0x81, 0x20, 0x01, 0x00, 0x00,
+            0x48, 0x8B, 0x88, 0x40, 0x02, 0x00, 0x00,
+            0xC3,
+        };
+        Assert.Equal(NativeLambdaScan.Result.Hit, NativeLambdaScan.Scan(strictCode, 0x120, 0x240, trackRegisters: true));
+        Assert.Equal(NativeLambdaScan.Result.Hit, NativeLambdaScan.Scan(strictCode, 0x120, 0x240, trackRegisters: false));
+    }
 }

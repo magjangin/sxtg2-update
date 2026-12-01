@@ -92,7 +92,17 @@ $branch = (git rev-parse --abbrev-ref HEAD).Trim()
 $head = (git rev-parse HEAD).Trim()
 $originMain = (git rev-parse origin/main).Trim()
 $localTag = git tag --list $tag
-$remoteTag = git ls-remote --tags origin "refs/tags/$tag"
+if ($Publish) {
+    $remoteTag = git ls-remote --tags origin "refs/tags/$tag"
+} else {
+    try {
+        $prevEap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+        $remoteTag = git ls-remote --tags origin "refs/tags/$tag" 2>$null
+        $ErrorActionPreference = $prevEap
+    } catch {
+        $remoteTag = $null
+    }
+}
 
 $problems = @()
 if ($dirty) { $problems += '작업 트리에 커밋하지 않은 변경이 있습니다.' }

@@ -2,6 +2,23 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.4.4] - 2026-12-01
+
+### 버그 수정·안정성
+- `LambdaTranslator`: `SafeReadableBytes`가 `VirtualQuery` 실패/예외 시 `maxBytes` 대신 `0`을 반환하고 명시적 읽기 가능 페이지 플래그(`PAGE_READONLY` 등)만 허용하도록 수정(미매핑 포인터 `AccessViolationException` 크래시 차단). `this`-only 람다 `TranslateClosureCallback`에 `Il2CppObjectBase.TryCast<TOwner>()` 폴백 추가, `ownerType != outerType`일 때 `ChooseByNativeBody`/`RecordTranslation` 소유자 형식 불일치 교정, `_Foo_k__BackingField` 오프셋 언맹글링 지원, `Unescape` `\\"` 이스케이프 버그 수정, 코루틴 접두사 길이 가드 추가.
+- `IcfScanner`: `TryLoadCache`를 독립 `try/catch`로 분리해 캐시 파일 읽기 실패 시 전체 런타임 ICF 스캔이 비활성화되지 않고 즉시 재스캔으로 폴백하도록 수정.
+- `UpdateGuard`: `OnUnityLog` 상한 초과(`_suppressed > 0`) 후 예외 폭풍에서 불필요한 문자열 할당 조기 반환, `ReportBuild` `.acf` `"buildid"` 누락 시 `binaryMatch` 폴백 및 `GameAssembly.dll` 헤더 1회 읽기로 통합.
+
+### 업데이트 내성·성능·도구
+- `PatchResilience` / `PatchSignatureCheck`: `AccessTools.Method(type, name, null)`이 0-인자 오버로드 존재 시 `AmbiguousMatchException`을 삼켜 다른 오버로드 패치를 깨뜨리던 문제 수정(`SameNameMethods` 선조회로 일원화). `SameNameMethods`·`ResolveMethod`·`FindPropertyCore`·`CreatePropertyCloner`가 `BaseType` 체인을 순회하도록 확장, `CreateAction<TArg>` 형식 변환으로 리플렉션 폴백 제거, `IsTrivialNativeStub` 읽기 안전 가드 및 MSVC x64 상수 스텁 패턴 확장(`31 C0 C3`, `48 31 C0 C3`, `F3 C3`, `0F 57 C0 C3` 등).
+- `PatchPreflight`: 외부 도우미 클래스의 정적 생성자(`.cctor`)도 사전 JIT·토큰 검사 그래프에 포함.
+- `X64Decoder` / `NativeLambdaScan`: `0x98`/`0x99`/`0xC9`/`41 90` 레지스터 쓰기 반영, `cmov`/`movzx`/`movsx` 등 `Reg`-전용 쓰기 명령의 소스 `Rm` 보존, `cmpxchg` `RAX` 쓰기 추가, VEX `0x71..0x73` imm8 길이·`C4` `REX.X` 및 XMM/YMM 명령 GPR 비오염 교정, 단일 `0xCC` 패딩 경계 정지.
+- `tools/sigcheck` / `tools/bodycheck` / `tools/release.ps1`: `sigcheck.csproj` `<GameDir>` 메타데이터 주입, 속성 기반 대상 탐색 실패의 `unresolved` 오분류 수정 및 `FallbackResolved` 추적, `bodycheck` 클래스 상속 오염 판정 범위 한정, `release.ps1` 오프라인 드라이런 `git ls-remote` 예외 방어.
+
+### 테스트·문서
+- xUnit 테스트 115건 → **120건** (`X64DecoderTests` +3, `NativeLambdaScanTests` +2, `PatchSignatureCheckTests` 보강).
+- [REVIEW_2026-12-01.md](docs/03-development/REVIEW_2026-12-01.md) 추가, `IL2CPP_PITFALLS.md`·`BUILD_AND_DEPLOY.md`·`HANDOVER_NOTES.md`·`CODE_STRUCTURE.md`·`CURRENT_STATUS.md`·`docs/README.md`·`AGENTS.md` 최신화.
+
 ## [2.4.3] - 2026-11-30
 
 ### 버그 수정·성능
