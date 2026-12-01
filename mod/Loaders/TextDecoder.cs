@@ -27,6 +27,16 @@ public static class TextDecoder
 
     public static string Decode(byte[] bytes, int[] fallbackCodePages, out string encodingName)
     {
+        if (bytes.Length >= 4 && bytes[0] == 0xFF && bytes[1] == 0xFE && bytes[2] == 0x00 && bytes[3] == 0x00)
+        {
+            encodingName = "utf-32";
+            return Encoding.UTF32.GetString(bytes, 4, bytes.Length - 4);
+        }
+        if (bytes.Length >= 4 && bytes[0] == 0x00 && bytes[1] == 0x00 && bytes[2] == 0xFE && bytes[3] == 0xFF)
+        {
+            encodingName = "utf-32be";
+            return new UTF32Encoding(true, false).GetString(bytes, 4, bytes.Length - 4);
+        }
         if (bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF)
         {
             encodingName = "utf-8";

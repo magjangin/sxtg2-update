@@ -42,9 +42,11 @@ def main() -> int:
     with open(sys.argv[1], encoding="utf-8") as f:
         methods = json.load(f)["ScriptMethod"]
     by_address = Counter(m["Address"] for m in methods)
-    by_name = defaultdict(list)
+    by_bare_method = defaultdict(list)
     for m in methods:
-        by_name[m["Name"]].append(m["Address"])
+        full_name = m["Name"]
+        bare_method = full_name.rsplit("$$", 1)[-1]
+        by_bare_method[bare_method].append((full_name, m["Address"]))
 
     rows = []
     with open(sys.argv[2], encoding="utf-8-sig") as f:
@@ -57,7 +59,8 @@ def main() -> int:
     for type_name, method, old_rva, expected_icf in rows:
         bare = il2cpp_method_name(re.sub(r"\(.*\)$", "", method))  # 오버로드 표기 제거 + 람다명 변환
         suffix = f"{il2cpp_type_name(type_name)}$${bare}"
-        addrs = sorted({a for n, al in by_name.items() if n == suffix or n.endswith("." + suffix) for a in al})
+        dot_suffix = "." + suffix
+        addrs = sorted({a for n, a in by_bare_method.get(bare, ()) if n == suffix or n.endswith(dot_suffix)})
         if bare != method and old_rva in addrs:
             addrs = [old_rva]  # 같은 빌드면 표의 RVA로 오버로드를 고름(새 빌드면 모든 오버로드를 함께 봄)
         label = f"{type_name}.{method}"
@@ -66,7 +69,7 @@ def main() -> int:
             print(f"[못 찾음] {label} (이름이 바뀌었거나 컴파일러 생성 이름의 순번이 밀림 — 모드는 실행 중 동적으로 찾음)")
             continue
         counts = [by_address[a] for a in addrs]
-        if len(addrs) == 1 and addrs[0] != old_rva:
+        if old_rva not in addrs:
             moved += 1
         if max(counts) > expected_icf:
             worse += 1

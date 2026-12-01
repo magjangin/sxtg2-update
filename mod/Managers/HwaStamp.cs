@@ -55,7 +55,16 @@ public static class HwaStamp
         var dirs = SortedSubDirs(root);
         long acc = Begin(FoldFiles(root.EnumerateFiles()), dirs.Length);
         foreach (var dir in dirs)
-            acc = AddFolder(acc, dir.Name, FoldFiles(dir.EnumerateFiles()));
+        {
+            long fold;
+            try { fold = FoldFiles(dir.EnumerateFiles()); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // 스캔(CustomTrackManager.GetSortedFiles)과 동일하게 읽기 실패 폴더는 빈 목록으로 처리해 다른 폴더 변경 감지가 멈추지 않게 함
+                fold = FoldFiles(Array.Empty<FileInfo>());
+            }
+            acc = AddFolder(acc, dir.Name, fold);
+        }
         return acc;
     }
 }

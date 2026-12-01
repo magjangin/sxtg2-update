@@ -38,7 +38,7 @@ public static class TrackInfoParser
     private static readonly string[] ComposerParts = { "作曲", "composer", "작곡" };
     private static readonly string[] TitleKeys = { "곡 제목", "곡제목", "title", "曲名", "歌名", "标题", "標題", "タイトル" };
     private static readonly string[] TitleExactKeys = { "제목", "曲目" };
-    private static readonly string[] ArtistKeys = { "아티스트", "artist", "composer", "艺术家", "藝術家", "曲师", "曲師", "作曲", "作者", "アーティスト" };
+    private static readonly string[] ArtistKeys = { "아티스트", "artist", "composer", "작곡", "艺术家", "藝術家", "曲师", "曲師", "作曲", "作者", "アーティスト" };
     private static readonly string[] ArtistExactKeys = { "작곡가" };
     private static readonly string[] LevelKeys = { "난이도", "difficulty", "level", "难度", "難度", "等级", "等級", "難易度", "レベル" };
     private static readonly char[] LevelSeparators = { ',', ' ', '\t', '，', '、', '/', '／', ';', '；', '　' };
@@ -137,7 +137,8 @@ public static class TrackInfoParser
         foreach (char c in value)
             sb.Append(c >= '０' && c <= '９' ? (char)('0' + (c - '０')) : c);
         return sb.ToString().Split(LevelSeparators, StringSplitOptions.RemoveEmptyEntries)
-            .Select(p => int.TryParse(p, out int d) && d > 0 ? (int?)d : null).OfType<int>().ToList();
+            .Select(p => int.TryParse(p, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int d) && d > 0 ? (int?)d : null)
+            .OfType<int>().ToList();
     }
 
     private static string? FindTrackInfoFile(string albumFolder, string chartName, string[]? preloadedFiles)

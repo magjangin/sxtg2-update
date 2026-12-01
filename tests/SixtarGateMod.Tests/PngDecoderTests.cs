@@ -200,4 +200,48 @@ public class PngDecoderTests
 
         Assert.False(PngDecoder.TryDecode(png.ToArray(), 0, out _, out _, out _));
     }
+
+    [Fact]
+    public void PaletteMissingOrIndexOutOfRange_ReturnsFalse()
+    {
+        Assert.False(PngDecoder.TryDecode(Png(1, 1, 3, new byte[] { 0, 0 }), 0, out _, out _, out _));
+        Assert.False(PngDecoder.TryDecode(Png(1, 1, 3, new byte[] { 0, 5 }, plte: new byte[] { 10, 20, 30 }), 0, out _, out _, out _));
+    }
+
+    [Fact]
+    public void GrayscaleWithTrns_AndBadChunkLength_ReturnFalse()
+    {
+        Assert.False(PngDecoder.TryDecode(Png(1, 1, 0, new byte[] { 0, 128 }, trns: new byte[] { 0, 0 }), 0, out _, out _, out _));
+
+        var badChunk = Png(1, 1, 2, new byte[] { 0, 1, 2, 3 });
+        badChunk[8] = 0xFF; // negative chunk length in IHDR
+        Assert.False(PngDecoder.TryDecode(badChunk, 0, out _, out _, out _));
+    }
+
+    [Fact]
+    public void Downscale_OddDimensionsAndHeightOne_StopCleanly()
+    {
+        var raw5x5 = new List<byte>();
+        for (int y = 0; y < 5; y++) { raw5x5.Add(0); raw5x5.AddRange(new byte[5]); }
+        Assert.True(PngDecoder.TryDecode(Png(5, 5, 0, raw5x5.ToArray()), 2, out int w5, out int h5, out _));
+        Assert.Equal((2, 2), (w5, h5));
+
+        var raw8x1 = new byte[1 + 8];
+        Assert.True(PngDecoder.TryDecode(Png(8, 1, 0, raw8x1), 4, out int w8, out int h8, out _));
+        Assert.Equal((8, 1), (w8, h8)); // h < 2 이므로 0 높이로 축소되지 않고 그대로 유지
+    }
+
+    [Fact]
+    public void HugeDeclaredSize_DoesNotNeedIdatToRejectEarly()
+    {
+        // IHDR 직후 MaxPixels 초과로 차단되므로 IDAT가 비정상이어도 즉시 false
+        var ihdr = new byte[13];
+        ihdr[2] = 0x20; ihdr[6] = 0x20; ihdr[8] = 8; ihdr[9] = 6; // 8192 x 8192 = 67M > MaxPixels
+        var png = new MemoryStream();
+        png.Write(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 });
+        png.Write(Chunk("IHDR", ihdr));
+        png.Write(Chunk("IDAT", new byte[] { 1, 2, 3 }));
+        png.Write(Chunk("IEND", Array.Empty<byte>()));
+        Assert.False(PngDecoder.TryDecode(png.ToArray(), 0, out _, out _, out _));
+    }
 }

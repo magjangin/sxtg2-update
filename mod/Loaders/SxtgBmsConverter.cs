@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Text;
-using System.Text.RegularExpressions;
 
 namespace SixtarGateMod.Loaders;
 
@@ -16,8 +15,6 @@ namespace SixtarGateMod.Loaders;
 /// </summary>
 public static class SxtgBmsConverter
 {
-    private static readonly Regex NoteLine = new(@"^#(\d{3})(\d{2}):(\S+)\s*$", RegexOptions.Compiled);
-
     // sxtg2 channel -> game short-note channel (the long channel is +40).
     private static readonly Dictionary<int, int> ChannelMap = new()
     {
@@ -32,8 +29,6 @@ public static class SxtgBmsConverter
 
     private const int OPEN_CHANNEL = 56;
     private const int MaxResolution = 3072;
-
-    private static readonly Regex WavLine = new(@"^#WAV([0-9A-Za-z]{3})(\s.*)?$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
     /// <summary>
     /// sxtg2 "3자리" charts: when a #WAV key has three characters (#WAV001), every object value in the data lines is
@@ -51,35 +46,34 @@ public static class SxtgBmsConverter
         int pos = 0;
         while (true)
         {
-            string raw = NextLine(content, ref pos, out bool hasMore);
-            string line = raw.Trim();
-            var wav = WavLine.Match(line);
-            if (wav.Success)
+            var raw = NextLineSpan(content, ref pos, out bool hasMore);
+            var line = raw.Trim();
+            if (line.Length >= 7 && line.StartsWith("#WAV", StringComparison.OrdinalIgnoreCase)
+                && IsAsciiAlphaNum(line[4]) && IsAsciiAlphaNum(line[5]) && IsAsciiAlphaNum(line[6])
+                && (line.Length == 7 || char.IsWhiteSpace(line[7]))
+                && !line.Slice(0, 7).Equals("#WAVCMD", StringComparison.OrdinalIgnoreCase))
             {
-                string key = wav.Groups[1].Value;
-                output.Append("#WAV").Append(key[0] == '0' ? key.Substring(1) : key).Append(wav.Groups[2].Value).Append('\n');
+                var key = line.Slice(4, 3);
+                output.Append("#WAV");
+                output.Append(key[0] == '0' ? key.Slice(1) : key);
+                output.Append(line.Slice(7)).Append('\n');
+            }
+            else if (!TryParseDataSpan(line, out int ch, out var data, out _) || ch == 2 || data.Length < 3)
+            {
+                output.Append(raw).Append('\n');
             }
             else
             {
-                var note = NoteLine.Match(line);
-                if (!note.Success || note.Groups[2].Value == "02")
+                output.Append(line.Slice(0, 7));
+                for (int i = 0; i + 3 <= data.Length; i += 3)
                 {
-                    output.Append(raw).Append('\n');
+                    // sxtg2 drops the leading '0'; a value without one matches no note type there, so skip it here too.
+                    if (data[i] == '0')
+                        output.Append(data[i + 1]).Append(data[i + 2]);
+                    else
+                        output.Append("00");
                 }
-                else
-                {
-                    string data = note.Groups[3].Value;
-                    output.Append('#').Append(note.Groups[1].Value).Append(note.Groups[2].Value).Append(':');
-                    for (int i = 0; i + 3 <= data.Length; i += 3)
-                    {
-                        // sxtg2 drops the leading '0'; a value without one matches no note type there, so skip it here too.
-                        if (data[i] == '0')
-                            output.Append(data[i + 1]).Append(data[i + 2]);
-                        else
-                            output.Append("00");
-                    }
-                    output.Append('\n');
-                }
+                output.Append('\n');
             }
             if (!hasMore) break;
         }
@@ -96,7 +90,8 @@ public static class SxtgBmsConverter
             var span = content.AsSpan(pos, end - pos).Trim();
             if (span.Length >= 7 && span.StartsWith("#WAV", StringComparison.OrdinalIgnoreCase)
                 && IsAsciiAlphaNum(span[4]) && IsAsciiAlphaNum(span[5]) && IsAsciiAlphaNum(span[6])
-                && (span.Length == 7 || char.IsWhiteSpace(span[7])))
+                && (span.Length == 7 || char.IsWhiteSpace(span[7]))
+                && !span.Slice(0, 7).Equals("#WAVCMD", StringComparison.OrdinalIgnoreCase))
                 return true;
             if (nl < 0) return false;
             pos = nl + 1;
@@ -106,13 +101,13 @@ public static class SxtgBmsConverter
     private static bool IsAsciiAlphaNum(char c)
         => (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
 
-    private static string NextLine(string content, ref int pos, out bool hasMore)
+    private static ReadOnlySpan<char> NextLineSpan(string content, ref int pos, out bool hasMore)
     {
         int nl = content.IndexOf('\n', pos);
         int end = nl < 0 ? content.Length : nl;
         int len = end - pos;
         if (len > 0 && content[end - 1] == '\r') len--;
-        string raw = content.Substring(pos, len);
+        var raw = content.AsSpan(pos, len);
         hasMore = nl >= 0;
         pos = nl + 1;
         return raw;
@@ -130,7 +125,7 @@ public static class SxtgBmsConverter
             int len = end - pos;
             if (len > 0 && content[end - 1] == '\r') len--;
             var span = content.AsSpan(pos, len).Trim();
-            if (TryParseDataSpan(span, out int ch, out var data))
+            if (TryParseDataSpan(span, out int ch, out var data, out _))
             {
                 if (ch == 19 || (ch >= 50 && ch <= 59))
                     return false; // game-native channels present
@@ -150,9 +145,10 @@ public static class SxtgBmsConverter
         return usesSxtgOnly;
     }
 
-    private static bool TryParseDataSpan(ReadOnlySpan<char> span, out int channel, out ReadOnlySpan<char> data)
+    private static bool TryParseDataSpan(ReadOnlySpan<char> span, out int channel, out ReadOnlySpan<char> data, out int measure)
     {
         channel = 0;
+        measure = 0;
         data = ReadOnlySpan<char>.Empty;
         if (span.Length < 8 || span[0] != '#' || span[6] != ':') return false;
         for (int i = 1; i <= 5; i++)
@@ -160,6 +156,7 @@ public static class SxtgBmsConverter
         var rawData = span.Slice(7);
         for (int i = 0; i < rawData.Length; i++)
             if (char.IsWhiteSpace(rawData[i])) return false;
+        measure = (span[1] - '0') * 100 + (span[2] - '0') * 10 + (span[3] - '0');
         channel = (span[4] - '0') * 10 + (span[5] - '0');
         data = rawData;
         return true;
@@ -175,16 +172,14 @@ public static class SxtgBmsConverter
         int pos = 0;
         while (true)
         {
-            string raw = NextLine(content, ref pos, out bool hasMore);
-            var m = NoteLine.Match(raw.Trim());
-            if (!m.Success || !ChannelMap.TryGetValue(int.Parse(m.Groups[2].Value), out int shortCh))
+            var raw = NextLineSpan(content, ref pos, out bool hasMore);
+            if (!TryParseDataSpan(raw.Trim(), out int ch, out var data, out int measure)
+                || !ChannelMap.TryGetValue(ch, out int shortCh))
             {
                 output.Append(raw).Append('\n');
             }
             else
             {
-                int measure = int.Parse(m.Groups[1].Value);
-                string data = m.Groups[3].Value;
                 int length = data.Length / 2;
                 for (int i = 0; i < length; i++)
                 {

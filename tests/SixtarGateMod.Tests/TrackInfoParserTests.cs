@@ -49,4 +49,45 @@ public class TrackInfoParserTests
         Assert.Equal("RealComposer", info.Artist);
         Assert.Equal(new[] { 4, 11 }, info.Difficulties);
     }
+
+    [Fact]
+    public void ParseLines_SupportsKoreanComposerAndCombinedCreditKeys()
+    {
+        var a = TrackInfoParser.ParseLines(new[] { "작곡: 화영왕" });
+        Assert.Equal("화영왕", a.Artist);
+
+        var b = TrackInfoParser.ParseLines(new[] { "작사·작곡: 홍길동" });
+        Assert.Equal("홍길동", b.Artist);
+
+        var c = TrackInfoParser.ParseLines(new[] { "作词/作曲: 作曲家A" });
+        Assert.Equal("作曲家A", c.Artist);
+    }
+
+    [Fact]
+    public void ParseLines_SkipsCommentsUsesFirstValueAndParsesFullWidthDigits()
+    {
+        var info = TrackInfoParser.ParseLines(new[]
+        {
+            "# 제목: 주석",
+            "// title: ignored",
+            "제목: 첫 번째 제목",
+            "title: 두 번째 제목",
+            "작곡가: 첫 작곡가",
+            "level: １，４，７",
+        });
+
+        Assert.Equal("첫 번째 제목", info.Title);
+        Assert.Equal("첫 작곡가", info.Artist);
+        Assert.Equal(new[] { 1, 4, 7 }, info.Difficulties);
+    }
+
+    [Fact]
+    public void NormalizeMetadataText_PreservesQuotedLettersAndHandlesEmpty()
+    {
+        Assert.Equal("", TrackInfoParser.NormalizeMetadataText(null));
+        Assert.Equal("", TrackInfoParser.NormalizeMetadataText("   \t  "));
+        Assert.Equal("Mister 'T'", TrackInfoParser.NormalizeMetadataText("Mister 'T'"));
+        Assert.Equal("the 'S' Club", TrackInfoParser.NormalizeMetadataText("the 'S' Club"));
+        Assert.Equal("don't", TrackInfoParser.NormalizeMetadataText("don ’ t"));
+    }
 }

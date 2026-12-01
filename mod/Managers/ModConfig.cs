@@ -109,9 +109,20 @@ public static class ModConfig
     /// the game already provides (NoteSway, Sudden) or that were dropped (LaneCoverDebug) disappear; the previous
     /// file is kept as config.txt.bak.
     /// </summary>
+    private static long _lastLength = -1;
+
+    private static string[] ReadConfigLines()
+    {
+        using var fs = new FileStream(ConfigPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var ms = new MemoryStream();
+        fs.CopyTo(ms);
+        string text = Loaders.TextDecoder.Decode(ms.ToArray(), Loaders.TextDecoder.InfoFallback, out _);
+        return text.Replace("\r", "").Split('\n');
+    }
+
     private static void MigrateIfOutdated()
     {
-        var old = Parse(File.ReadAllLines(ConfigPath));
+        var old = Parse(ReadConfigLines());
         if (old.TryGetValue("ConfigVersion", out var v) && int.TryParse(v, out int ver) && ver >= TEMPLATE_VERSION)
             return;
 
@@ -137,17 +148,17 @@ public static class ModConfig
     {
         try
         {
-            if (!File.Exists(ConfigPath)) return;
-            var write = File.GetLastWriteTimeUtc(ConfigPath);
-            if (!force && write == _lastWrite) return;
-            // 읽기에 성공한 뒤에만 시각을 기록한다. 전에는 먼저 기록해서, 편집기가 저장하는 순간 파일이 잠겨 읽기가
+            var fi = new FileInfo(ConfigPath);
+            if (!fi.Exists) return;
+            var write = fi.LastWriteTimeUtc;
+            long len = fi.Length;
+            if (!force && write == _lastWrite && len == _lastLength) return;
+            // 읽기에 성공한 뒤에만 시각·길이를 기록한다. 전에는 먼저 기록해서, 편집기가 저장하는 순간 파일이 잠겨 읽기가
             // 실패하면 그 변경은 파일을 다시 저장할 때까지 반영되지 않았다(다음 확인 때 시각이 같아 건너뜀).
-            string[] lines;
-            using (var fs = new FileStream(ConfigPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
-            using (var reader = new StreamReader(fs))
-                lines = reader.ReadToEnd().Split('\n');
+            string[] lines = ReadConfigLines();
             Apply(Parse(lines));
             _lastWrite = write;
+            _lastLength = len;
             Melon<Core>.Logger.Msg($"{LOG_PREFIX} 설정 로드: AutoPlay={AutoPlay}, AllPerfect={AllPerfect}, BlockSave={BlockSave}, MaxScore={MaxScore:0}, " +
                 $"JudgmentBar={EnableJudgmentBar}(vertical={JudgmentBarVertical}, shape={JudgmentBarShape}, side={JudgmentBarSide}), KeyViewer={EnableKeyViewer}, CustomNotes={CustomNotes}, RandomNoteSkin={RandomNoteSkin}, " +
                 $"SpeedChaos={NoteSpeedChaos}({NoteSpeedChaosMin}-{NoteSpeedChaosMax}, perLane={NoteSpeedChaosPerLane}), Hidden={Hidden}, FadeIn={FadeIn}, FadeOut={FadeOut}, " +
@@ -231,7 +242,8 @@ public static class ModConfig
     {
         try
         {
-            var lines = File.ReadAllLines(ConfigPath);
+            if (!File.Exists(ConfigPath)) return;
+            var lines = ReadConfigLines();
             bool changed = false;
             for (int i = 0; i < lines.Length; i++)
             {

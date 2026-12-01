@@ -22,7 +22,7 @@ public static class BmsParser
     {
         try
         {
-            return Parse(TextDecoder.ReadAllText(filePath, TextDecoder.BmsFallback).Split('\n'));
+            return Parse(TextDecoder.ReadAllText(filePath, TextDecoder.BmsFallback).AsSpan());
         }
         catch (Exception ex)
         {
@@ -33,37 +33,58 @@ public static class BmsParser
 
     public static ParseResult Parse(string[] rawLines)
     {
+        int totalLen = rawLines.Length;
+        foreach (var s in rawLines) totalLen += s.Length;
+        var sb = new System.Text.StringBuilder(totalLen);
+        for (int i = 0; i < rawLines.Length; i++)
+        {
+            if (i > 0) sb.Append('\n');
+            sb.Append(rawLines[i]);
+        }
+        return Parse(sb.ToString().AsSpan());
+    }
+
+    public static ParseResult Parse(ReadOnlySpan<char> content)
+    {
         float baseBpm = 0f;
         int width = 2;
         string title = "";
         string artist = "";
         Dictionary<string, float>? extBpms = null;
 
-        foreach (var raw in rawLines)
+        int pos = 0;
+        while (pos <= content.Length)
         {
-            var line = raw.AsSpan().Trim();
-            if (line.Length <= 1 || line[0] != '#') continue;
-
-            if (baseBpm <= 0f && TryParseBpm(line, out float parsedBpm))
-                baseBpm = parsedBpm;
-            else if (TryParseExtendedBpm(line, out string extKey, out float extVal))
-                (extBpms ??= new Dictionary<string, float>(StringComparer.OrdinalIgnoreCase))[extKey] = extVal;
-
-            if (width == 2 && line.StartsWith("#WAV", StringComparison.OrdinalIgnoreCase) && FirstTokenLength(line) == 7)
-                width = 3;
-
-            if (title.Length == 0 && line.Length > 6 && line.StartsWith("#TITLE", StringComparison.OrdinalIgnoreCase) && (line[6] == ' ' || line[6] == '\t'))
+            int nl = content.Slice(pos).IndexOf('\n');
+            var line = (nl < 0 ? content.Slice(pos) : content.Slice(pos, nl)).Trim();
+            if (line.Length > 1 && line[0] == '#')
             {
-                var val = line.Slice(6).Trim();
-                if (val.Length > 0 && val.IndexOf(Replacement) < 0)
-                    title = TrackInfoParser.NormalizeMetadataText(val.ToString());
+                if (baseBpm <= 0f && TryParseBpm(line, out float parsedBpm))
+                    baseBpm = parsedBpm;
+                else if (TryParseExtendedBpm(line, out string extKey, out float extVal))
+                    (extBpms ??= new Dictionary<string, float>(StringComparer.OrdinalIgnoreCase))[extKey] = extVal;
+
+                if (width == 2 && line.Length >= 7 && line.StartsWith("#WAV", StringComparison.OrdinalIgnoreCase)
+                    && FirstTokenLength(line) == 7
+                    && IsAlphaNum(line[4]) && IsAlphaNum(line[5]) && IsAlphaNum(line[6])
+                    && !line.Slice(0, 7).Equals("#WAVCMD", StringComparison.OrdinalIgnoreCase))
+                    width = 3;
+
+                if (title.Length == 0 && line.Length > 6 && line.StartsWith("#TITLE", StringComparison.OrdinalIgnoreCase) && (line[6] == ' ' || line[6] == '\t'))
+                {
+                    var val = line.Slice(6).Trim();
+                    if (val.Length > 0 && val.IndexOf(Replacement) < 0)
+                        title = TrackInfoParser.NormalizeMetadataText(val.ToString());
+                }
+                else if (artist.Length == 0 && line.Length > 7 && line.StartsWith("#ARTIST", StringComparison.OrdinalIgnoreCase) && (line[7] == ' ' || line[7] == '\t'))
+                {
+                    var val = line.Slice(7).Trim();
+                    if (val.Length > 0 && val.IndexOf(Replacement) < 0)
+                        artist = TrackInfoParser.NormalizeMetadataText(val.ToString());
+                }
             }
-            else if (artist.Length == 0 && line.Length > 7 && line.StartsWith("#ARTIST", StringComparison.OrdinalIgnoreCase) && (line[7] == ' ' || line[7] == '\t'))
-            {
-                var val = line.Slice(7).Trim();
-                if (val.Length > 0 && val.IndexOf(Replacement) < 0)
-                    artist = TrackInfoParser.NormalizeMetadataText(val.ToString());
-            }
+            if (nl < 0) break;
+            pos += nl + 1;
         }
         if (baseBpm <= 0f) baseBpm = DefaultBpm;
 
@@ -75,10 +96,18 @@ public static class BmsParser
         int maxMeasure = 0;
         int seq = 0;
 
-        foreach (var raw in rawLines)
+        pos = 0;
+        while (pos <= content.Length)
         {
-            var line = raw.AsSpan().Trim();
-            if (!IsDataLine(line)) continue;
+            int nl = content.Slice(pos).IndexOf('\n');
+            var line = (nl < 0 ? content.Slice(pos) : content.Slice(pos, nl)).Trim();
+            bool hasMore = nl >= 0;
+            pos += nl + 1;
+            if (!IsDataLine(line))
+            {
+                if (!hasMore) break;
+                continue;
+            }
 
             int measure = (line[1] - '0') * 100 + (line[2] - '0') * 10 + (line[3] - '0');
             if (measure > maxMeasure) maxMeasure = measure;
@@ -90,6 +119,7 @@ public static class BmsParser
             {
                 if (double.TryParse(data.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out double scale) && double.IsFinite(scale) && scale > 0.0)
                     (measureScales ??= new Dictionary<int, double>())[measure] = scale;
+                if (!hasMore) break;
                 continue;
             }
 
@@ -123,13 +153,18 @@ public static class BmsParser
                     if (nextBpm > 0f)
                         (bpmEvents ??= new List<(int, double, int, float)>()).Add((measure, (double)i / count, seq++, nextBpm));
                 }
+                if (!hasMore) break;
                 continue;
             }
 
             int chLane = LaneIndexOf(ch);
             bool isOpenCh = ch.Equals("04", StringComparison.Ordinal) || ch.Equals("05", StringComparison.Ordinal);
             bool isNativeOnlyCh = IsNativeNoteChannel(ch);
-            if (chLane < 0 && !isOpenCh && !isNativeOnlyCh) continue;
+            if (chLane < 0 && !isOpenCh && !isNativeOnlyCh)
+            {
+                if (!hasMore) break;
+                continue;
+            }
 
             int noteCount = data.Length / width;
             for (int i = 0; i < noteCount; i++)
@@ -174,11 +209,13 @@ public static class BmsParser
                 var list = notesByLane[laneIdx] ??= new List<(int, double, int, int)>();
                 list.Add((measure, (double)i / noteCount, seq++, type));
             }
+            if (!hasMore) break;
         }
 
         Func<int, double, float> toSeconds = BuildTimeMapper(baseBpm, maxMeasure, measureScales, bpmEvents);
 
         // A hold ends at its end marker; an end marker with no open start in its lane is ignored.
+        // 레인 안의 노트는 단조 정렬되어 있고 toSeconds는 비감소이므로 레인당 마지막 유효 노트 1개만 시각을 계산한다.
         float maxTime = 0f;
         foreach (var lane in notesByLane)
         {
@@ -191,12 +228,19 @@ public static class BmsParser
                 return c != 0 ? c : a.Seq.CompareTo(b.Seq);
             });
             bool pending = false;
+            (int Measure, double Frac, int Seq, int Type) lastValid = default;
+            bool hasValid = false;
             foreach (var n in lane)
             {
                 bool isEnd = n.Type == 3 || n.Type == 5;
                 if (isEnd && !pending) continue;
                 pending = n.Type == 2 || n.Type == 4 || (pending && !isEnd);
-                float t = toSeconds(n.Measure, n.Frac);
+                lastValid = n;
+                hasValid = true;
+            }
+            if (hasValid)
+            {
+                float t = toSeconds(lastValid.Measure, lastValid.Frac);
                 if (float.IsFinite(t) && t > maxTime) maxTime = t;
             }
         }
@@ -282,10 +326,12 @@ public static class BmsParser
         };
     }
 
+    private static bool IsAsciiDigit(char c) => (uint)(c - '0') <= 9;
+
     private static bool IsDataLine(ReadOnlySpan<char> line)
     {
         if (line.Length < 7 || line[0] != '#' || line[6] != ':') return false;
-        return char.IsDigit(line[1]) && char.IsDigit(line[2]) && char.IsDigit(line[3])
+        return IsAsciiDigit(line[1]) && IsAsciiDigit(line[2]) && IsAsciiDigit(line[3])
             && IsAlphaNum(line[4]) && IsAlphaNum(line[5]);
     }
 

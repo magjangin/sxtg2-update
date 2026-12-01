@@ -54,6 +54,7 @@ public static class PngDecoder
                     int interlace = file[data + 12];
                     if (bitDepth != 8 || compression != 0 || filterMethod != 0 || interlace != 0) return false;
                     if (colorType != 0 && colorType != 2 && colorType != 3 && colorType != 4 && colorType != 6) return false;
+                    if (w <= 0 || h <= 0 || w > 16384 || h > 16384 || (long)w * h > MaxPixels) return false;
                     break;
                 case "PLTE":
                     palette = new byte[len];
@@ -77,106 +78,97 @@ public static class PngDecoder
 
         int channels = colorType switch { 0 => 1, 2 => 3, 3 => 1, 4 => 2, _ => 4 };
         long strideLong = (long)w * channels;
-        long rawLenLong = (strideLong + 1) * h;
         long pixLenLong = (long)w * h * 4;
-        if (rawLenLong > int.MaxValue || pixLenLong > int.MaxValue) return false;
+        if (strideLong + 1 > int.MaxValue || pixLenLong > int.MaxValue) return false;
         int stride = (int)strideLong;
-        var raw = new byte[(int)rawLenLong];
+        var rowBuf = new byte[stride + 1];
+        var cur = new byte[stride];
+        var prev = new byte[stride];
+        var pixels = new byte[(int)pixLenLong];
+
         idat.Position = 0;
         try
         {
             using var z = new ZLibStream(idat, CompressionMode.Decompress);
-            int read = 0;
-            while (read < raw.Length)
+            for (int y = 0; y < h; y++)
             {
-                int n = z.Read(raw, read, raw.Length - read);
-                if (n <= 0) return false;
-                read += n;
+                if (!ReadExact(z, rowBuf)) return false;
+                int filter = rowBuf[0];
+                if ((uint)filter > 4u) return false;
+                Buffer.BlockCopy(rowBuf, 1, cur, 0, stride);
+                switch (filter)
+                {
+                    case 0:
+                        break;
+                    case 1:
+                        for (int x = channels; x < stride; x++)
+                            cur[x] = (byte)(cur[x] + cur[x - channels]);
+                        break;
+                    case 2:
+                        for (int x = 0; x < stride; x++)
+                            cur[x] = (byte)(cur[x] + prev[x]);
+                        break;
+                    case 3:
+                        for (int x = 0; x < stride; x++)
+                        {
+                            int a = x >= channels ? cur[x - channels] : 0;
+                            cur[x] = (byte)(cur[x] + ((a + prev[x]) >> 1));
+                        }
+                        break;
+                    case 4:
+                        for (int x = 0; x < stride; x++)
+                        {
+                            int a = x >= channels ? cur[x - channels] : 0;
+                            int b = prev[x];
+                            int c = x >= channels ? prev[x - channels] : 0;
+                            int p = a + b - c, pa = Math.Abs(p - a), pb = Math.Abs(p - b), pc = Math.Abs(p - c);
+                            cur[x] = (byte)(cur[x] + (pa <= pb && pa <= pc ? a : pb <= pc ? b : c));
+                        }
+                        break;
+                }
+
+                // Expand to RGBA, writing rows bottom-up.
+                int o = (h - 1 - y) * w * 4;
+                switch (colorType)
+                {
+                    case 6:
+                        // 가장 흔한 RGBA(8-bit): 픽셀당 호출 대신 행 단위로 한 번 복사한다.
+                        Buffer.BlockCopy(cur, 0, pixels, o, w * 4);
+                        break;
+                    case 2:
+                        for (int x = 0, s = 0; x < w; x++, o += 4, s += 3)
+                        {
+                            pixels[o] = cur[s]; pixels[o + 1] = cur[s + 1]; pixels[o + 2] = cur[s + 2]; pixels[o + 3] = 255;
+                        }
+                        break;
+                    case 0:
+                        for (int x = 0; x < w; x++, o += 4)
+                        {
+                            pixels[o] = pixels[o + 1] = pixels[o + 2] = cur[x]; pixels[o + 3] = 255;
+                        }
+                        break;
+                    case 3:
+                        for (int x = 0; x < w; x++, o += 4)
+                        {
+                            int idx = cur[x];
+                            if (idx * 3 + 2 >= palette!.Length) return false;
+                            pixels[o] = palette[idx * 3]; pixels[o + 1] = palette[idx * 3 + 1]; pixels[o + 2] = palette[idx * 3 + 2];
+                            pixels[o + 3] = paletteAlpha != null && idx < paletteAlpha.Length ? paletteAlpha[idx] : (byte)255;
+                        }
+                        break;
+                    case 4:
+                        for (int x = 0, s = 0; x < w; x++, o += 4, s += 2)
+                        {
+                            pixels[o] = pixels[o + 1] = pixels[o + 2] = cur[s]; pixels[o + 3] = cur[s + 1];
+                        }
+                        break;
+                }
+                (prev, cur) = (cur, prev);
             }
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException)
         {
             return false;
-        }
-
-        // Unfilter in place (filter byte + scanline per row).
-        var cur = new byte[stride];
-        var prev = new byte[stride];
-        var pixels = new byte[w * h * 4];
-        for (int y = 0; y < h; y++)
-        {
-            int rowStart = y * (stride + 1);
-            int filter = raw[rowStart];
-            if ((uint)filter > 4u) return false;
-            Buffer.BlockCopy(raw, rowStart + 1, cur, 0, stride);
-            switch (filter)
-            {
-                case 0:
-                    break;
-                case 1:
-                    for (int x = channels; x < stride; x++)
-                        cur[x] = (byte)(cur[x] + cur[x - channels]);
-                    break;
-                case 2:
-                    for (int x = 0; x < stride; x++)
-                        cur[x] = (byte)(cur[x] + prev[x]);
-                    break;
-                case 3:
-                    for (int x = 0; x < stride; x++)
-                    {
-                        int a = x >= channels ? cur[x - channels] : 0;
-                        cur[x] = (byte)(cur[x] + ((a + prev[x]) >> 1));
-                    }
-                    break;
-                case 4:
-                    for (int x = 0; x < stride; x++)
-                    {
-                        int a = x >= channels ? cur[x - channels] : 0;
-                        int b = prev[x];
-                        int c = x >= channels ? prev[x - channels] : 0;
-                        int p = a + b - c, pa = Math.Abs(p - a), pb = Math.Abs(p - b), pc = Math.Abs(p - c);
-                        cur[x] = (byte)(cur[x] + (pa <= pb && pa <= pc ? a : pb <= pc ? b : c));
-                    }
-                    break;
-            }
-
-            // Expand to RGBA, writing rows bottom-up.
-            int o = (h - 1 - y) * w * 4;
-            switch (colorType)
-            {
-                case 6:
-                    // 가장 흔한 RGBA(8-bit): 픽셀당 호출 대신 행 단위로 한 번 복사한다.
-                    Buffer.BlockCopy(cur, 0, pixels, o, w * 4);
-                    break;
-                case 2:
-                    for (int x = 0, s = 0; x < w; x++, o += 4, s += 3)
-                    {
-                        pixels[o] = cur[s]; pixels[o + 1] = cur[s + 1]; pixels[o + 2] = cur[s + 2]; pixels[o + 3] = 255;
-                    }
-                    break;
-                case 0:
-                    for (int x = 0; x < w; x++, o += 4)
-                    {
-                        pixels[o] = pixels[o + 1] = pixels[o + 2] = cur[x]; pixels[o + 3] = 255;
-                    }
-                    break;
-                case 3:
-                    for (int x = 0; x < w; x++, o += 4)
-                    {
-                        int idx = cur[x];
-                        if (idx * 3 + 2 >= palette!.Length) return false;
-                        pixels[o] = palette[idx * 3]; pixels[o + 1] = palette[idx * 3 + 1]; pixels[o + 2] = palette[idx * 3 + 2];
-                        pixels[o + 3] = paletteAlpha != null && idx < paletteAlpha.Length ? paletteAlpha[idx] : (byte)255;
-                    }
-                    break;
-                case 4:
-                    for (int x = 0, s = 0; x < w; x++, o += 4, s += 2)
-                    {
-                        pixels[o] = pixels[o + 1] = pixels[o + 2] = cur[s]; pixels[o + 3] = cur[s + 1];
-                    }
-                    break;
-            }
-            (prev, cur) = (cur, prev);
         }
 
         // Halve with a 2x2 box filter until it fits; the largest on-screen jacket is far smaller than 1080p sources.
@@ -199,6 +191,18 @@ public static class PngDecoder
         width = w;
         height = h;
         rgba = pixels;
+        return true;
+    }
+
+    private static bool ReadExact(Stream s, byte[] buf)
+    {
+        int read = 0;
+        while (read < buf.Length)
+        {
+            int n = s.Read(buf, read, buf.Length - read);
+            if (n <= 0) return false;
+            read += n;
+        }
         return true;
     }
 

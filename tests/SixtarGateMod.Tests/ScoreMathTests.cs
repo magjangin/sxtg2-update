@@ -41,4 +41,14 @@ public class ScoreMathTests
         Assert.Equal(int.MaxValue, ScoreMath.Total(1e12f));
         Assert.Equal(0, ScoreMath.Total(-1f));
     }
+
+    [Fact]
+    public void ScaleAndTotal_NonFiniteOrNegative_ReturnZero()
+    {
+        Assert.Equal(0, ScoreMath.Scale(500_000, float.NaN));
+        Assert.Equal(0, ScoreMath.Scale(500_000, float.PositiveInfinity));
+        Assert.Equal(0, ScoreMath.Scale(-100, 1_000_000f));
+        Assert.Equal(0, ScoreMath.Total(float.NaN));
+        Assert.Equal(0, ScoreMath.Total(float.PositiveInfinity));
+    }
 }

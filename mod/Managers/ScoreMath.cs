@@ -26,10 +26,18 @@ public static class ScoreMath
     /// <summary>만점 기준(게임 1,000,000) 점수를 MaxScore 기준으로. 결과는 0..MaxScore(int 범위 안).</summary>
     public static int Scale(int gameScore, float maxScore)
     {
+        if (!float.IsFinite(maxScore) || maxScore <= 0f || gameScore <= 0) return 0;
         double v = Math.Floor(gameScore * (double)maxScore / GameMaxScore);
-        return (int)Math.Clamp(v, int.MinValue, int.MaxValue);
+        if (!double.IsFinite(v) || v <= 0.0) return 0;
+        return (int)Math.Clamp(v, 0.0, int.MaxValue);
     }
 
     /// <summary>만점(BLUESTAR 풀콤보) 점수.</summary>
-    public static int Total(float maxScore) => (int)Math.Clamp(Math.Floor((double)maxScore), 0, int.MaxValue);
+    public static int Total(float maxScore)
+    {
+        if (!float.IsFinite(maxScore) || maxScore <= 0f) return 0;
+        double v = Math.Floor((double)maxScore);
+        if (!double.IsFinite(v) || v <= 0.0) return 0;
+        return (int)Math.Clamp(v, 0.0, int.MaxValue);
+    }
 }

@@ -25,7 +25,9 @@ mod/
 │   ├── AtomicFile.cs         .tmp → File.Move 원자적 쓰기 (실패 시 .tmp 정리)
 │   ├── BuildFingerprint.cs   게임 파일 지문(크기·PE 타임스탬프·메타데이터 헤더·로더 버전) 비교 및 실기 확인 추적(순수 로직)
 │   ├── CustomTrackManager.cs hwa 스캔(작업 스레드)·변경 감지 재스캔, 앨범 정보, 차트 텍스트(캐시), TrackData 복제
+│   ├── HwaStamp.cs           hwa/CustomNotes 폴더 변경 감지 지문 (파일 이름·크기·수정 시각, 순수 로직)
 │   ├── CustomAudioManager.cs FMOD Core 스트림 재생/일시정지/볼륨
+│   ├── ScoreMath.cs          MaxScore 범위 맞춤 및 int 포화 점수 환산 (순수 로직)
 │   ├── MediaOverrideManager.cs 자켓 비동기 로드, BGA URL 교체
 │   ├── ModConfig.cs          SaveCustomKey\config.txt 읽기/마이그레이션
 │   ├── PatchResilience.cs    업데이트 내성 (클로저·코루틴 동적 탐색, 오타 양방향 해석, ICF 가드로 패치 건너뛰기)
