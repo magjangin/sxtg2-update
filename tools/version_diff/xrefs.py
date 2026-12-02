@@ -5,11 +5,15 @@
 # 같은 클래스 안 호출은 뺀다. 한계: 가상 호출·인터페이스 호출·리플렉션·씬에 붙은 MonoBehaviour 메시지는 안 보임
 # (= "0건"이 곧 "안 불림"은 아님). ICF로 접힌 주소는 공유 메서드 전부의 호출로 잡힘(예: 빈 .ctor).
 # 2026-11-15: 레거시 ManagerWebRequest 호출자가 전부 구버전 RhythmGame.* 매니저임을 확인할 때 씀.
-import sys, json, bisect
+import sys, json, bisect, re
 import numpy as np, pefile
 
+if len(sys.argv) < 4:
+    print("사용: python -I xrefs.py <GameAssembly.dll> <script.json> <클래스 전체 이름>...", file=sys.stderr)
+    sys.exit(2)
 dll, sj = sys.argv[1], sys.argv[2]
 classes = sys.argv[3:]
+cls_res = [re.compile(r"(?:^|[.$])" + re.escape(c) + r"(?:$|[_$<.])") for c in classes]
 with open(sj, encoding="utf-8") as f:
     d = json.load(f)
 names = {}
@@ -24,7 +28,10 @@ def owner(rva):
     return v[0]
 
 def cls_match(n):
-    return any(n.startswith(c + "$$") for c in classes)
+    return any(n.startswith(c + "$$") or ("." + c + "$$") in n for c in classes)
+
+def meta_match(n):
+    return any(rx.search(n) for rx in cls_res)
 
 targets = {}
 for a, ns in names.items():
@@ -35,7 +42,7 @@ meta = {}
 for key in ("ScriptMetadataMethod", "ScriptMetadata"):
     for m in d.get(key, []):
         n = m["Name"]
-        if any(c in n for c in classes):
+        if meta_match(n):
             meta[m["Address"]] = n
 
 pe = pefile.PE(dll, fast_load=True)
@@ -76,7 +83,7 @@ for sec in ex:
     for p, dst in zip(cand[hit2], dst2[hit2]):
         users.setdefault(meta[int(dst)], set()).add(owner(int(p) + t0))
 
-own = lambda n: cls_match(n) or any(c in n for c in classes)
+own = lambda n: cls_match(n) or meta_match(n)
 print("== 직접 호출 (대상 메서드 <- 호출자, 같은 클래스 안 호출 제외)")
 for t in sorted(callers):
     ext = sorted(x for x in callers[t] if not own(x))
