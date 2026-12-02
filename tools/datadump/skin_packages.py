@@ -5,6 +5,9 @@ Reads the game files with UnityPy; nothing from the game is stored in this repos
 import struct, sys
 import UnityPy
 
+if len(sys.argv) < 2:
+    print('Usage: python -I skin_packages.py "{game}/Sixtar Gate STARTRAIL_Data/sharedassets0.assets"', file=sys.stderr)
+    sys.exit(2)
 env = UnityPy.load(sys.argv[1])
 objs = {o.path_id: o for o in env.objects}
 
@@ -30,7 +33,9 @@ for o in env.objects:
         continue
     if name not in ('NotePackage', 'GearPackage'): continue
     pos = (32 + n + 3) & ~3
+    if pos + 4 > len(raw): continue
     count = struct.unpack_from('<i', raw, pos)[0]; pos += 4
+    if count < 0 or count > 10000 or pos + count * 12 > len(raw): continue
     names = []
     for _ in range(count):
         fid, pid = struct.unpack_from('<iq', raw, pos); pos += 12

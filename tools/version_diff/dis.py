@@ -3,6 +3,9 @@
 import sys, json, bisect, re, pickle, os
 import pefile, capstone
 
+if len(sys.argv) < 4:
+    print("사용: python -I dis.py <GameAssembly.dll> <script.json> <이름 부분문자열 또는 0xRVA> [...]", file=sys.stderr)
+    sys.exit(2)
 dll, sj = sys.argv[1], sys.argv[2]
 cache = sj + ".addr.pickle"
 sj_mtime = os.path.getmtime(sj)
@@ -36,7 +39,7 @@ def nm(rva):
     return meta.get(rva, None)
 
 for q in sys.argv[3:]:
-    if q.startswith("0x"):
+    if q.lower().startswith("0x"):
         targets = [int(q, 16)]
     else:
         targets = [a for a, n in names.items() if any(q in x for x in n)]

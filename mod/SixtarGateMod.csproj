@@ -9,10 +9,14 @@
     <Nullable>enable</Nullable>
     <AssemblyTitle>SixtarGateMod</AssemblyTitle>
     <Description>Sixtar Gate STARTRAIL MelonLoader IL2CPP Mod</Description>
-    <Version>2.4.9</Version>
+    <Version>2.5.0</Version>
     <Authors>화영왕 (Hwa-young-wang)</Authors>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <LangVersion>latest</LangVersion>
+    <LangVersion>12.0</LangVersion>
+    <Deterministic>true</Deterministic>
+    <PathMap>$(MSBuildProjectDirectory)\=mod\</PathMap>
+    <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
+    <CheckEolTargetFramework>false</CheckEolTargetFramework>
 
     <GameDir Condition="'$(GameDir)' == ''">$(SIXTAR_GAME_DIR)</GameDir>
     <GameDir Condition="'$(GameDir)' == ''">H:\steam\steamapps\common\Sixtar Gate STARTRAIL</GameDir>
@@ -68,32 +72,8 @@
       <HintPath>$(InteropDir)\UnityEngine.CoreModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
-    <Reference Include="UnityEngine.InputLegacyModule">
-      <HintPath>$(InteropDir)\UnityEngine.InputLegacyModule.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
-    <Reference Include="UnityEngine.InputModule">
-      <HintPath>$(InteropDir)\UnityEngine.InputModule.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
     <Reference Include="UnityEngine.VideoModule">
       <HintPath>$(InteropDir)\UnityEngine.VideoModule.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
-    <Reference Include="UnityEngine.AudioModule">
-      <HintPath>$(InteropDir)\UnityEngine.AudioModule.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
-    <Reference Include="UnityEngine.UnityWebRequestModule">
-      <HintPath>$(InteropDir)\UnityEngine.UnityWebRequestModule.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
-    <Reference Include="UnityEngine.UnityWebRequestAudioModule">
-      <HintPath>$(InteropDir)\UnityEngine.UnityWebRequestAudioModule.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
-    <Reference Include="UnityEngine.UnityWebRequestTextureModule">
-      <HintPath>$(InteropDir)\UnityEngine.UnityWebRequestTextureModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="UnityEngine.UI">
@@ -109,6 +89,11 @@
       <Private>false</Private>
     </Reference>
   </ItemGroup>
+
+  <Target Name="ValidateGameDir" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="!Exists('$(MelonNet6Dir)') or !Exists('$(InteropDir)')"
+           Text="게임 인터롭 폴더를 찾지 못했습니다 (GameDir='$(GameDir)'). SIXTAR_GAME_DIR 환경변수나 mod\Directory.Build.props.user의 &lt;GameDir&gt;을 확인하세요." />
+  </Target>
 
   <Target Name="DeployToGameMods" AfterTargets="Build"
           Condition="'$(SkipDeploy)' != 'true' and Exists('$(GameDir)\Mods')">

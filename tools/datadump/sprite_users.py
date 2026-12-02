@@ -5,6 +5,9 @@ Reads the game files with UnityPy; nothing from the game is stored in this repos
 import struct, sys
 import UnityPy
 
+if len(sys.argv) < 2:
+    print('Usage: python -I sprite_users.py "{game}/.../sharedassets0.assets" [prefix=button01]', file=sys.stderr)
+    sys.exit(2)
 env = UnityPy.load(sys.argv[1])
 prefix = sys.argv[2] if len(sys.argv) > 2 else 'button01'
 objs = {o.path_id: o for o in env.objects}
@@ -36,9 +39,11 @@ hits = {}
 for o in env.objects:
     if o.type.name != 'MonoBehaviour': continue
     raw = o.get_raw_data()
+    if len(raw) < 12: continue
+    fid, gpid = struct.unpack_from('<iq', raw, 0)
+    if fid != 0: continue
     for pid, n in sprites.items():
         if struct.pack('<iq', 0, pid) in raw:
-            gpid = struct.unpack_from('<q', raw, 4)[0]
             hits.setdefault(n, set()).add(path_of(gpid))
 for n, paths in sorted(hits.items()):
     print(n, sorted(paths)[:4])

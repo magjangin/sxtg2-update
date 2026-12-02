@@ -5,7 +5,7 @@
 using System.Reflection;
 using HarmonyLib;
 
-string repo = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", ".."));
+string repo = FindRepoRoot();
 string modDll = args.Length > 0 ? args[0] : Path.Combine(repo, "mod", "bin", "Release", "net6.0", "SixtarGateMod.dll");
 string? buildGameDir = typeof(Program).Assembly
     .GetCustomAttributes<AssemblyMetadataAttribute>()
@@ -32,6 +32,7 @@ if (check == null) { Console.Error.WriteLine("이 모드 DLL에는 PatchSignatur
 var pickOverload = check.DeclaringType!.GetMethod("PickOverload");
 var pickChanged = check.DeclaringType!.GetMethod("PickChangedSignature");
 var sameName = check.DeclaringType!.GetMethod("SameNameMethods");
+var checkTokens = asm.GetType("SixtarGateMod.Managers.PatchPreflight")?.GetMethod("CheckTokens");
 var fallbackProp = asm.GetType("SixtarGateMod.Managers.PatchResilience")?.GetProperty("FallbackResolved");
 
 Type[] types;
@@ -44,8 +45,8 @@ foreach (var t in types.OrderBy(t => t.FullName, StringComparer.Ordinal))
 {
     if (t.GetCustomAttributes(typeof(HarmonyPatch), false).Length == 0) continue;
     var targets = new List<MethodBase>();
-    var tm = t.GetMethod("TargetMethod", Flags);
-    var tms = tm == null ? t.GetMethod("TargetMethods", Flags) : null;
+    var tm = t.GetMethod("TargetMethod", Flags, null, Type.EmptyTypes, null);
+    var tms = tm == null ? t.GetMethod("TargetMethods", Flags, null, Type.EmptyTypes, null) : null;
     if (tm != null || tms != null)
     {
         int fbBefore = fallbackProp?.GetValue(null) is int f0 ? f0 : 0;
@@ -109,24 +110,13 @@ foreach (var t in types.OrderBy(t => t.FullName, StringComparer.Ordinal))
                 }
                 else
                 {
-                    try
+                    r = kind switch
                     {
-                        r = kind switch
-                        {
-                            MethodType.Constructor => AccessTools.Constructor(decl, argTypes),
-                            MethodType.Getter => name == null ? null : AccessTools.PropertyGetter(decl, name),
-                            MethodType.Setter => name == null ? null : AccessTools.PropertySetter(decl, name),
-                            _ => name == null ? null : AccessTools.Method(decl, name, argTypes),
-                        };
-                    }
-                    catch (AmbiguousMatchException) when (kind == MethodType.Normal && argTypes == null && name != null && pickOverload != null && sameName != null)
-                    {
-                        var candidates = (List<MethodInfo>)sameName.Invoke(null, new object[] { decl, name })!;
-                        var args2 = new object?[] { t, candidates, null };
-                        r = (MethodInfo?)pickOverload.Invoke(null, args2);
-                        Console.WriteLine($"  오버로드     {t.Name}: {args2[2]}");
-                        if (r != null) overloaded++;
-                    }
+                        MethodType.Constructor => AccessTools.Constructor(decl, argTypes),
+                        MethodType.Getter => name == null ? null : AccessTools.PropertyGetter(decl, name),
+                        MethodType.Setter => name == null ? null : AccessTools.PropertySetter(decl, name),
+                        _ => name == null ? null : AccessTools.Method(decl, name, argTypes),
+                    };
                 }
                 // 부팅 시와 같은 해석(PatchResilience.PickChangedSignatureForPatch): 지정한 인자 형식의 메서드가 없으면
                 // 같은 이름이 하나뿐이고 패치 인자와 맞을 때 그것을 고름(2026-11-23)
@@ -163,9 +153,42 @@ foreach (var t in types.OrderBy(t => t.FullName, StringComparer.Ordinal))
         continue;
     }
     foreach (var w in warn) { Console.WriteLine($"  경고        {t.Name}: {w}"); warnings++; }
-    if (result != null) { Console.WriteLine($"  오류        {t.Name}: {result}"); errors++; }
-    else ok++;
+    if (result != null) { Console.WriteLine($"  오류        {t.Name}: {result}"); errors++; continue; }
+    if (checkTokens != null)
+    {
+        try
+        {
+            if (checkTokens.Invoke(null, new object[] { t }) is string tokenErr)
+            {
+                Console.WriteLine($"  오류        {t.Name}: 토큰/멤버 검사 실패 {tokenErr}");
+                errors++;
+                continue;
+            }
+        }
+        catch (Exception ex)
+        {
+            var inner = ex is TargetInvocationException { InnerException: { } ie } ? ie : ex;
+            Console.WriteLine($"  오류        {t.Name}: 토큰/멤버 검사 예외 {inner.GetType().Name}: {inner.Message}");
+            errors++;
+            continue;
+        }
+    }
+    ok++;
 }
 
 Console.WriteLine($"패치 시그니처 대조: 통과 {ok}, 오류 {errors}, 경고 {warnings}, 대상 미확인(클로저·런타임 필요) {unresolved}, 오버로드로 고름 {overloaded}, 바뀐 시그니처로 고름 {changed}, 이름대체 {resolveFallbacks}");
 return errors > 0 ? 1 : 0;
+
+static string FindRepoRoot()
+{
+    foreach (string? start in new[] { AppContext.BaseDirectory, Environment.CurrentDirectory })
+    {
+        if (string.IsNullOrEmpty(start)) continue;
+        for (var dir = new DirectoryInfo(start); dir != null; dir = dir.Parent)
+        {
+            if (Directory.Exists(Path.Combine(dir.FullName, "mod")) && Directory.Exists(Path.Combine(dir.FullName, "tools")))
+                return dir.FullName;
+        }
+    }
+    return Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", ".."));
+}

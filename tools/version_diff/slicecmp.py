@@ -3,6 +3,9 @@
 import json, sys, os, glob
 import pefile
 
+if len(sys.argv) < 3:
+    print("사용: slicecmp.py <slices_dir> <GameAssembly.dll>", file=sys.stderr)
+    sys.exit(2)
 slice_dir, game_dll = sys.argv[1], sys.argv[2]
 g = pefile.PE(game_dll, fast_load=True)
 gdata = g.get_memory_mapped_image()
@@ -47,3 +50,4 @@ for d in diffs:
         continue
     seen.add(key)
     print(f"{d[1]:>10} size={d[2]:>7} bytesDiff={d[3]:>5}  {d[4]}  [{d[0]}]")
+sys.exit(1 if diff else 0)

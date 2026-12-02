@@ -5,6 +5,9 @@ Reads the game files with UnityPy; nothing from the game is stored in this repos
 import struct, sys
 import UnityPy
 
+if len(sys.argv) < 3:
+    print('Usage: python -I prefab_tree.py <bundle or .assets> <RootName> [RootName ...]', file=sys.stderr)
+    sys.exit(2)
 env = UnityPy.load(sys.argv[1])
 objs = {o.path_id: o for o in env.objects}
 roots = set(sys.argv[2:])
@@ -35,7 +38,7 @@ def comps_sprites(go_pid):
         co = objs.get(c.path_id)
         if co is None or co.type.name != 'MonoBehaviour': continue
         raw = co.get_raw_data()
-        for i in range(0, len(raw) - 12, 4):
+        for i in range(0, max(0, len(raw) - 11), 4):
             fid, pid = struct.unpack_from('<iq', raw, i)
             if fid == 0 and pid in sprite_names: found.add(sprite_names[pid])
     return found

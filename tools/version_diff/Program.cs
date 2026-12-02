@@ -1,10 +1,16 @@
 // Cpp2IL dummydll 폴더를 읽어 "형식::메서드(매개변수) => RVA" 목록을 출력한다.
 // 사용: dumpdiff <cpp2il_out 폴더> <출력 txt>
+using System.Reflection;
 using System.Reflection.Metadata;
 using System.Reflection.Metadata.Ecma335;
 using System.Reflection.PortableExecutable;
 using System.Text;
 
+if (args.Length < 2)
+{
+    Console.Error.WriteLine("사용: dumpdiff <cpp2il_out 폴더> <출력 txt>");
+    return 1;
+}
 var dir = args[0];
 var outPath = args[1];
 var lines = new List<string>();
@@ -20,6 +26,12 @@ foreach (var file in Directory.GetFiles(dir, "*.dll"))
     {
         var td = md.GetTypeDefinition(th);
         var tname = SigProvider.FullName(md, th);
+        var baseName = HandleTypeName(md, prov, td.BaseType);
+        var ifaces = new List<string>();
+        foreach (var ih in td.GetInterfaceImplementations())
+            ifaces.Add(HandleTypeName(md, prov, md.GetInterfaceImplementation(ih).Interface));
+        if (!string.IsNullOrEmpty(baseName) || ifaces.Count > 0)
+            lines.Add($"T {asm}|{tname} : {(string.IsNullOrEmpty(baseName) ? "-" : baseName)}{(ifaces.Count > 0 ? " [" + string.Join(", ", ifaces) + "]" : "")}");
         foreach (var fh in td.GetFields())
         {
             var f = md.GetFieldDefinition(fh);
@@ -36,10 +48,13 @@ foreach (var file in Directory.GetFiles(dir, "*.dll"))
         foreach (var mh in td.GetMethods())
         {
             var m = md.GetMethodDefinition(mh);
+            string kind = m.Attributes.HasFlag(MethodAttributes.Static) ? "static" : "inst";
             string sig;
+            int arity = -1;
             try
             {
                 var s = m.DecodeSignature(prov, null);
+                arity = s.ParameterTypes.Length;
                 sig = $"{s.ReturnType} ({string.Join(", ", s.ParameterTypes)})";
             }
             catch { sig = "?"; }
@@ -49,13 +64,26 @@ foreach (var file in Directory.GetFiles(dir, "*.dll"))
                 var (n, a) = AttrArgs(md, ch);
                 if (n == "AddressAttribute" && a.TryGetValue("RVA", out var r)) rva = r;
             }
-            lines.Add($"M {asm}|{tname}::{md.GetString(m.Name)} {sig} => {rva}");
+            lines.Add($"M {asm}|{tname}::{md.GetString(m.Name)} {kind} ({(arity >= 0 ? arity : "?")}) {sig} => {rva}");
         }
     }
 }
 lines.Sort(StringComparer.Ordinal);
 File.WriteAllLines(outPath, lines, new UTF8Encoding(false));
 Console.WriteLine($"{lines.Count} lines -> {outPath}");
+return 0;
+
+static string HandleTypeName(MetadataReader md, SigProvider prov, EntityHandle h)
+{
+    if (h.IsNil) return "";
+    return h.Kind switch
+    {
+        HandleKind.TypeDefinition => SigProvider.FullName(md, (TypeDefinitionHandle)h),
+        HandleKind.TypeReference => prov.GetTypeFromReference(md, (TypeReferenceHandle)h, 0),
+        HandleKind.TypeSpecification => prov.GetTypeFromSpecification(md, null, (TypeSpecificationHandle)h, 0),
+        _ => "",
+    };
+}
 
 static (string, Dictionary<string, string>) AttrArgs(MetadataReader md, CustomAttributeHandle ch)
 {

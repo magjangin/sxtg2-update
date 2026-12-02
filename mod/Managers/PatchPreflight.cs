@@ -37,6 +37,9 @@ public static class PatchPreflight
     /// <summary>서브그래프 전체가 통과한 메서드 집합(재귀·공유 도우미 재탐색 생략).</summary>
     private static readonly HashSet<MethodBase> CleanSubgraphs = new();
 
+    /// <summary>JIT(PrepareMethod) 없이 토큰·피호출자 그래프만 검사해 통과한 메서드 집합.</summary>
+    private static readonly HashSet<MethodBase> CleanTokenSubgraphs = new();
+
     private static Dictionary<short, OpCode>? _opcodes;
 
     public static int MethodsChecked => Verdicts.Count;
@@ -51,9 +54,17 @@ public static class PatchPreflight
     /// <summary>
     /// 패치 클래스(중첩 형식 포함)와 그것이 부르는 모드 내부 메서드를 미리 JIT. 문제가 없으면 null, 있으면 사유.
     /// </summary>
-    public static string? Check(Type patchType)
+    public static string? Check(Type patchType) => CheckCore(patchType, prepareMethod: true);
+
+    /// <summary>
+    /// PrepareMethod(JIT) 없이 IL 토큰(메서드·필드·형식) 해석만 검사한다(sigcheck 등 오프라인 도구용). 문제가 없으면 null, 있으면 사유.
+    /// </summary>
+    public static string? CheckTokens(Type patchType) => CheckCore(patchType, prepareMethod: false);
+
+    private static string? CheckCore(Type patchType, bool prepareMethod)
     {
         var module = patchType.Module;
+        var clean = prepareMethod ? CleanSubgraphs : CleanTokenSubgraphs;
         var queue = new Queue<MethodBase>();
         var seen = new HashSet<MethodBase>();
         EnqueueDeclared(patchType, queue, seen);
@@ -61,21 +72,24 @@ public static class PatchPreflight
         while (queue.Count > 0)
         {
             var m = queue.Dequeue();
-            if (CleanSubgraphs.Contains(m)) continue;
+            if (clean.Contains(m)) continue;
 
-            string? why = Prepare(m);
-            if (why != null) return $"{Describe(m)}: {why}";
+            if (prepareMethod)
+            {
+                string? why = Prepare(m);
+                if (why != null) return $"{Describe(m)}: {why}";
+            }
 
             var (callees, resolveError) = GetOrParseCallees(m);
             if (resolveError != null) return $"{Describe(m)}: {resolveError}";
             foreach (var callee in callees)
             {
                 if (callee.Module != module) continue;
-                if (!CleanSubgraphs.Contains(callee) && seen.Add(callee))
+                if (!clean.Contains(callee) && seen.Add(callee))
                     queue.Enqueue(callee);
                 // 외부 도우미 클래스의 정적 생성자(.cctor)가 게임 인터롭 타입/속성에 닿는 경우도 함께 검사한다.
                 if (callee.DeclaringType is { ContainsGenericParameters: false, TypeInitializer: { } cctor }
-                    && !CleanSubgraphs.Contains(cctor) && seen.Add(cctor))
+                    && !clean.Contains(cctor) && seen.Add(cctor))
                     queue.Enqueue(cctor);
                 // 외부 도우미 클래스의 코루틴(IEnumerator)은 EnqueueDeclared로 중첩 상태 머신이 들어오지 않으므로,
                 // 생성자 호출 시 상태 머신의 MoveNext()도 함께 큐에 넣어 본문 IL·피호출자를 사전 검사한다.
@@ -84,7 +98,7 @@ public static class PatchPreflight
                 {
                     foreach (var smMethod in smType.GetMethods(Declared))
                     {
-                        if (smMethod.Name == "MoveNext" && !CleanSubgraphs.Contains(smMethod) && seen.Add(smMethod))
+                        if (smMethod.Name == "MoveNext" && !clean.Contains(smMethod) && seen.Add(smMethod))
                             queue.Enqueue(smMethod);
                     }
                 }
@@ -93,7 +107,7 @@ public static class PatchPreflight
 
         // 도달 가능한 모든 메서드가 통과했으므로 이번 패치에서 확인한 서브그래프 노드들은 다시 훑지 않는다.
         foreach (var m in seen)
-            CleanSubgraphs.Add(m);
+            clean.Add(m);
         return null;
     }
 

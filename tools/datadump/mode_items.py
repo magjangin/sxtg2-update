@@ -5,6 +5,9 @@ Reads the game files with UnityPy; nothing from the game is stored in this repos
 import struct, os, sys
 import UnityPy
 
+if len(sys.argv) < 2:
+    print('Usage: python -I mode_items.py "{game}/Sixtar Gate STARTRAIL_Data"', file=sys.stderr)
+    sys.exit(2)
 data = sys.argv[1]
 gg = UnityPy.load(os.path.join(data, 'globalgamemanagers'))
 scenes = []
@@ -48,13 +51,19 @@ for i, s in names.items():
             continue
         raw = o.get_raw_data()
         if len(raw) < 48: continue
-        p = 28
-        _, p = rd_str(raw, p)                       # m_Name
-        cnt = struct.unpack_from('<i', raw, p)[0]   # ModeSelectViewers list
-        p += 4 + 12 * cnt
-        mode, p = rd_str(raw, p)
-        target, p = rd_str(raw, p)
-        dev = raw[p]
-        go = objs.get(struct.unpack_from('<q', raw, 4)[0])
+        try:
+            p = 28
+            _, p = rd_str(raw, p)                       # m_Name
+            cnt = struct.unpack_from('<i', raw, p)[0]   # ModeSelectViewers list
+            if cnt < 0 or cnt > 1000: continue
+            p += 4 + 12 * cnt
+            mode, p = rd_str(raw, p)
+            target, p = rd_str(raw, p)
+            if p >= len(raw): continue
+            dev = raw[p]
+            fid, gpid = struct.unpack_from('<iq', raw, 0)
+        except struct.error:
+            continue
+        go = objs.get(gpid) if fid == 0 else None
         gname = go.read().m_Name if go else '?'
         print(f'  [{cls}] {gname}: mode={mode!r} -> scene={target!r} develop={dev}')

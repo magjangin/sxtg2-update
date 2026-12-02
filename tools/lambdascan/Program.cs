@@ -1,4 +1,4 @@
-// 사용: dotnet run --project tools/lambdascan -- "<게임>\GameAssembly.dll"
+// 사용: dotnet run --project tools/lambdascan -- "<게임>\GameAssembly.dll" [--lengths caplens.txt]
 // NativeLambdaScan(람다 번역기의 기계어 대조)을 실제 바이너리로 시험한다. RVA·필드 오프셋은 빌드 26455233 기준
 // (런타임 il2cpp_field_get_offset 값. dump.cs의 PlayLoadingManager.trackThumbnail 0x48은 틀림 — 실제 0x40).
 // 게임이 업데이트되면 RVA를 tools/version_diff/dis.py로 다시 찾아 고칠 것.
@@ -10,14 +10,47 @@ using SixtarGateMod.Managers;
 
 if (args.Length == 0)
 {
-    Console.Error.WriteLine("사용: dotnet run --project tools/lambdascan -- \"<게임>\\GameAssembly.dll\" [caplens.txt]");
+    Console.Error.WriteLine("사용: dotnet run --project tools/lambdascan -- \"<게임>\\GameAssembly.dll\" [--lengths caplens.txt]");
     return 2;
 }
-var dll = File.ReadAllBytes(args[0]);
+string? dllArg = null, lengthsPath = null;
+for (int i = 0; i < args.Length; i++)
+{
+    if (args[i] == "--lengths")
+    {
+        if (i + 1 >= args.Length) { Console.Error.WriteLine("--lengths 뒤에 파일 경로가 필요합니다."); return 2; }
+        lengthsPath = args[++i];
+    }
+    else if (args[i].StartsWith('-')) { Console.Error.WriteLine($"알 수 없는 옵션: {args[i]}"); return 2; }
+    else if (dllArg == null) dllArg = args[i];
+    else if (lengthsPath == null) lengthsPath = args[i];
+    else { Console.Error.WriteLine($"예상치 못한 인자: {args[i]}"); return 2; }
+}
+if (dllArg == null || !File.Exists(dllArg))
+{
+    Console.Error.WriteLine($"GameAssembly.dll 없음: {dllArg ?? "(미지정)"}");
+    return 2;
+}
+var dll = File.ReadAllBytes(dllArg);
+if (dll.Length < 0x40 || dll[0] != (byte)'M' || dll[1] != (byte)'Z')
+{
+    Console.Error.WriteLine("유효한 PE(MZ) 파일이 아닙니다.");
+    return 2;
+}
 int pe = BitConverter.ToInt32(dll, 0x3C);
+if (pe < 0 || pe > dll.Length - 24 || dll[pe] != (byte)'P' || dll[pe + 1] != (byte)'E')
+{
+    Console.Error.WriteLine("유효한 PE 헤더가 아닙니다.");
+    return 2;
+}
 int nsec = BitConverter.ToUInt16(dll, pe + 6);
 int optSize = BitConverter.ToUInt16(dll, pe + 20);
 int secTab = pe + 24 + optSize;
+if (secTab < 0 || (long)secTab + (long)nsec * 40 > dll.Length)
+{
+    Console.Error.WriteLine("PE 섹션 테이블이 파일 범위를 벗어납니다.");
+    return 2;
+}
 ReadOnlySpan<byte> At(int rva) {
     for (int s = 0; s < nsec; s++) {
         int o = secTab + s * 40;
@@ -80,10 +113,10 @@ T2("xor ecx,ecx clobbers rcx", new byte[] { 0x33, 0xC9, 0x48, 0x8B, 0x41, 0x18, 
 T2("mov bytes inside an immediate", new byte[] { 0xB8, 0x48, 0x8B, 0x41, 0x18, 0x48, 0x8B, 0x48, 0x30, 0xCC, 0xCC }, 0x18, 0x30, I);
 
 // capstone 대조: X64Decoder 길이가 실제 람다 본문의 명령 길이와 같은지(tools/lambdascan/capstone_lengths.py 출력)
-if (args.Length > 1)
+if (lengthsPath != null)
 {
     int funcs = 0, insns = 0, mismatch = 0, unknownStops = 0, fullyDecoded = 0;
-    foreach (var line in File.ReadLines(args[1]))
+    foreach (var line in File.ReadLines(lengthsPath))
     {
         var parts = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         if (parts.Length < 2) continue;

@@ -3,6 +3,9 @@
 # lambdascan이 X64Decoder 길이와 대조한다(--lengths 출력.txt).
 import sys, json
 import pefile, capstone
+if len(sys.argv) < 4:
+    print("사용: python -I capstone_lengths.py <GameAssembly.dll> <script.json> <출력.txt> [최대 개수]", file=sys.stderr)
+    sys.exit(2)
 dll, sj, out = sys.argv[1], sys.argv[2], sys.argv[3]
 limit = int(sys.argv[4]) if len(sys.argv) > 4 else 4000
 with open(sj, encoding="utf-8") as sf:
