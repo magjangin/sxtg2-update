@@ -28,7 +28,7 @@ Overlay.End()             이번에 안 쓴 풀 객체 숨기기, 그리기 순�
 | 그리기 순서 | `Item.SiblingOrder` 단조 증가 순서만 검사해 역전된 요소만 `SetAsLastSibling` (틱 추가/만료마다 발생하던 전체 재정렬·캔버스 재빌드 제거, v2.4.5) |
 | 판정바 모양 텍스처 | 픽셀당 `SetPixel` 대신 RGBA 배열 한 번 업로드 |
 | 판정바 글자 | 그릴 때 한 번 지연 생성하고 재사용(2026-11-23) |
-| Unity 객체 null 비교 | Rect/Label마다의 `_root == null`(IL2CPP `op_Equality`)을 관리 플래그 `_ready`로. 30프레임마다 캔버스·파괴된 폰트를 확인하고, `HideAll()`은 매 프레임 경로가 아니라 파괴된 캔버스를 확인(v2.3.5, v2.4.5) |
+| Unity 객체 null 비교 | Rect/Label마다의 `_root == null`(IL2CPP `op_Equality`)을 관리 플래그 `_ready`로. 30프레임마다 캔버스·파괴된 폰트(재해석 시 기존 `Text` 풀에 전파)를 확인하고, `HideAll()`은 매 프레임 경로가 아니라 파괴된 캔버스를 확인(v2.3.5, v2.4.5, v2.4.8) |
 | 외곽선 | 풀 객체가 외곽선 없음 → 있음으로 재사용될 때도 `effectColor` 알파를 갱신(v2.3.5) |
 | 마라톤 배너 글자 | 남은 초가 바뀔 때만 다시 만듦 |
 
@@ -38,7 +38,7 @@ Overlay.End()             이번에 안 쓴 풀 객체 숨기기, 그리기 순�
 
 - 판정은 `JudgeProcessor.OnNoteJudged` 구독으로 받습니다. 롱노트는 머리 틱(`TickJudgeList.Count == 1`)만 씁니다.
 - 판정 범위는 세션 시작 때 `JudgeRange._timings`에서 읽습니다(기본 36/85/136/187ms).
-- 점은 1.5초 동안 서서히 사라집니다. 만료 틱은 활성 인덱스를 전진시키고 16개 이상 쌓였을 때 일괄 정리하며(`Array.Copy` 최소화), `Overlay.MakeSprite(tex)` 실패 시 `Texture2D`를 즉시 파괴합니다.
+- 점은 1.5초 동안 서서히 사라집니다. 만료 틱은 활성 인덱스를 전진시키고 16개 이상 쌓였을 때 일괄 정리하며(`Array.Copy` 최소화), `ShapeCache` 정리는 `Reset()` 시 `Overlay.InvalidateSpriteCache()`와 함께 수행하고 `Overlay.MakeSprite(tex)` 실패 시 `Texture2D`를 즉시 파괴합니다. `-0.0f` 부호 비트를 제거해 AutoPlay 0 ms에서도 `"+0.0 ms"`로 표시합니다(v2.4.8).
 
 ## 키뷰어
 

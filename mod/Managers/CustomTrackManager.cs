@@ -82,8 +82,19 @@ public static class CustomTrackManager
     public static bool RefreshIfChanged()
     {
         CompleteScan();
-        if (string.IsNullOrEmpty(HwaFolderPath) || !Directory.Exists(HwaFolderPath))
+        if (string.IsNullOrEmpty(HwaFolderPath))
             return false;
+        if (!Directory.Exists(HwaFolderPath))
+        {
+            if (Albums.Count == 0 && _lastHwaStamp == 0) return false;
+            _chart = null;
+            _chartPath = null;
+            Albums.Clear();
+            ById.Clear();
+            _folderCache.Clear();
+            _lastHwaStamp = 0;
+            return true;
+        }
 
         // 곡 폴더 안 파일까지 훑으므로(아래) 탭을 연달아 바꿀 때 디스크를 반복해서 읽지 않게 1초에 한 번만 확인.
         long nowTicks = Environment.TickCount64;
@@ -97,8 +108,7 @@ public static class CustomTrackManager
         _chart = null;
         _chartPath = null;
         MediaOverrideManager.ClearFailed();
-        var entries = ModLog.RunCaptured(ScanHwaFolder);
-        ModLog.Flush(entries);
+        ScanHwaFolder();
         Melon<Core>.Logger.Msg($"{LOG_PREFIX} 'hwa' 폴더 변경 감지 → 커스텀 곡 다시 스캔 ({Albums.Count}곡, 바뀌지 않은 폴더 {_reusedLastScan}곡은 다시 읽지 않음)");
         return true;
     }

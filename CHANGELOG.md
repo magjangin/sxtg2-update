@@ -2,6 +2,23 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.4.8] - 2026-12-02
+
+### 버그 수정·안정성
+- `JudgmentBar` / `Overlay`: `ShapeCache` 초과 정리 시점을 `Draw()` 프레임 중간에서 `Reset()`으로 옮기고 `Overlay.InvalidateSpriteCache()`를 선행해 같은 프레임에 할당된 스프라이트 파괴 방지, `RegisterHit`/`Draw`의 `-0.0f` 정규화로 `"+-0.0 ms"` 출력 수정, `Overlay.Begin` 폰트 재해석 시 기존 풀 `Text` 컴포넌트 갱신, `Overlay.Create`의 1×1 흰 텍스처 중복 생성 방지.
+- `NoteEffects`: `SetNotePatches` 성공 여부를 확인한 뒤에만 `renderRange`를 확장하고 `EndPlay` 시 복구, 한쪽 훅 해제 후 다른 쪽 부착 실패 시에도 해제가 누락되지 않도록 순서 교정, `HeadPosition` 속도 배율에 `_lengthPatchActive` 조건 추가.
+- `Core` / `CustomMarathon` / `PauseWatch` / `AttendancePopup` / `RandomNoteSkin`: `MusicSelect`/`OuterSpace`/`Adventure` 씬 진입 시에도 `IsCustomTrackActive` 정리, 마라톤 결과 배너 Esc·자동전환 직후 같은 프레임 재그리기 방지, `PauseWatch.IsPaused` 오프셋 실패 시 `CommonPauseProcessor.IsPaused` 폴백, `AttendancePopup` `moveNext`/`_setState` null 순서 교정, `RandomNoteSkin` null `notePackage` 재시도 무한 루프 차단.
+- `CustomNoteSkin` / `MediaOverrideManager` / `CustomTrackManager` / `CustomAudioManager`: `CustomNoteSkin` 로드 성공 후에만 `_loaded`/`_lastNotesStamp` 커밋 및 확장자 `.png` 정확 일치 필터 적용, `MediaOverrideManager` `LoadRawTextureData`에 `w * h * 4` 정확한 크기 전달 및 I/O 실패 시 메인 스레드 동기 재읽기 생략, `CustomTrackManager` `hwa\` 삭제 시 캐시 정리, `CustomAudioManager.PlayLocal` 로그를 등록 `try/catch` 밖으로 이동.
+
+### 성능·업데이트 내성
+- `Core.DebugLog`: C# 10 `[InterpolatedStringHandler]` 오버로드 도입으로 `DebugLog=0` 시 보간 인자(`player.isPrepared`, `t.DisplayName` 등) IL2CPP 호출·문자열 할당 완전 제거.
+- `PlayAssist`: `ScoreProcessor.UpdateScore`에서 `ScoreInvertCountdown=0 && MaxScore=1000000`일 때 `OnReverseScoreUpdate` IL2CPP 조회까지 건너뛰고, `OnScoreUpdate == null` 시 반전 점수가 삼켜지지 않게 수정, `SubscribeObserver` 조기 반환을 `score` 조회 이전으로 이동.
+- `CustomJackets` / `MediaOverrideManager` / `CustomBga`: `TryGetCachedSprite`로 목록·가운데 자켓 캐시 히트 시 클로저 할당 및 중복 `op_Equality` 제거, `IsCustomBgaPlayable` `bgaPlayer` 1회 조회.
+- `CustomJackets` / `OfflineBypass` / `Core`: 미사용 훅 인자 8개 제거 및 `__instance == null` 가드 보강으로 업데이트 시 시그니처 변경 내성 강화.
+
+### 문서·정리
+- [REVIEW_2026-12-02.md](docs/03-development/REVIEW_2026-12-02.md) 2차 장 추가, `PLAY_OVERLAY.md`·`PLAY_ASSIST.md`·`MEDIA_SYSTEM.md`·`NOTE_EFFECTS_AND_SKINS.md`·`CURRENT_STATUS.md` 현행화, 미사용 `using` 및 실수로 추적된 `0.0f` 파일 제거.
+
 ## [2.4.7] - 2026-12-02
 
 ### 업데이트 내성·안정성
