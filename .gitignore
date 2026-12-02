@@ -17,17 +17,12 @@ input/
 # Local tool workspace
 .reatool/
 
-tools/version_diff/bin/
-tools/version_diff/obj/
+tools/*/bin/
+tools/*/obj/
 __pycache__/
 *.pyc
 *.pickle
-tools/lambdascan/bin/
-tools/lambdascan/obj/
-tools/sigcheck/bin/
-tools/sigcheck/obj/
-tools/bodycheck/bin/
-tools/bodycheck/obj/
+*.tmp
 
 # Release output (tools/release.ps1)
 dist/

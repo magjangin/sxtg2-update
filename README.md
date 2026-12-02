@@ -31,7 +31,7 @@ Mono 시절 모드 **sxtg2**의 기능을 현재 IL2CPP 빌드로 옮겼습니�
 | --- | --- |
 | 게임 | Sixtar Gate: STARTRAIL (Steam AppID `1802720`, Build ID `26218612`, `26455233`, `26945073`에서 확인) |
 | 모드 로더 | MelonLoader **0.7.3** (.NET 6) |
-| 빌드할 때 | .NET SDK 6.0 이상 |
+| 빌드할 때 | .NET SDK 8.0 이상 (모드 본체는 `net6.0` 타깃, 단위 테스트·도구는 `net8.0`) |
 
 게임이 업데이트되면 함수 주소와 구조가 바뀌어 모드가 동작하지 않을 수 있습니다.
 
@@ -138,7 +138,7 @@ docs/                       주제별 문서 (docs/README.md부터)
 tools/datadump/             게임 데이터 확인용 UnityPy 스크립트
 tools/version_diff/         게임 업데이트 후 변경점 점검(check_update.ps1, icf_check.py, dis.py, xrefs.py)
 tools/bodycheck/            게임 DLL 없이 모드 본체 net6 컴파일 검사 (CI 연동)
-tools/sigcheck/             패치 인자 ↔ 새 인터롭 시그니처 오프라인 대조
+tools/sigcheck/             패치 인자 ↔ 새 인터롭 시그니처 + IL 토큰(`CheckTokens`) 오프라인 대조
 tools/lambdascan/           람다 기계어 대조 오프라인 시험
 tools/release.ps1           버전 확인·빌드·테스트·sigcheck·DLL 준비·GitHub 릴리즈 게시
 ```

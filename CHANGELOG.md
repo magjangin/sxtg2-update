@@ -2,6 +2,13 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.5.1] - 2026-12-02
+
+### 문서·위생 게이트·저장소 정리
+- `SourceHygieneTests`: 저장소 전체 마크다운 상대 링크 유효성 검사(`AllRelativeMarkdownLinksResolve`) 및 `PROJECT_OVERVIEW.md` ↔ `.csproj` 버전 동기화 검사(`ProjectOverviewVersionMatchesCsproj`) 추가로 순수 단위 테스트 **170건**(14개 파일) 달성.
+- `.gitignore`: 개별 도구별 `bin/`·`obj/` 규칙을 `tools/*/bin/`·`tools/*/obj/` 와일드카드로 통합하고 `*.tmp` 추가.
+- 전체 문서 현행화: `CODE_STRUCTURE.md` 실측 파일·줄 수(`mod/` 40개 파일 11,345줄, 테스트 14개 파일 170건)와 `ModConfigParser.cs` 반영, `PROJECT_OVERVIEW.md`·`PROGRESS.md`·`HANDOVER_NOTES.md`·`docs/README.md`(`handover/`·`REVIEW_2026-12-02.md` 추가)·`README.md`(.NET SDK 8.0+/.NET 6 타깃 명시)·`AGENTS.md`(`AttendancePopup.cs`·`-- --self-test`/`-- --interop`·`CheckTokens`·테스트 170건 반영)·`REVIEW_2026-12-02.md`(5차 장 및 5회차 요약 표)·`CURRENT_STATUS.md` 동기화.
+
 ## [2.5.0] - 2026-12-02
 
 ### 도구·오프라인 검증 강화
