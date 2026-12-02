@@ -42,9 +42,13 @@ public static class PauseWatch
     {
         get
         {
-            if (_processor == IntPtr.Zero || _pauseTimeOffset <= 0) return false;
-            float t = BitConverter.Int32BitsToSingle(Marshal.ReadInt32(_processor, _pauseTimeOffset));
-            return t >= 0f;
+            if (_processor == IntPtr.Zero) return false;
+            if (_pauseTimeOffset > 0)
+            {
+                float t = BitConverter.Int32BitsToSingle(Marshal.ReadInt32(_processor, _pauseTimeOffset));
+                return t >= 0f;
+            }
+            return _processorObj is not null && _processorObj.IsPaused;
         }
     }
 

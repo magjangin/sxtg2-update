@@ -298,7 +298,7 @@ public static class OfflineBypass
     [HarmonyPatch(typeof(BackEndUserDataService), nameof(BackEndUserDataService.RequestItemUnlock))]
     public static class BackEndUserDataService_RequestItemUnlock_Patch
     {
-        public static bool Prefix(string itemID, Il2CppSystem.Action<bool> result)
+        public static bool Prefix(Il2CppSystem.Action<bool> result)
         {
             if (!Core.BlockServerUpload) return true;
             result?.Invoke(true);
@@ -357,7 +357,7 @@ public static class OfflineBypass
     [HarmonyPatch(typeof(BackEndUserDataService), nameof(BackEndUserDataService.RequestStartLicenseTest))]
     public static class BackEndUserDataService_RequestStartLicenseTest_Patch
     {
-        public static bool Prefix(int cost, Il2CppSystem.Action success)
+        public static bool Prefix(Il2CppSystem.Action success)
         {
             if (!Core.BlockServerUpload) return true;
             success?.Invoke();
@@ -778,7 +778,7 @@ public static class OfflineBypass
     [HarmonyPatch(typeof(ManagerWebRequest), nameof(ManagerWebRequest.RequestItemUnlock), new Type[] { typeof(string), typeof(Il2CppSystem.Action<bool>) })]
     public static class ManagerWebRequest_RequestItemUnlock_Patch
     {
-        public static bool Prefix(string _itemID, Il2CppSystem.Action<bool> onComplete)
+        public static bool Prefix(Il2CppSystem.Action<bool> onComplete)
         {
             if (!Core.BlockServerUpload) return true;
             onComplete?.Invoke(true);
@@ -802,7 +802,7 @@ public static class OfflineBypass
     [HarmonyPatch(typeof(ManagerWebRequest), nameof(ManagerWebRequest.CheckServerConnection), new Type[] { typeof(string), typeof(Il2CppSystem.Action<bool>) })]
     public static class ManagerWebRequest_CheckServerConnection_Patch
     {
-        public static bool Prefix(string httpURL, Il2CppSystem.Action<bool> onFinish)
+        public static bool Prefix(Il2CppSystem.Action<bool> onFinish)
         {
             if (!Core.BlockServerUpload) return true;
             onFinish?.Invoke(true);
@@ -814,7 +814,7 @@ public static class OfflineBypass
     [HarmonyPatch(typeof(ManagerWebRequest), nameof(ManagerWebRequest.GetRemoteVersion), new Type[] { typeof(string), typeof(Il2CppSystem.Action<int>) })]
     public static class ManagerWebRequest_GetRemoteVersion_Patch
     {
-        public static bool Prefix(string abName, Il2CppSystem.Action<int> onComplete)
+        public static bool Prefix(Il2CppSystem.Action<int> onComplete)
         {
             if (!Core.BlockServerUpload) return true;
             onComplete?.Invoke(207);
@@ -910,7 +910,7 @@ public static class OfflineBypass
     [HarmonyPatch(typeof(ManagerWebRequest), nameof(ManagerWebRequest.PostHighScoreData), new Type[] { typeof(PlayResult), typeof(Il2CppSystem.Action<int>) })]
     public static class ManagerWebRequest_PostHighScoreData_Patch
     {
-        public static bool Prefix(PlayResult pr, Il2CppSystem.Action<int> onComplete)
+        public static bool Prefix(Il2CppSystem.Action<int> onComplete)
         {
             if (!Core.BlockServerUpload) return true;
             Core.DebugLog("[OfflineBypass] 구버전 최고 점수 전송(ManagerWebRequest.PostHighScoreData) 차단");
@@ -923,7 +923,7 @@ public static class OfflineBypass
     [HarmonyPatch(typeof(ManagerWebRequest), nameof(ManagerWebRequest.GetHighScoreList), new Type[] { typeof(TrackWithLevel), typeof(Il2CppSystem.Action<ScoreList>) })]
     public static class ManagerWebRequest_GetHighScoreList_Patch
     {
-        public static bool Prefix(TrackWithLevel twl, Il2CppSystem.Action<ScoreList> callback)
+        public static bool Prefix(Il2CppSystem.Action<ScoreList> callback)
         {
             if (!Core.BlockServerUpload) return true;
             callback?.Invoke(new ScoreList());

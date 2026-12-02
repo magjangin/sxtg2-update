@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using HarmonyLib;
 using MelonLoader;
 using Il2CppSixtarGate;
@@ -212,15 +211,23 @@ public static class PlayAssist
         public static void Prefix(ScoreProcessor __instance, out (Il2CppSystem.Action<int>? score, Il2CppSystem.Action<int>? reverse) __state)
         {
             __state = (null, null);
+            if (__instance == null) return;
+            bool customMax = ModConfig.IsMaxScoreCustom;
+            bool wantCountdown = ModConfig.ScoreInvertCountdown;
+            if (!customMax && !wantCountdown) return;
+
             var reverse = __instance.OnReverseScoreUpdate;
-            if (!ModConfig.IsMaxScoreCustom && reverse == null) return;
+            if (!customMax && reverse == null) return;
 
             var score = __instance.OnScoreUpdate;
+            bool countdown = wantCountdown && reverse != null && score != null;
+            if (!customMax && !countdown) return;
+
             __state = (score, reverse);
             _scored = false;
             if (score != null) __instance.OnScoreUpdate = ScoreWrapper(score);
             if (reverse != null)
-                __instance.OnReverseScoreUpdate = ModConfig.ScoreInvertCountdown ? NoOp() : ReverseWrapper(reverse);
+                __instance.OnReverseScoreUpdate = countdown ? NoOp() : ReverseWrapper(reverse);
         }
 
         public static void Postfix((Il2CppSystem.Action<int>? score, Il2CppSystem.Action<int>? reverse) __state)
@@ -231,6 +238,7 @@ public static class PlayAssist
 
         public static void Finalizer(ScoreProcessor __instance, (Il2CppSystem.Action<int>? score, Il2CppSystem.Action<int>? reverse) __state)
         {
+            if (__instance == null) return;
             if (__state.score != null) __instance.OnScoreUpdate = __state.score;
             if (__state.reverse != null) __instance.OnReverseScoreUpdate = __state.reverse;
         }
@@ -287,8 +295,9 @@ public static class PlayAssist
     {
         public static void Postfix(GearObject __instance)
         {
+            if (!ModConfig.IsMaxScoreCustom || __instance == null) return;
             var score = __instance.score;
-            if (!ModConfig.IsMaxScoreCustom || score == null || Math.Abs(score.targetNumber - ScoreProcessor.MAX_SCORE) > 0.5f) return;
+            if (score == null || Math.Abs(score.targetNumber - ScoreProcessor.MAX_SCORE) > 0.5f) return;
             score.targetNumber = MaxScoreTotal;
             score.StartUpdater(0f, 0f);
         }

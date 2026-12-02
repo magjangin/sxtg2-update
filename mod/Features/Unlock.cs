@@ -2,7 +2,6 @@ using System;
 using HarmonyLib;
 using Il2Cpp;
 using Il2CppSixtarGate;
-using Il2CppSixtarGate.MusicSelect;
 
 namespace SixtarGateMod.Features;
 

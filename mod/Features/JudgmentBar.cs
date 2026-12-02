@@ -44,6 +44,7 @@ public static class JudgmentBar
     public static void RegisterHit(float deltaTimeSeconds, int judge)
     {
         float offsetMs = -deltaTimeSeconds * 1000f;
+        if (offsetMs == 0f) offsetMs = 0f; // IEEE-754 -0.0f 부호 비트 제거 (AutoPlay 0ms 시 "+-0.0 ms" 방지)
         float now = Time.time;
         var color = judge >= 0 && judge < JudgeColors.Length ? JudgeColors[judge] : UnknownJudge;
         _lastHitTime = now;
@@ -61,6 +62,18 @@ public static class JudgmentBar
         _lastHitTime = -999f;
         _lastHitText = "";
         _labelDirty = false;
+        if (ShapeCache.Count > 64)
+        {
+            Overlay.InvalidateSpriteCache();
+            foreach (var s in ShapeCache.Values)
+            {
+                if (s == null) continue;
+                var t = s.texture;
+                UnityEngine.Object.Destroy(s);
+                if (t != null) UnityEngine.Object.Destroy(t);
+            }
+            ShapeCache.Clear();
+        }
     }
 
     public static void Draw(float now)
@@ -118,7 +131,7 @@ public static class JudgmentBar
         if (_labelDirty)
         {
             _labelDirty = false;
-            float ms = _lastHitOffsetMs;
+            float ms = MathF.Abs(_lastHitOffsetMs) < 0.05f ? 0f : _lastHitOffsetMs;
             string name = _lastHitJudge >= 0 && _lastHitJudge < JudgeNames.Length ? JudgeNames[_lastHitJudge] : "?";
             _lastHitText = $"{(ms >= 0f ? "+" : "")}{ms:F1} ms · {name} ({(ms >= 0f ? "FAST" : "SLOW")})";
         }
@@ -151,17 +164,6 @@ public static class JudgmentBar
         // 관리 코드 null 비교: Unity의 != null은 IL2CPP 호출(매 프레임 4번). 이 스프라이트는 DontUnloadUnusedAsset이라
         // 아래에서 직접 지울 때만 없어진다.
         if (ShapeCache.TryGetValue(key, out var cached) && cached is not null) return cached;
-        if (ShapeCache.Count > 64)
-        {
-            foreach (var s in ShapeCache.Values)
-            {
-                if (s == null) continue;
-                var t = s.texture;
-                UnityEngine.Object.Destroy(s);
-                if (t != null) UnityEngine.Object.Destroy(t);
-            }
-            ShapeCache.Clear();
-        }
 
         float radius = Math.Min(w, h) / 2f;
         float ax, ay, bx, by;
@@ -195,6 +197,7 @@ public static class JudgmentBar
         {
             if (sprite == null) UnityEngine.Object.Destroy(tex);
         }
+        if (sprite == null) return null;
         ShapeCache[key] = sprite;
         return sprite;
     }

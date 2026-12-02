@@ -92,7 +92,12 @@ public static class Overlay
             {
                 _recheckCountdown = RecheckFrames;
                 if (_root == null) Create(); // DontDestroyOnLoad라 보통 살아 있음: 누가 파괴했으면 다시 만든다
-                else if (_font == null) _font = ResolveFont();
+                else if (_font == null)
+                {
+                    _font = ResolveFont();
+                    if (_font != null)
+                        for (int i = 0; i < Texts.Count; i++) Texts[i].Text!.font = _font;
+                }
                 _ready = true;
                 float scale = _rootRect!.localScale.x;
                 if (scale <= 0f) scale = 1f;
@@ -184,6 +189,13 @@ public static class Overlay
         Drawn.Clear();
     }
 
+    /// <summary>Clears cached sprite references on pooled Images before external sprite destruction.</summary>
+    public static void InvalidateSpriteCache()
+    {
+        for (int i = 0; i < Images.Count; i++)
+            Images[i].Sprite = null;
+    }
+
     /// <summary>Sprite over a whole texture (jackets, judgment-bar shape masks), kept across scene unloads.</summary>
     public static Sprite MakeSprite(Texture2D tex)
     {
@@ -244,11 +256,14 @@ public static class Overlay
         canvas.sortingOrder = 32000;
         _rootRect = _root.GetComponent<RectTransform>();
 
-        var tex = new Texture2D(1, 1);
-        tex.SetPixel(0, 0, White);
-        tex.Apply();
-        tex.hideFlags = HideFlags.DontUnloadUnusedAsset;
-        _whiteSprite = MakeSprite(tex);
+        if (_whiteSprite == null)
+        {
+            var tex = new Texture2D(1, 1);
+            tex.SetPixel(0, 0, White);
+            tex.Apply();
+            tex.hideFlags = HideFlags.DontUnloadUnusedAsset;
+            _whiteSprite = MakeSprite(tex);
+        }
 
         _font = ResolveFont();
         Melon<Core>.Logger.Msg($"[Overlay] 오버레이 캔버스 생성 (폰트: {(_font != null ? _font.name : "없음")})");

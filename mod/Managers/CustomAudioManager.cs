@@ -99,9 +99,10 @@ public static class CustomAudioManager
             return;
         }
 
+        float volume;
         try
         {
-            float volume = module.GetVolume(channel) * GetCorrectionVolume(module);
+            volume = module.GetVolume(channel) * GetCorrectionVolume(module);
             ch.setVolume(volume);
             uint lengthMs = 0;
             if (sound.getLength(out uint len, TIMEUNIT.MS) == RESULT.OK) lengthMs = len;
@@ -110,7 +111,6 @@ public static class CustomAudioManager
             ch.setPaused(false);
 
             Streams[channel] = new LocalStream { Sound = sound, Channel = ch, LengthSeconds = lengthMs / 1000f };
-            Core.DebugLog($"{LOG_PREFIX} 스트리밍 재생: '{Path.GetFileName(filePath)}', 채널 {channel}, 볼륨 {volume:F2}");
         }
         catch
         {
@@ -119,6 +119,7 @@ public static class CustomAudioManager
             try { sound.release(); } catch (Exception) { /* 이미 해제됨 */ }
             throw;
         }
+        Core.DebugLog($"{LOG_PREFIX} 스트리밍 재생: '{Path.GetFileName(filePath)}', 채널 {channel}, 볼륨 {volume:F2}");
     }
 
     private static void ApplyVolumes(SoundModuleForFMOD module)

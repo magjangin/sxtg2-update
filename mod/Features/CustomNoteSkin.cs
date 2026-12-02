@@ -36,13 +36,23 @@ public static class CustomNoteSkin
     /// PNG 해독은 부팅 때 작업 스레드에서 시작하고, 텍스처 올리기는 커스텀 노트를 쓰는 첫 플레이의 준비 때(<see cref="PrepareForPlay"/>) 한다.
     /// 전에는 부팅 메인 스레드에서 LoadImage로 동기 해독해 2장에 약 0.27초가 들었고, CustomNotes=0이어도 했다.
     /// </summary>
+    private static FileInfo[] GetPngFiles(DirectoryInfo dir)
+    {
+        var all = dir.GetFiles("*", SearchOption.TopDirectoryOnly);
+        var list = new List<FileInfo>(all.Length);
+        foreach (var f in all)
+            if (Path.GetExtension(f.Name).Equals(".png", StringComparison.OrdinalIgnoreCase))
+                list.Add(f);
+        return list.ToArray();
+    }
+
     public static void Initialize(string gameFolder)
     {
         FolderPath = Path.Combine(gameFolder, "CustomNotes");
         try
         {
-            Directory.CreateDirectory(FolderPath);
-            var fileInfos = new DirectoryInfo(FolderPath).GetFiles("*.png");
+            var dir = Directory.CreateDirectory(FolderPath);
+            var fileInfos = GetPngFiles(dir);
             _lastNotesStamp = HwaStamp.FoldFiles(fileInfos);
             if (fileInfos.Length > 0)
             {
@@ -82,7 +92,7 @@ public static class CustomNoteSkin
     private static long ComputeFolderStamp(string folder)
     {
         if (!Directory.Exists(folder)) return 0;
-        try { return HwaStamp.FoldFiles(new DirectoryInfo(folder).EnumerateFiles("*.png")); }
+        try { return HwaStamp.FoldFiles(GetPngFiles(new DirectoryInfo(folder))); }
         catch { return 0; }
     }
 
@@ -99,8 +109,8 @@ public static class CustomNoteSkin
             bool changed = stamp != _lastNotesStamp;
             if (!_loaded || changed)
             {
-                _lastNotesStamp = stamp;
-                EnsureLoaded(forceReload: _loaded || changed);
+                EnsureLoadedCore(forceReload: _loaded || changed, out bool ioSucceeded);
+                if (ioSucceeded) _lastNotesStamp = stamp;
             }
         }
     }
@@ -117,11 +127,13 @@ public static class CustomNoteSkin
         Sprites.Clear();
     }
 
+    private static bool EnsureLoaded() => EnsureLoadedCore(forceReload: false, out _);
+
     /// <summary>해독해 둔 PNG를 스프라이트로 올린다(메인 스레드). forceReload 시 폴더를 다시 읽음. 스프라이트가 하나라도 있으면 true.</summary>
-    private static bool EnsureLoaded(bool forceReload = false)
+    private static bool EnsureLoadedCore(bool forceReload, out bool ioSucceeded)
     {
+        ioSucceeded = true;
         if (_loaded && !forceReload) return Sprites.Count > 0;
-        _loaded = true;
         var decode = _decode;
         _decode = null;
 
@@ -129,15 +141,19 @@ public static class CustomNoteSkin
         if (decode != null && !forceReload)
         {
             try { items = decode.Result; }
-            catch (Exception) { /* 백그라운드 해독 태스크 실패 시 아래에서 빈 목록으로 안전 폴백 */ }
+            catch (Exception) { /* 백그라운드 해독 태스크 실패 시 아래에서 재시도 가능하도록 _loaded 미확정 */ }
         }
         else
         {
             if (decode is { IsFaulted: true }) _ = decode.Exception;
             if (Directory.Exists(FolderPath))
             {
-                try { items = DecodeAll(Directory.GetFiles(FolderPath, "*.png")); }
-                catch (Exception) { /* 파일 I/O 실패 시 아래에서 기존 스프라이트 유지 */ }
+                try
+                {
+                    var fileInfos = GetPngFiles(new DirectoryInfo(FolderPath));
+                    items = DecodeAll(Array.ConvertAll(fileInfos, f => f.FullName));
+                }
+                catch (Exception) { /* 파일 I/O 실패 시 기존 스프라이트를 유지하고 다음 플레이에 재시도 */ }
             }
             else
             {
@@ -145,7 +161,12 @@ public static class CustomNoteSkin
             }
         }
 
-        if (items == null) return Sprites.Count > 0;
+        if (items == null)
+        {
+            ioSucceeded = false;
+            return Sprites.Count > 0;
+        }
+        _loaded = true;
         if (forceReload) ClearLoadedSprites();
         try
         {

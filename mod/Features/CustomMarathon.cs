@@ -147,7 +147,7 @@ public static class CustomMarathon
         try
         {
             var kb = Keyboard.current;
-            if (kb != null && kb.escapeKey.wasPressedThisFrame)
+            if (kb?.escapeKey?.wasPressedThisFrame == true)
             {
                 IsActive = false;
                 _transitioning = false;

@@ -1,5 +1,6 @@
 using System;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using MelonLoader;
 using HarmonyLib;
 using UnityEngine;
@@ -14,7 +15,7 @@ using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using SixtarGateMod.Managers;
 using SixtarGateMod.Features;
 
-[assembly: MelonInfo(typeof(SixtarGateMod.Core), "SixtarGateMod", "2.4.7", "화영왕 (Hwa-young-wang)")]
+[assembly: MelonInfo(typeof(SixtarGateMod.Core), "SixtarGateMod", "2.4.8", "화영왕 (Hwa-young-wang)")]
 [assembly: MelonGame("Lyrebird Studio", "Sixtar Gate STARTRAIL")]
 // OnInitializeMelon calls PatchAll itself; without this MelonLoader auto-patches too and every hook runs twice.
 [assembly: HarmonyDontPatchAll]
@@ -37,6 +38,36 @@ public class Core : MelonMod
     public static void DebugLog(string message)
     {
         if (ModConfig.DebugLog) Melon<Core>.Logger.Msg(message);
+    }
+
+    [InterpolatedStringHandler]
+    public ref struct DebugLogInterpolatedStringHandler
+    {
+        private DefaultInterpolatedStringHandler _inner;
+        public readonly bool IsEnabled;
+
+        public DebugLogInterpolatedStringHandler(int literalLength, int formattedCount, out bool isEnabled)
+        {
+            isEnabled = ModConfig.DebugLog;
+            IsEnabled = isEnabled;
+            _inner = isEnabled ? new DefaultInterpolatedStringHandler(literalLength, formattedCount) : default;
+        }
+
+        public void AppendLiteral(string value) => _inner.AppendLiteral(value);
+        public void AppendFormatted<T>(T value) => _inner.AppendFormatted(value);
+        public void AppendFormatted<T>(T value, string? format) => _inner.AppendFormatted(value, format);
+        public void AppendFormatted<T>(T value, int alignment) => _inner.AppendFormatted(value, alignment);
+        public void AppendFormatted<T>(T value, int alignment, string? format) => _inner.AppendFormatted(value, alignment, format);
+        public void AppendFormatted(string? value) => _inner.AppendFormatted(value);
+        public void AppendFormatted(string? value, int alignment = 0, string? format = null) => _inner.AppendFormatted(value, alignment, format);
+        public void AppendFormatted(object? value, int alignment = 0, string? format = null) => _inner.AppendFormatted(value, alignment, format);
+        internal string ToStringAndClear() => _inner.ToStringAndClear();
+    }
+
+    /// <summary>DebugLog=0일 때 보간 인자 평가(IL2CPP 프로퍼티 조회 포함)와 문자열 할당을 건너뛴다.</summary>
+    public static void DebugLog(ref DebugLogInterpolatedStringHandler handler)
+    {
+        if (handler.IsEnabled) Melon<Core>.Logger.Msg(handler.ToStringAndClear());
     }
     /// <summary>Chart for the CUSTOM tab's placeholder track (no album in hwa/): one blue note, ~128 s long.</summary>
     private const string DefaultBms = "#BPM 160\n#00211:01000000\n#08511:00000000\n";
@@ -118,14 +149,15 @@ public class Core : MelonMod
         {
             bool leavingToMenu = sName.IndexOf("ModeSelect", StringComparison.OrdinalIgnoreCase) >= 0
                 || sName.IndexOf("Title", StringComparison.OrdinalIgnoreCase) >= 0;
-            bool definiteBoundary = leavingToMenu
-                || string.Equals(sName, "Result", StringComparison.OrdinalIgnoreCase)
+            bool leavingCustomFlow = leavingToMenu
                 || sName.IndexOf("MusicSelect", StringComparison.OrdinalIgnoreCase) >= 0
-                || sName.IndexOf("PlayLoading", StringComparison.OrdinalIgnoreCase) >= 0
                 || sName.IndexOf("OuterSpace", StringComparison.OrdinalIgnoreCase) >= 0
                 || sName.IndexOf("Adventure", StringComparison.OrdinalIgnoreCase) >= 0;
+            bool definiteBoundary = leavingCustomFlow
+                || string.Equals(sName, "Result", StringComparison.OrdinalIgnoreCase)
+                || sName.IndexOf("PlayLoading", StringComparison.OrdinalIgnoreCase) >= 0;
             PlayAssist.EndPlay(resetSessionPointer: definiteBoundary);
-            if (leavingToMenu)
+            if (leavingCustomFlow)
             {
                 IsCustomTrackActive = false;
                 CustomTrackManager.CurrentSelectedAlbum = null;
@@ -159,7 +191,10 @@ public class Core : MelonMod
             // 마라톤 Esc 중단·자동 진행은 오버레이 캔버스 성공 여부와 무관하게 동작해야 하며,
             // 자동 진행 시 GotoMusicSelect()가 Overlay.Begin()~End() 중간에 끼어들지 않도록 먼저 실행한다.
             if (showingBanner)
+            {
                 CustomMarathon.Update(now);
+                showingBanner = CustomMarathon.IsShowingResultBanner;
+            }
             // 판정바·키뷰어를 둘 다 끄고 마라톤 배너도 없으면 그릴 것이 없다: 캔버스 생성과 매 프레임
             // 화면 크기·배율 조회(IL2CPP 호출 3번)를 건너뛰고, 전에 그린 것만 한 번 숨긴다.
             // 일시정지 메뉴가 열려 있으면 판정바·키뷰어를 숨긴다(메뉴를 가림).
@@ -510,16 +545,17 @@ public class Core : MelonMod
     [HarmonyPatch(typeof(FinishProcessor), nameof(FinishProcessor.Initialize))]
     public static class FinishProcessor_Initialize_Patch
     {
-        public static void Postfix(FinishProcessor __instance, IPatternPlayer player)
+        public static void Postfix(FinishProcessor __instance)
         {
             FinishProcessor_UpdatePatternTime_Patch.InvalidateCache();
+            if (__instance == null) return;
             if (IsCustomTrackActive)
             {
                 float customDuration = CustomSongLength();
                 if (customDuration <= 0f) customDuration = 125.0f;
 
                 __instance.TrackEndTiming = customDuration;
-                __instance.LatestNoteTiming = customDuration - 3.0f;
+                __instance.LatestNoteTiming = Math.Max(0f, customDuration - 3.0f);
 
                 Melon<Core>.Logger.Msg($"[FinishProcessor] 커스텀 곡 종료 시점 설정: TrackEndTiming = {__instance.TrackEndTiming:F1}초");
             }
@@ -616,7 +652,7 @@ public class Core : MelonMod
             {
                 if (filePath == null)
                 {
-                    Melon<Core>.Logger.Warning($"[CustomAudio] '{album.AlbumFolder}'에 음원 파일이 없음. {channel} 채널 정지");
+                    Melon<Core>.Logger.Warning($"[CustomAudio] '{album!.AlbumFolder}'에 음원 파일이 없음. {channel} 채널 정지");
                     __instance.Stop(channel);
                     return false;
                 }

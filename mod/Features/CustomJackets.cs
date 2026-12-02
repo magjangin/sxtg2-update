@@ -1,7 +1,6 @@
 using System;
 using System.Reflection;
 using HarmonyLib;
-using Il2CppRhythmGame;
 using Il2CppSixtarGate;
 using Il2CppSixtarGate.MusicSelect;
 using Il2CppInterop.Runtime.InteropTypes;
@@ -37,9 +36,9 @@ public static class CustomJackets
     {
         private static string? _shownTrackId;
 
-        public static void Postfix(TrackInfoViewer __instance, ITrack track, TrackSelectArgs args)
+        public static void Postfix(TrackInfoViewer __instance, ITrack track)
         {
-            if (track == null) return;
+            if (__instance == null || track == null) return;
             string? trackId = track.TrackID;
             _shownTrackId = trackId;
 
@@ -50,6 +49,13 @@ public static class CustomJackets
             if (img == null)
             {
                 Melon<Core>.Logger.Warning("[MusicSelect] TrackInfoViewer에서 자켓 Image 컴포넌트를 찾지 못함");
+                return;
+            }
+
+            if (MediaOverrideManager.TryGetCachedSprite(album, out var cached))
+            {
+                SetJacketImage(img, cached);
+                Core.DebugLog($"[MusicSelect] 가운데 자켓 표시: '{album.Title}'");
                 return;
             }
 
@@ -88,6 +94,11 @@ public static class CustomJackets
         if (album == null || !album.HasCustomJacket) return;
         var thumb = owner.thumbnail;
         if (thumb == null) return;
+        if (MediaOverrideManager.TryGetCachedSprite(album, out var cached))
+        {
+            SetJacketImage(thumb, cached);
+            return;
+        }
         MediaOverrideManager.RequestAlbumSprite(album, sprite =>
         {
             if (owner == null || thumb == null) return;
@@ -150,6 +161,7 @@ public static class CustomJackets
     {
         public static void Postfix(Il2CppSixtarGate.PlayLoading.PlayLoadingManager __instance)
         {
+            if (__instance == null) return;
             ApplyCurrentAlbumJacketDeferred(__instance.jacketFull, "PlayLoading.jacketFull");
             ApplyCurrentAlbumJacketDeferred(__instance.trackThumbnail, "PlayLoading.trackThumbnail");
         }
@@ -222,7 +234,9 @@ public static class CustomJackets
     public static class PauseTrackInfo_Set_Patch
     {
         public static void Postfix(Il2CppSixtarGate.Play.Pause.TrackInfoViewerModule __instance)
-            => ApplyCurrentAlbumJacketDeferred(__instance.jacket, "Pause.jacket");
+        {
+            if (__instance != null) ApplyCurrentAlbumJacketDeferred(__instance.jacket, "Pause.jacket");
+        }
     }
 
     private static void ApplyResultJackets(Il2CppSixtarGate.Result.TrackInfoModule? module)
