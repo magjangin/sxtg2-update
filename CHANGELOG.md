@@ -2,6 +2,20 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.5.0] - 2026-12-02
+
+### 도구·오프라인 검증 강화
+- `PatchPreflight` / `tools/sigcheck`: JIT(`PrepareMethod`) 없이 IL 토큰(메서드·필드·형식) 해석만 정적으로 검증하는 `PatchPreflight.CheckTokens`를 신설하고 `tools/sigcheck`에 연동해 업데이트 시 사라진 인터롭 멤버를 게임 실행 전에 검출. `sigcheck`에 `FindRepoRoot()`·`Type.EmptyTypes` 탐색을 적용하고 도달 불가능한 `AmbiguousMatchException` catch 블록 제거.
+- `tools/version_diff/check_update.ps1`: `Compare-Object` O(N²) 병목을 정렬 두 포인터 선형 diff로 교체하고 `[2]` 필터링 선형화, `mod/Directory.Build.props.user` `<GameDir>` 자동 인식, 스테일 Release DLL 경고, `-p:GameDir=$Game` 전달, `python -I -B`, 원자적 `-UpdateBaseline`(경고 시 `-Force` 없으면 중단), 경고 시 종료 코드 `1` 반환 추가.
+- `tools/version_diff` 도구군: `dumpdiff`(`Program.cs`)에 인자 검증·기반 형식/인터페이스(`T`)·`static`/`inst`·파라미터 개수(`arity`) 추가, `slicecmp.py` 차이 발생 시 종료 코드 `1`, `icf_check.py` 일반 메서드 누락 구분 및 종료 코드 `1`, `dis.py` 대소문자 무관 `0x`/`0X` 및 인자 검증, `xrefs.py` 클래스 경계 정규식(`meta_match`) 적용.
+- `tools/release.ps1` / `tools/bodycheck` / `tools/lambdascan`: `release.ps1`의 `$GameDir` 후행 역슬래시 제거·`sigcheck` `-p:GameDir` 전달·`Invoke-Native` `finally` 복구·오프라인 `rev-parse` 가드·CHANGELOG 누락 시 로그 교정; `bodycheck` 엄격한 CLI 옵션 검증·인터페이스(`AllInterfaces`) 오염 검사·TFM `Split('.')` 처리; `lambdascan` `<RollForward>Major</RollForward>`·PE 헤더/섹션 테이블 경계 검증·`--lengths` 옵션 지원.
+- `tools/datadump/*.py` 7종: CLI 인자 검증, `prefab_tree.py` 마지막 PPtr 슬롯 누락(`len(raw)-11`) 보완, `result_animation_map.py`/`gear_animations.py`/`mode_items.py`/`skin_packages.py`/`sprite_users.py` `fid == 0`·길이·`struct.error` 가드, `dlc_ids.py` 컨텍스트 매니저(`with open`) 적용.
+
+### 빌드·CI·문서
+- `mod/SixtarGateMod.csproj`: 미사용 Unity 참조 6종(`InputLegacyModule`, `InputModule`, `AudioModule`, `UnityWebRequest*`) 정리, `ValidateGameDir` 사전 검증 타깃·`Deterministic`·`PathMap`·Release `DebugType=none`·`LangVersion=12.0`·`CheckEolTargetFramework=false` 추가.
+- `.github/workflows/ci.yml`: 최소 권한(`contents: read`), `concurrency`, `timeout-minutes: 15`, NuGet 캐시, `dumpdiff`·`lambdascan` Release 빌드 단계 추가.
+- [REVIEW_2026-12-02.md](docs/03-development/REVIEW_2026-12-02.md) 4차 장 추가, `BUILD_AND_DEPLOY.md`·`CURRENT_STATUS.md` 현행화.
+
 ## [2.4.9] - 2026-12-02
 
 ### 버그 수정·로더/파서 정확도

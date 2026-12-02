@@ -7,6 +7,9 @@ LaneIndex: 0 LL, 1 L, 2 R, 3 RR, 4 Gate, 5 LT, 6 RT. EJudge: 0 BlueStar, 1 White
 import struct, sys
 import UnityPy
 
+if len(sys.argv) < 3:
+    print('Usage: python -I gear_animations.py "{game}/Sixtar Gate STARTRAIL_Data/sharedassets0.assets" <GearName> [GearName ...]', file=sys.stderr)
+    sys.exit(2)
 env = UnityPy.load(sys.argv[1])
 objs = {o.path_id: o for o in env.objects}
 STATE = {0: 'None', 1: 'GateOpen', 2: 'PressLane', 3: 'ReleaseLane', 4: 'NoteJudged', 5: 'ScoreUpdate'}
@@ -50,7 +53,10 @@ def owner_go(pid):
     o = objs.get(pid)
     if o is None: return None
     if o.type.name == 'GameObject': return pid
-    return struct.unpack_from('<iq', o.get_raw_data(), 0)[1]
+    raw = o.get_raw_data()
+    if len(raw) < 12: return None
+    fid, gpid = struct.unpack_from('<iq', raw, 0)
+    return gpid if fid == 0 else None
 
 roots = {o.path_id: o.read().m_Name for o in env.objects if o.type.name == 'GameObject'}
 for want in sys.argv[2:]:

@@ -67,9 +67,15 @@ internal static class Program
         bool selfTest = false;
         for (int i = 0; i < args.Length; i++)
         {
-            if (args[i] == "--interop" && i + 1 < args.Length) interop = args[++i];
+            if (args[i] == "--interop")
+            {
+                if (i + 1 >= args.Length) throw new ArgumentException("--interop 뒤에 Il2CppAssemblies 폴더 경로가 필요합니다.");
+                interop = args[++i];
+            }
             else if (args[i] == "--self-test") selfTest = true;
-            else repo = args[i];
+            else if (args[i].StartsWith('-')) throw new ArgumentException("알 수 없는 옵션: " + args[i]);
+            else if (repo == null) repo = args[i];
+            else throw new ArgumentException("예상치 못한 인자: " + args[i]);
         }
         repo ??= FindRepoRoot();
         string modDir = Path.Combine(repo, "mod");
@@ -115,7 +121,7 @@ internal static class Program
             if (interop == null && MissingSymbolIds.Contains(d.Id))
             {
                 filtered++;
-                if (d.Id is "CS0246" or "CS0234" or "CS0103") missingNames.Add(FirstQuoted(d.GetMessage()));
+                if (d.Id is "CS0246" or "CS0234") missingNames.Add(FirstQuoted(d.GetMessage()));
                 continue;
             }
             if (interop == null && IsUnknownTypeReceiver(d))
@@ -227,8 +233,12 @@ internal static class Program
         {
             var containing = model.GetEnclosingSymbol(d.Location.SourceSpan.Start)?.ContainingType ?? model.GetDeclaredSymbol(anchor) as INamedTypeSymbol;
             for (var t = containing; t != null; t = t.ContainingType)
+            {
                 for (var b = t.BaseType; b != null; b = b.BaseType)
                     if (ContainsError(b)) return true;
+                foreach (var iface in t.AllInterfaces)
+                    if (ContainsError(iface)) return true;
+            }
         }
         return false;
     }
@@ -285,7 +295,8 @@ internal static class Program
 
     private static IEnumerable<string> RefPack(string pkgRoot, string version)
     {
-        string dir = Path.Combine(pkgRoot, "microsoft.netcore.app.ref", version, "ref", "net" + version.Substring(0, 3));
+        string major = version.Split('.')[0];
+        string dir = Path.Combine(pkgRoot, "microsoft.netcore.app.ref", version, "ref", $"net{major}.0");
         if (!Directory.Exists(dir)) throw new DirectoryNotFoundException("참조 어셈블리 없음(복원 필요): " + dir);
         return Directory.GetFiles(dir, "*.dll");
     }

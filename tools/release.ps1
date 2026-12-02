@@ -26,7 +26,7 @@
 
 .EXAMPLE
   .\tools\release.ps1              # 검증 + dist\SixtarGateMod.dll
-  .\tools\release.ps1 -Publish     # 위 + 태그 v2.3.2 푸시 + GitHub 릴리즈
+  .\tools\release.ps1 -Publish     # 위 + 태그 v2.5.0 푸시 + GitHub 릴리즈
 #>
 [CmdletBinding()]
 param(
@@ -45,9 +45,14 @@ function Invoke-Native {
     # 성공 판정은 종료 코드로만 한다. git push 는 정상 진행 메시지("To https://...")를 stderr 로 내는데, 스크립트 출력을
     # 2>&1 로 받거나 파이프로 넘기면 Windows PowerShell 5.1 이 그 줄을 ErrorRecord 로 바꾸고 'Stop' 아래에서 예외로 만든다
     # (2026-11-23 v2.3.3 게시 때 태그는 올라갔는데 "푸시 실패"로 판단해 로컬 태그를 지웠음).
+    $prev = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
-    & $Exe @Arguments
-    if ($LASTEXITCODE -ne 0) { throw "$What 실패 (종료 코드 $LASTEXITCODE)" }
+    try {
+        & $Exe @Arguments
+        if ($LASTEXITCODE -ne 0) { throw "$What 실패 (종료 코드 $LASTEXITCODE)" }
+    } finally {
+        $ErrorActionPreference = $prev
+    }
 }
 function Write-Utf8NoBom($path, $text) {
     # Windows PowerShell 5.1 의 Set-Content -Encoding utf8 은 BOM 을 붙여 gh 릴리즈 노트 첫 글자가 깨질 수 있음
@@ -76,8 +81,10 @@ $changelogBody = if ($changelog -match $entryPattern) { $Matches['body'].Trim() 
 if (-not $changelogBody) {
     if ($Publish) { throw "CHANGELOG.md 에 '## [$version]' 항목이 없습니다." }
     Write-Warning "CHANGELOG.md 에 '## [$version]' 항목이 없습니다 (-Publish 때는 중단됩니다)."
+    Write-Host "버전 $version (태그 $tag), csproj·Core.cs 일치 (CHANGELOG 항목 없음)"
+} else {
+    Write-Host "버전 $version (태그 $tag), csproj·Core.cs·CHANGELOG 일치"
 }
-Write-Host "버전 $version (태그 $tag), csproj·Core.cs·CHANGELOG 일치"
 
 # ---------------------------------------------------------------- 2. git 상태 (게시할 때만 강제)
 Step 'git 상태 확인'
@@ -90,24 +97,28 @@ if ($Publish) {
 $dirty = git status --porcelain
 $branch = (git rev-parse --abbrev-ref HEAD).Trim()
 $head = (git rev-parse HEAD).Trim()
-$originMain = (git rev-parse origin/main).Trim()
-$localTag = git tag --list $tag
 if ($Publish) {
+    $originMain = (git rev-parse origin/main).Trim()
     $remoteTag = git ls-remote --tags origin "refs/tags/$tag"
 } else {
+    $prevEap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
     try {
-        $prevEap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+        $originMain = (& git rev-parse origin/main 2>$null | Out-String).Trim()
         $remoteTag = git ls-remote --tags origin "refs/tags/$tag" 2>$null
-        $ErrorActionPreference = $prevEap
     } catch {
+        $originMain = $null
         $remoteTag = $null
+    } finally {
+        $ErrorActionPreference = $prevEap
     }
 }
+$localTag = git tag --list $tag
 
 $problems = @()
 if ($dirty) { $problems += '작업 트리에 커밋하지 않은 변경이 있습니다.' }
 if ($branch -ne 'main') { $problems += "현재 브랜치가 main 이 아닙니다($branch)." }
-if ($head -ne $originMain) { $problems += 'HEAD 가 origin/main 과 다릅니다(푸시·머지 또는 pull 필요).' }
+if (-not $originMain) { $problems += 'origin/main을 확인하지 못했습니다(원격 없음 또는 미fetch).' }
+elseif ($head -ne $originMain) { $problems += 'HEAD 가 origin/main 과 다릅니다(푸시·머지 또는 pull 필요).' }
 if ($localTag -or $remoteTag) { $problems += "태그 $tag 가 이미 있습니다. csproj·Core.cs·CHANGELOG 의 버전을 올리세요." }
 if ($problems) {
     if ($Publish) { throw ("게시할 수 없습니다:`n - " + ($problems -join "`n - ")) }
@@ -121,7 +132,10 @@ if ($Publish) {
 
 # ---------------------------------------------------------------- 3. 빌드·테스트·시그니처 대조
 $gameArgs = @()
-if ($GameDir) { $gameArgs = @("-p:GameDir=$GameDir") }
+if ($GameDir) {
+    $GameDir = $GameDir.TrimEnd('\', '/')
+    if ($GameDir) { $gameArgs = @("-p:GameDir=$GameDir") }
+}
 
 Step 'Release 빌드 (게임 Mods 폴더로 복사하지 않음)'
 Invoke-Native '빌드' dotnet (@('build', 'mod\SixtarGateMod.csproj', '-c', 'Release', '-p:SkipDeploy=true', '-nologo') + $gameArgs)
@@ -136,7 +150,7 @@ Invoke-Native '단위 테스트' dotnet @('test', 'tests\SixtarGateMod.Tests\Six
 $sigcheckLine = '생략(-SkipSigcheck)'
 if (-not $SkipSigcheck) {
     Step '패치 시그니처 대조 (tools\sigcheck)'
-    $sigArgs = @('run', '--project', 'tools\sigcheck', '-c', 'Release', '--', $dll)
+    $sigArgs = @('run', '--project', 'tools\sigcheck', '-c', 'Release') + $gameArgs + @('--', $dll)
     if ($GameDir) { $sigArgs += $GameDir }
     $prevEap = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'

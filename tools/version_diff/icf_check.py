@@ -55,7 +55,7 @@ def main() -> int:
             if m:
                 rows.append((m.group(1), m.group(2), int(m.group(3), 16), int(m.group(4) or 1)))
 
-    worse = missing = moved = 0
+    worse = missing = regular_missing = moved = 0
     for type_name, method, old_rva, expected_icf in rows:
         bare = il2cpp_method_name(re.sub(r"\(.*\)$", "", method))  # 오버로드 표기 제거 + 람다명 변환
         suffix = f"{il2cpp_type_name(type_name)}$${bare}"
@@ -66,7 +66,12 @@ def main() -> int:
         label = f"{type_name}.{method}"
         if not addrs:
             missing += 1
-            print(f"[못 찾음] {label} (이름이 바뀌었거나 컴파일러 생성 이름의 순번이 밀림 — 모드는 실행 중 동적으로 찾음)")
+            comp_gen = "__c" in type_name or "_d__" in type_name or "_b__" in method or "<" in type_name or "<" in method
+            if comp_gen:
+                print(f"[못 찾음(생성됨)] {label} (컴파일러 생성 이름 순번 변경 가능 — 모드는 실행 중 동적으로 찾음)")
+            else:
+                regular_missing += 1
+                print(f"[못 찾음(일반)] {label} (메서드 이름/형식이 없어짐 — HOOK_TABLE/패치 확인 필요)")
             continue
         counts = [by_address[a] for a in addrs]
         if old_rva not in addrs:
@@ -79,8 +84,9 @@ def main() -> int:
             print(f"[ICF 감소] {label}: " + ", ".join(f"0x{a:X} ICF×{c}" for a, c in zip(addrs, counts))
                   + f" (표: ICF×{expected_icf}) — 표를 고칠 것")
 
-    print(f"\n대상 {len(rows)}개: ICF 증가 {worse}, 이름 못 찾음 {missing}, RVA 바뀜 {moved}")
-    return 1 if worse else 0
+    extra = f" (일반 {regular_missing})" if regular_missing else ""
+    print(f"\n대상 {len(rows)}개: ICF 증가 {worse}, 이름 못 찾음 {missing}{extra}, RVA 바뀜 {moved}")
+    return 1 if (worse or regular_missing) else 0
 
 
 if __name__ == "__main__":

@@ -15,11 +15,27 @@
 #>
 param(
     [string]$Repo = (Resolve-Path "$PSScriptRoot\..\..").Path,
-    [string]$Game = $(if ($env:SIXTAR_GAME_DIR) { $env:SIXTAR_GAME_DIR } else { "H:\steam\steamapps\common\Sixtar Gate STARTRAIL" }),
+    [string]$Game = "",
     [string]$ScriptJson = "",
-    [switch]$UpdateBaseline
+    [switch]$UpdateBaseline,
+    [switch]$Force
 )
 $ErrorActionPreference = "Stop"
+if (-not $Game) {
+    if ($env:SIXTAR_GAME_DIR) { $Game = $env:SIXTAR_GAME_DIR }
+    else {
+        $propsUser = Join-Path $Repo "mod\Directory.Build.props.user"
+        if (Test-Path $propsUser) {
+            try {
+                [xml]$pu = Get-Content $propsUser -Raw -Encoding UTF8
+                $g = ($pu.Project.PropertyGroup | ForEach-Object { $_.GameDir } | Where-Object { $_ } | Select-Object -First 1)
+                if ($g) { $Game = $g.Trim() }
+            } catch { }
+        }
+    }
+    if (-not $Game) { $Game = "H:\steam\steamapps\common\Sixtar Gate STARTRAIL" }
+}
+$Game = $Game.TrimEnd('\', '/')
 $baseline = Join-Path $Repo "cpp2il_out"
 $current  = Join-Path $Game "MelonLoader\Dependencies\Il2CppAssemblyGenerator\Cpp2IL\cpp2il_out"
 $tool     = Join-Path $PSScriptRoot "bin\dumpdiff.exe"
@@ -59,29 +75,44 @@ Remove-Item $oldFile, $newFile -Force -ErrorAction SilentlyContinue
 if ($LASTEXITCODE -ne 0) { throw "dumpdiff baseline 실패 (종료 코드 $LASTEXITCODE)" }
 & $tool $current $newFile | Out-Null
 if ($LASTEXITCODE -ne 0) { throw "dumpdiff current 실패 (종료 코드 $LASTEXITCODE)" }
-$old = @(Get-Content $oldFile)
-$new = @(Get-Content $newFile)
-$diff = @(Compare-Object $old $new)
+$old = [IO.File]::ReadAllLines($oldFile)
+$new = [IO.File]::ReadAllLines($newFile)
+$diff = [System.Collections.Generic.List[string]]::new()
+$oi = 0; $ni = 0
+while ($oi -lt $old.Length -and $ni -lt $new.Length) {
+    $c = [string]::CompareOrdinal($old[$oi], $new[$ni])
+    if ($c -eq 0) { $oi++; $ni++ }
+    elseif ($c -lt 0) { $diff.Add("<= $($old[$oi])"); $oi++ }
+    else { $diff.Add("=> $($new[$ni])"); $ni++ }
+}
+while ($oi -lt $old.Length) { $diff.Add("<= $($old[$oi])"); $oi++ }
+while ($ni -lt $new.Length) { $diff.Add("=> $($new[$ni])"); $ni++ }
 Write-Host ""
 Write-Host "[1] 메타데이터 비교: 차이 $($diff.Count)줄 (<= 이전에만, => 새 빌드에만)"
 
 # 모드가 훅하는 형식 이름 수집 (typeof(X) / typeof(A.B.X) → 마지막 이름)
 $hooked = New-Object System.Collections.Generic.HashSet[string]
-Get-ChildItem (Join-Path $Repo "mod") -Recurse -Filter *.cs | Where-Object { $_.FullName -notmatch '\\(bin|obj)\\' } | ForEach-Object {
-    foreach ($mm in [regex]::Matches((Get-Content $_.FullName -Raw), 'typeof\(([\w\.]+)\)')) {
+$modCsFiles = Get-ChildItem (Join-Path $Repo "mod") -Recurse -Filter *.cs | Where-Object { $_.FullName -notmatch '\\(bin|obj)\\' }
+$newestSrcUtc = [datetime]::MinValue
+foreach ($csf in $modCsFiles) {
+    if ($csf.LastWriteTimeUtc -gt $newestSrcUtc) { $newestSrcUtc = $csf.LastWriteTimeUtc }
+    foreach ($mm in [regex]::Matches((Get-Content $csf.FullName -Raw), 'typeof\(([\w\.]+)\)')) {
         [void]$hooked.Add(($mm.Groups[1].Value -split '\.')[-1])
     }
 }
-$hits = @($diff | Where-Object {
-    $line = $_.InputObject
-    $t = ($line -split '::')[0]
+$hits = [System.Collections.Generic.List[string]]::new()
+foreach ($dline in $diff) {
+    $line = $dline.Substring(3)
+    $t = (($line -split '\s+', 3)[1] -split '::')[0]
     $leaf = (($t -split '\|')[-1] -split '[\./]')
-    ($leaf | Where-Object { $hooked.Contains($_) }).Count -gt 0
-})
+    foreach ($part in $leaf) {
+        if ($hooked.Contains($part)) { $hits.Add($dline); break }
+    }
+}
 Write-Host "[2] 그중 모드가 훅하는 형식($($hooked.Count)종)에 걸린 줄: $($hits.Count)"
-$hits | Select-Object -First 80 | ForEach-Object { Write-Host "    $($_.SideIndicator) $($_.InputObject)" }
+$hits | Select-Object -First 80 | ForEach-Object { Write-Host "    $_" }
 if ($diff.Count -gt 0) {
-    $diff | ForEach-Object { "$($_.SideIndicator) $($_.InputObject)" } | Set-Content (Join-Path $work "diff.txt") -Encoding UTF8
+    [IO.File]::WriteAllLines((Join-Path $work "diff.txt"), $diff, (New-Object Text.UTF8Encoding($false)))
     Write-Host "    전체 차이: $(Join-Path $work 'diff.txt')"
 }
 
@@ -92,7 +123,7 @@ if ($py -and (Test-Path $slices)) {
     Write-Host ""
     Write-Host "[3] slices/ 함수 바이트 비교:"
     $prevEap = $ErrorActionPreference; $ErrorActionPreference = "Continue"
-    try { & python -I (Join-Path $PSScriptRoot "slicecmp.py") $slices (Join-Path $Game "GameAssembly.dll") }
+    try { & python -I -B (Join-Path $PSScriptRoot "slicecmp.py") $slices (Join-Path $Game "GameAssembly.dll") }
     finally { $ErrorActionPreference = $prevEap }
     if ($LASTEXITCODE -ne 0) { $stepWarn += "slices 비교 실패($LASTEXITCODE)" }
 }
@@ -101,7 +132,7 @@ if ($py -and $ScriptJson) {
     Write-Host ""
     Write-Host "[4] 훅 대상 ICF 개수 (새 script.json 기준):"
     $prevEap = $ErrorActionPreference; $ErrorActionPreference = "Continue"
-    try { & python -I (Join-Path $PSScriptRoot "icf_check.py") $ScriptJson (Join-Path $Repo "docs\02-systems\HOOK_TABLE.md") }
+    try { & python -I -B (Join-Path $PSScriptRoot "icf_check.py") $ScriptJson (Join-Path $Repo "docs\02-systems\HOOK_TABLE.md") }
     finally { $ErrorActionPreference = $prevEap }
     if ($LASTEXITCODE -ne 0) {
         $stepWarn += "ICF 증가 대상 있음"
@@ -115,11 +146,14 @@ if ($py -and $ScriptJson) {
 $modDll = Join-Path $Repo "mod\bin\Release\net6.0\SixtarGateMod.dll"
 Write-Host ""
 if (Test-Path $modDll) {
+    if ($newestSrcUtc -gt (Get-Item $modDll).LastWriteTimeUtc) {
+        Write-Warning "모드 소스가 Release DLL보다 최신입니다 — 최신 코드로 검사하려면 먼저 dotnet build mod/SixtarGateMod.csproj -c Release 하세요."
+    }
     Write-Host "[5] 패치 인자 ↔ 새 인터롭 시그니처 대조 (tools/sigcheck):"
     $dotnet = (Get-Command dotnet -ErrorAction SilentlyContinue).Source
     if (-not $dotnet) { $dotnet = "C:\Program Files\dotnet\dotnet.EXE" }
     $prevEap = $ErrorActionPreference; $ErrorActionPreference = "Continue"
-    try { & $dotnet run --project (Join-Path $Repo "tools\sigcheck\sigcheck.csproj") -c Release -v q -- $modDll $Game }
+    try { & $dotnet run --project (Join-Path $Repo "tools\sigcheck\sigcheck.csproj") -c Release -v q "-p:GameDir=$Game" -- $modDll $Game }
     finally { $ErrorActionPreference = $prevEap }
     if ($LASTEXITCODE -eq 1) {
         $stepWarn += "시그니처 불일치(sigcheck 종료 1)"
@@ -138,7 +172,17 @@ elseif ($diff.Count -eq 0) { Write-Host "결론: 메타데이터 동일. 그래�
 else { Write-Host "결론: 메타데이터가 바뀜. [2]의 줄과 docs/02-systems/HOOK_TABLE.md를 대조하세요." }
 
 if ($UpdateBaseline) {
-    Remove-Item $baseline -Recurse -Force
-    Copy-Item $current $baseline -Recurse
-    Write-Host "기준 cpp2il_out을 새 출력으로 교체했습니다."
+    if ($stepWarn.Count -gt 0 -and -not $Force) {
+        Write-Warning "점검 경고/실패가 있어 -UpdateBaseline을 건너뜁니다. 강제 교체하려면 -Force를 함께 주세요."
+    } else {
+        $staging = "$baseline.staging"
+        $oldBak = "$baseline.old"
+        Remove-Item $staging, $oldBak -Recurse -Force -ErrorAction SilentlyContinue
+        Copy-Item $current $staging -Recurse -Force
+        if (Test-Path $baseline) { Move-Item $baseline $oldBak -Force }
+        Move-Item $staging $baseline -Force
+        Remove-Item $oldBak -Recurse -Force -ErrorAction SilentlyContinue
+        Write-Host "기준 cpp2il_out을 새 출력으로 교체했습니다."
+    }
 }
+if ($stepWarn.Count -gt 0) { exit 1 }
