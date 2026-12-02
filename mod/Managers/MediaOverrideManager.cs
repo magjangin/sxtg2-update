@@ -39,6 +39,13 @@ public static class MediaOverrideManager
     private static bool TryCached(string key, out Sprite sprite)
         => SpriteCache.TryGetValue(key, out sprite!) && sprite is not null;
 
+    /// <summary>캐시에 이미 있는 자켓 스프라이트를 람다 할당 없이 즉시 꺼낸다.</summary>
+    public static bool TryGetCachedSprite(CustomAlbumInfo album, out Sprite sprite)
+    {
+        sprite = null!;
+        return album != null && album.HasCustomJacket && TryCached(KeyOf(album), out sprite);
+    }
+
     /// <summary>
     /// Synchronous jacket (decodes on the main thread on a cache miss). Used by the play-flow screens, which normally
     /// hit the cache because the song was shown in the music select first.
@@ -113,8 +120,9 @@ public static class MediaOverrideManager
         {
             foreach (var album in albums)
             {
+                if (album == null || !album.HasCustomJacket) continue;
                 string key = KeyOf(album);
-                if (!album.HasCustomJacket || SpriteCache.ContainsKey(key) || Failed.Contains(key)) continue;
+                if (SpriteCache.ContainsKey(key) || Failed.Contains(key)) continue;
                 bool done = false;
                 RequestAlbumSprite(album, _ => done = true);
                 float waitUntil = Time.realtimeSinceStartup + 10f;
@@ -151,7 +159,7 @@ public static class MediaOverrideManager
         {
             tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
             var pin = System.Runtime.InteropServices.GCHandle.Alloc(rgba, System.Runtime.InteropServices.GCHandleType.Pinned);
-            try { tex.LoadRawTextureData(pin.AddrOfPinnedObject(), rgba.Length); }
+            try { tex.LoadRawTextureData(pin.AddrOfPinnedObject(), w * h * 4); }
             finally { pin.Free(); }
             tex.Apply(false, true);
             tex.hideFlags = HideFlags.DontUnloadUnusedAsset;
@@ -183,12 +191,24 @@ public static class MediaOverrideManager
                 bool tryRaw = !_rawUploadBroken;
                 var decode = System.Threading.Tasks.Task.Run(() =>
                 {
-                    byte[] file = File.ReadAllBytes(path);
+                    byte[] file;
+                    try { file = File.ReadAllBytes(path); }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                    {
+                        return (ioFailed: true, ok: false, w: 0, h: 0, rgba: Array.Empty<byte>(), raw: (byte[]?)null, err: (string?)ex.Message);
+                    }
                     if (!tryRaw)
-                        return (ok: false, w: 0, h: 0, rgba: Array.Empty<byte>(), raw: (byte[]?)file);
-                    bool ok = PngDecoder.TryDecode(file, 1024, out int w, out int h, out byte[] rgba);
-                    // 첫 TextureFromRgba 실패 시에도 디스크를 다시 읽지 않도록 원본 바이트를 넘겨 LoadSpriteFromBytes로 폴백한다.
-                    return (ok, w, h, rgba, raw: (byte[]?)file);
+                        return (ioFailed: false, ok: false, w: 0, h: 0, rgba: Array.Empty<byte>(), raw: (byte[]?)file, err: (string?)null);
+                    try
+                    {
+                        bool ok = PngDecoder.TryDecode(file, 1024, out int w, out int h, out byte[] rgba);
+                        // 첫 TextureFromRgba 실패 시에도 디스크를 다시 읽지 않도록 원본 바이트를 넘겨 LoadSpriteFromBytes로 폴백한다.
+                        return (ioFailed: false, ok, w, h, rgba, raw: (byte[]?)file, err: (string?)null);
+                    }
+                    catch (Exception ex)
+                    {
+                        return (ioFailed: false, ok: false, w: 0, h: 0, rgba: Array.Empty<byte>(), raw: (byte[]?)file, err: (string?)ex.Message);
+                    }
                 });
                 while (!decode.IsCompleted) yield return null;
                 if (decode.IsFaulted)
@@ -205,9 +225,15 @@ public static class MediaOverrideManager
                 else
                 {
                     byte[]? rawBytes = null;
+                    bool ioFailed = false;
                     if (decode.Status == System.Threading.Tasks.TaskStatus.RanToCompletion)
                     {
                         var res = decode.Result;
+                        ioFailed = res.ioFailed;
+                        if (ioFailed)
+                            Melon<Core>.Logger.Warning($"{LOG_PREFIX} 자켓 파일 읽기 실패 '{path}': {res.err}");
+                        else if (res.err != null)
+                            Core.DebugLog($"{LOG_PREFIX} 비동기 자켓 해독 예외 ({album.Title}): {res.err}");
                         rawBytes = res.raw;
                         if (res.ok)
                         {
@@ -227,7 +253,8 @@ public static class MediaOverrideManager
                     }
 
                     // JPG, 16-bit / interlaced PNG or a failed upload: synchronous decoder (reusing bytes read on worker when available).
-                    if (sprite == null)
+                    // 파일 읽기 자체가 실패한 경우에는 메인 스레드에서 같은 파일을 다시 읽지 않는다.
+                    if (sprite == null && !ioFailed)
                         sprite = rawBytes != null
                             ? LoadSpriteFromBytes(rawBytes, album.JacketPath!)
                             : LoadSpriteFromFile(album.JacketPath!);

@@ -128,9 +128,13 @@ public static class RandomNoteSkin
         InstanceParts.Clear();
         LaneSuffix.Clear();
 
-        var prefabs = ui.notePackage?.noteObjects;
-        if (prefabs == null) return;
         _rendererPtr = uiPtr;
+        var prefabs = ui.notePackage?.noteObjects;
+        if (prefabs == null)
+        {
+            Melon<Core>.Logger.Warning($"{LOG_PREFIX} notePackage.noteObjects를 찾지 못해 랜덤 노트 스킨을 건너뜀");
+            return;
+        }
         var names = new List<string>();
         for (int i = 0; i < prefabs.Count; i++)
         {

@@ -26,13 +26,19 @@ public static class CustomBga
     }
 
     private static bool IsCustomBgaPlayable(BackgroundUIProcessor p)
-        => IsCustomBga(p) && p.bgaPlayer.source == VideoSource.Url && !string.IsNullOrEmpty(p.bgaPlayer.url);
+    {
+        var album = CustomTrackManager.CurrentSelectedAlbum;
+        if (!Core.IsCustomTrackActive || album == null || !album.HasCustomBga || p == null) return false;
+        var player = p.bgaPlayer;
+        return player != null && player.source == VideoSource.Url && !string.IsNullOrEmpty(player.url);
+    }
 
     [HarmonyPatch(typeof(BackgroundUIProcessor), nameof(BackgroundUIProcessor.Initialize))]
     public static class BackgroundUIProcessor_Initialize_Patch
     {
         public static void Postfix(BackgroundUIProcessor __instance)
         {
+            if (__instance == null) return;
             _playSeq++;
             CustomJackets.ApplyCurrentAlbumJacketDeferred(__instance.jacket, "Play.background jacket");
             if (IsCustomBga(__instance))

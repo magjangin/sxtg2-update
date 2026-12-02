@@ -28,7 +28,7 @@ head가 판정선까지 거리라서, head와 tail에 같은 배율을 곱하면
 ## 훅을 쓸 때만 붙이는 이유
 
 두 setter는 화면의 모든 노트에 대해 매 프레임 불립니다. IL2CPP 디트로 비용 + 래퍼 할당이 있어서,
-`StartrailPatternRenderer.Register` Postfix(플레이마다)에서 **필요한 setter만**(`set_HeadPosition`은 속도 카오스·히든·페이드 중 하나라도 켤 때, `set_NoteLength`는 속도 카오스를 켤 때만, v2.4.5) `HarmonyInstance.Patch`, 아니면 `finally` 보장으로 `Unpatch`합니다.
+`StartrailPatternRenderer.Register` Postfix(플레이마다)에서 **필요한 setter만**(`set_HeadPosition`은 속도 카오스·히든·페이드 중 하나라도 켤 때, `set_NoteLength`는 속도 카오스를 켤 때만, v2.4.5) 불필요한 훅을 먼저 해제한 뒤 `HarmonyInstance.Patch`를 시도합니다. `renderRange` 확장은 두 훅이 모두 붙었을 때만 적용하고 `EndPlay()` 시 원복합니다(v2.4.8).
 
 2026-10-30 정리: 레인 배율은 노트 포인터별로 한 번만 찾고, 스크롤 배율은 프레임당 한 번(`NoteEffects.OnFrame`), alpha는 값이 바뀔 때만 씁니다.
 
@@ -44,7 +44,7 @@ head가 판정선까지 거리라서, head와 tail에 같은 배율을 곱하면
 
 샘플 이미지는 [`note-skins/`](note-skins/)에 있습니다. `blue.png`/`red.png`는 기본 머리 이미지(`Blue.png`/`Red.png`로 이름을 맞춰 `CustomNotes\`에 넣으면 됨)이고, `눈송이`·`왓카`·`컬러풀`은 완성 스킨 예시(레드/블루 한 쌍)입니다.
 
-- **실시간 핫리로드 (v2.4.0~v2.4.5):** 부팅 시 작업 스레드에서 PNG를 해독하고 스탬프(`HwaStamp.FoldFiles`)를 스냅샷해 둔 뒤, 매 플레이 `PrepareForPlay()`에서 스탬프가 달라졌거나 폴더가 삭제되면 이전 `Sprite`/`Texture2D`를 파괴하고 즉시 다시 로드합니다.
+- **실시간 핫리로드 (v2.4.0~v2.4.8):** 부팅 시 작업 스레드에서 `.png`(정확한 확장자 일치)를 해독하고 스탬프(`HwaStamp.FoldFiles`)를 스냅샷해 둔 뒤, 매 플레이 `PrepareForPlay()`에서 스탬프가 달라졌거나 폴더가 삭제되면 이전 `Sprite`/`Texture2D`를 파괴하고 즉시 다시 로드합니다(로드 성공 시에만 스탬프를 커밋해 일시적 I/O 오류 후 재시도 보장).
 
 훅: `StartrailPatternRenderer.GetNoteObejct(LaneIndex, Transform)` Postfix. 노트 풀이 레인별(`Dictionary<LaneIndex, Queue<NoteObject>>`)이라 lane 인자가 곧 노트 레인입니다.
 `NoteObject.SetTickData`는 102개 함수와 코드를 공유해서 쓰면 안 됩니다.

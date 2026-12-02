@@ -49,19 +49,21 @@ public static class NoteEffects
                 _baseRenderRange = __instance.renderRange;
             _renderer = __instance;
 
-            float range = _baseRenderRange;
-            if (ModConfig.NoteSpeedChaos && ModConfig.NoteSpeedChaosMin < 1f)
-                range = _baseRenderRange / ModConfig.NoteSpeedChaosMin;
-            __instance.renderRange = range;
-
             bool needHead = ModConfig.NoteSpeedChaos || ModConfig.AnyLaneCover;
             bool needLength = ModConfig.NoteSpeedChaos;
             if (needHead)
                 _laneScale = __instance._scrollSpeed * __instance._noteDistanceInterval;
             try { SetNotePatches(needHead, needLength); }
             catch (Exception ex) { Melon<Core>.Logger.Error($"[NoteEffects] NoteObject 위치 훅 부착/해제 실패: {ex.Message}"); }
-            if (needHead)
-                Melon<Core>.Logger.Msg($"[NoteEffects] SpeedChaos={ModConfig.NoteSpeedChaos} ({ModConfig.NoteSpeedChaosMin}-{ModConfig.NoteSpeedChaosMax}, perLane={ModConfig.NoteSpeedChaosPerLane}), " +
+
+            bool speedChaosActive = ModConfig.NoteSpeedChaos && _headPatchActive && _lengthPatchActive;
+            float range = speedChaosActive && ModConfig.NoteSpeedChaosMin < 1f
+                ? _baseRenderRange / ModConfig.NoteSpeedChaosMin
+                : _baseRenderRange;
+            __instance.renderRange = range;
+
+            if (_headPatchActive)
+                Melon<Core>.Logger.Msg($"[NoteEffects] SpeedChaos={speedChaosActive} ({ModConfig.NoteSpeedChaosMin}-{ModConfig.NoteSpeedChaosMax}, perLane={ModConfig.NoteSpeedChaosPerLane}), " +
                     $"Hidden={ModConfig.Hidden}%, FadeIn={ModConfig.FadeIn}, FadeOut={ModConfig.FadeOut}, 표시 범위 {_baseRenderRange:F2} -> {range:F2}");
         }
     }
@@ -77,6 +79,11 @@ public static class NoteEffects
     {
         try { SetNotePatches(false, false); }
         catch (Exception ex) { Core.DebugLog($"[NoteEffects] 동적 패치 해제 실패(무시): {ex.Message}"); }
+        if (_renderer != null && _baseRenderRange > 0f)
+        {
+            try { _renderer.renderRange = _baseRenderRange; }
+            catch (Exception) { } // 이미 파괴된 렌더러
+        }
         NoteFactor.Clear();
         LaneFactor.Clear();
         NoteLane.Clear();
@@ -169,6 +176,20 @@ public static class NoteEffects
         var head = HeadSetter();
         var length = LengthSetter();
 
+        // 해제부터 먼저 처리해 한쪽 훅 부착이 실패하더라도 더 이상 필요 없는 훅이 남지 않게 한다.
+        if (!needHead && _headPatchActive)
+        {
+            try { if (head != null) harmony.Unpatch(head, HarmonyPatchType.Prefix, harmony.Id); }
+            catch (Exception ex) { Core.DebugLog($"[NoteEffects] HeadPosition 훅 해제 실패(무시): {ex.Message}"); }
+            finally { _headPatchActive = false; }
+        }
+        if (!needLength && _lengthPatchActive)
+        {
+            try { if (length != null) harmony.Unpatch(length, HarmonyPatchType.Prefix, harmony.Id); }
+            catch (Exception ex) { Core.DebugLog($"[NoteEffects] NoteLength 훅 해제 실패(무시): {ex.Message}"); }
+            finally { _lengthPatchActive = false; }
+        }
+
         bool attachHead = needHead && !_headPatchActive;
         bool attachLength = needLength && !_lengthPatchActive;
         if (attachHead || attachLength)
@@ -230,17 +251,6 @@ public static class NoteEffects
             if (attachHead) _headPatchActive = true;
             if (attachLength) _lengthPatchActive = true;
         }
-
-        if (!needHead && _headPatchActive)
-        {
-            try { if (head != null) harmony.Unpatch(head, HarmonyPatchType.Prefix, harmony.Id); }
-            finally { _headPatchActive = false; }
-        }
-        if (!needLength && _lengthPatchActive)
-        {
-            try { if (length != null) harmony.Unpatch(length, HarmonyPatchType.Prefix, harmony.Id); }
-            finally { _lengthPatchActive = false; }
-        }
         Core.DebugLog($"[NoteEffects] NoteObject 위치 훅 상태: Head={_headPatchActive}, Length={_lengthPatchActive}");
     }
 
@@ -251,7 +261,7 @@ public static class NoteEffects
             if (!PlayAssist.IsPlaying) return;
             // Pointer는 GC 핸들 조회(네이티브 호출)라 노트·프레임마다 한 번만 읽어 넘긴다(전에는 최대 4번).
             IntPtr ptr = __instance.Pointer;
-            if (ModConfig.NoteSpeedChaos) value *= Factor(__instance, ptr);
+            if (ModConfig.NoteSpeedChaos && _lengthPatchActive) value *= Factor(__instance, ptr);
             ApplyLaneCover(__instance, ptr, value);
         }
     }

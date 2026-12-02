@@ -45,7 +45,7 @@ AllPerfect가 이걸 BLUESTAR로 바꾸자 BLUESTAR 불빛이 켜져, 롱노트�
 ## MaxScore
 
 `ScoreProcessor.UpdateScore`는 `floor(fraction / notes * 1000000.0)`을 네이티브 상수로 계산합니다(Transpiler 불가).
-→ Prefix에서 `OnScoreUpdate` / `OnReverseScoreUpdate` 델리게이트를 `ScoreMath` 배율 래퍼(상한 10억·int 포화)로 바꿨다가 `Finalizer`에서 원래대로 돌립니다(v2.3.8, `IsMaxScoreCustom == false && OnReverseScoreUpdate == null`이면 조기 반환해 무비용 통과, v2.4.5).
+→ Prefix에서 `OnScoreUpdate` / `OnReverseScoreUpdate` 델리게이트를 `ScoreMath` 배율 래퍼(상한 10억·int 포화)로 바꿨다가 `Finalizer`에서 원래대로 돌립니다(v2.3.8, `IsMaxScoreCustom == false && ScoreInvertCountdown == false`이거나 `OnReverseScoreUpdate == null`이면 조기 반환해 무비용 통과, v2.4.5/v2.4.8).
 
 점수 반전 옵션의 시작값: `GearObject.SubscribeObserver`(RVA `0x678FE0`)가 `ReverseScoreObserver`를 만들며 `targetNumber = 1000000f`로 시작합니다. Postfix에서 MaxScore로 바꿉니다.
 
