@@ -89,5 +89,42 @@ public class TrackInfoParserTests
         Assert.Equal("Mister 'T'", TrackInfoParser.NormalizeMetadataText("Mister 'T'"));
         Assert.Equal("the 'S' Club", TrackInfoParser.NormalizeMetadataText("the 'S' Club"));
         Assert.Equal("don't", TrackInfoParser.NormalizeMetadataText("don ’ t"));
+        Assert.Equal("Don't 'Give Up'", TrackInfoParser.NormalizeMetadataText("Don't 'Give Up'"));
+        Assert.Equal("Let's 'Dance Now'", TrackInfoParser.NormalizeMetadataText("Let's 'Dance Now'"));
+        Assert.Equal("It's 'My Life'", TrackInfoParser.NormalizeMetadataText("It's 'My Life'"));
+        Assert.Equal("I'm 'Coming Home'", TrackInfoParser.NormalizeMetadataText("I'm 'Coming Home'"));
+        Assert.Equal("M 'Hello World'", TrackInfoParser.NormalizeMetadataText("M 'Hello World'"));
+        Assert.Equal("D'Arc - you're", TrackInfoParser.NormalizeMetadataText("D ' Arc - you ' re"));
+    }
+
+    [Fact]
+    public void ParseTrackInfo_RespectsFilePrecedenceOnDiskAndPreloaded()
+    {
+        string dir = Path.Combine(Path.GetTempPath(), $"sxtg_info_{Guid.NewGuid():N}");
+        Directory.CreateDirectory(dir);
+        try
+        {
+            string aTxt = Path.Combine(dir, "a_first.txt");
+            string infoTxt = Path.Combine(dir, "info.txt");
+            string trackInfoTxt = Path.Combine(dir, "trackinfo.txt");
+            string chartTxt = Path.Combine(dir, "mychart.txt");
+
+            File.WriteAllText(aTxt, "title: FirstAlpha");
+            Assert.Equal("FirstAlpha", TrackInfoParser.ParseTrackInfo(dir, "mychart").Title);
+
+            File.WriteAllText(infoTxt, "title: InfoTitle");
+            Assert.Equal("InfoTitle", TrackInfoParser.ParseTrackInfo(dir, "mychart").Title);
+
+            File.WriteAllText(trackInfoTxt, "title: TrackInfoTitle");
+            Assert.Equal("TrackInfoTitle", TrackInfoParser.ParseTrackInfo(dir, "mychart").Title);
+
+            File.WriteAllText(chartTxt, "title: ChartSpecificTitle");
+            Assert.Equal("ChartSpecificTitle", TrackInfoParser.ParseTrackInfo(dir, "mychart").Title);
+            Assert.Equal("ChartSpecificTitle", TrackInfoParser.ParseTrackInfo(dir, "mychart", new[] { aTxt, infoTxt, trackInfoTxt, chartTxt }).Title);
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
     }
 }

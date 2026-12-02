@@ -35,7 +35,7 @@ public class TextDecoderTests
         string text = TextDecoder.Decode(sjis, TextDecoder.BmsFallback, out string enc);
 
         Assert.Equal("#TITLE どりーむもーど", text);
-        Assert.NotEqual("utf-8", enc);
+        Assert.Equal("shift_jis", enc);
     }
 
     [Fact]
@@ -94,9 +94,27 @@ public class TextDecoderTests
     [Fact]
     public void Decode_InvalidBytesAndUnsupportedCodePages_FallsBackToLossyUtf8()
     {
-        byte[] invalid = { 0xFF, 0xFE, 0xFD }; // neither valid UTF-16LE? Wait: FF FE triggers UTF-16LE! Use 0x80, 0xFF
-        invalid = new byte[] { 0x80, 0xFF, 0xFE };
+        byte[] invalid = { 0x80, 0xFF, 0xFE };
         TextDecoder.Decode(invalid, new[] { -1, 65001, 99999 }, out string enc);
         Assert.Equal("utf-8 (lossy)", enc);
+    }
+
+    [Fact]
+    public void Decode_GbkBig5AndReadAllText_WorkCorrectly()
+    {
+        byte[] gbk = Encoding.GetEncoding(936).GetBytes("测试标题");
+        Assert.Equal("测试标题", TextDecoder.Decode(gbk, new[] { 936 }, out string enc936));
+        Assert.True(enc936.Equals("gb2312", StringComparison.OrdinalIgnoreCase) || enc936.Equals("gbk", StringComparison.OrdinalIgnoreCase), $"unexpected encoding: {enc936}");
+
+        byte[] big5 = Encoding.GetEncoding(950).GetBytes("測試標題");
+        Assert.Equal("測試標題", TextDecoder.Decode(big5, new[] { 950 }, out _));
+
+        string temp = Path.Combine(Path.GetTempPath(), $"sxtg_txt_{Guid.NewGuid():N}.txt");
+        try
+        {
+            File.WriteAllBytes(temp, gbk);
+            Assert.Equal("测试标题", TextDecoder.ReadAllText(temp, new[] { 936 }));
+        }
+        finally { File.Delete(temp); }
     }
 }

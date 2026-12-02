@@ -59,11 +59,17 @@ public class SxtgBmsConverterTests
     [Fact]
     public void Convert_LimitsMaxResolution()
     {
-        // 7, 11, 13, 17, 19, 23 같은 극단적인 분모 조합이 있어도 MaxResolution(3072)을 넘지 않음
-        string sxtg = "#00116:01000000000000\n#00111:0100000000000000000000\n";
+        // 같은 (마디 001, 대상 채널 11 <- 16)에 서로소 분모 7, 11, 13, 17(LCM=17,017 > 3072)이 모여도 MaxResolution(3072)을 넘지 않음
+        string sxtg =
+            "#00116:01" + new string('0', 6 * 2) + "\n" +
+            "#00116:01" + new string('0', 10 * 2) + "\n" +
+            "#00116:01" + new string('0', 12 * 2) + "\n" +
+            "#00116:01" + new string('0', 16 * 2) + "\n";
         string converted = SxtgBmsConverter.Convert(sxtg, out int notes);
-        Assert.Equal(2, notes);
-        Assert.NotEmpty(converted);
+        Assert.Equal(4, notes);
+        string? ch11 = converted.Split('\n').FirstOrDefault(l => l.StartsWith("#00111:"));
+        Assert.NotNull(ch11);
+        Assert.Equal(3072 * 2, ch11!.Substring("#00111:".Length).Length);
     }
 
     [Fact]
@@ -172,5 +178,21 @@ public class SxtgBmsConverterTests
         Assert.Contains("#TITLE Hello", converted);
         Assert.Contains("#00101:AA00", converted);
         Assert.Contains("#00103:78", converted);
+    }
+
+    [Fact]
+    public void Convert_StripsEmptySxtgChannel16Lines_AndNormalizePreservesTwoCharBpmLines()
+    {
+        string sxtg = "#BPM 120\n#00116:\n#00216:0100\n";
+        string converted = SxtgBmsConverter.Convert(sxtg, out int notes);
+        Assert.Equal(1, notes);
+        Assert.DoesNotContain("#00116:", converted);
+        Assert.Contains("#00211:0100", converted);
+
+        string sxtg3 = "#WAV001 note.wav\n#00103:78F0\n#00116:001000\n";
+        string normalized = SxtgBmsConverter.NormalizeValueWidth(sxtg3, out bool changed);
+        Assert.True(changed);
+        Assert.Contains("#00103:78F0", normalized);
+        Assert.Contains("#00116:0100", normalized);
     }
 }

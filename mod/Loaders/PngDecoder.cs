@@ -30,21 +30,31 @@ public static class PngDecoder
         for (int i = 0; i < 8; i++) if (file[i] != Signature[i]) return false;
 
         int w = 0, h = 0, colorType = 0;
+        bool sawIhdr = false;
         byte[]? palette = null, paletteAlpha = null;
-        using var idat = new MemoryStream();
+        int firstIdatOff = -1, firstIdatLen = 0;
+        MemoryStream? multiIdat = null;
+
+        const int ChunkIhdr = 0x49484452; // "IHDR"
+        const int ChunkPlte = 0x504C5445; // "PLTE"
+        const int ChunkTrns = 0x74524E53; // "tRNS"
+        const int ChunkIdat = 0x49444154; // "IDAT"
+        const int ChunkIend = 0x49454E44; // "IEND"
 
         int pos = 8;
         while (pos + 8 <= file.Length)
         {
             int len = ReadInt(file, pos);
-            string type = System.Text.Encoding.ASCII.GetString(file, pos + 4, 4);
+            int type = ReadInt(file, pos + 4);
             int data = pos + 8;
             if (len < 0 || len > file.Length - data - 4) return false;
+            if (pos == 8 && type != ChunkIhdr) return false;
 
             switch (type)
             {
-                case "IHDR":
-                    if (len < 13) return false;
+                case ChunkIhdr:
+                    if (sawIhdr || len != 13) return false;
+                    sawIhdr = true;
                     w = ReadInt(file, data);
                     h = ReadInt(file, data + 4);
                     int bitDepth = file[data + 8];
@@ -56,22 +66,36 @@ public static class PngDecoder
                     if (colorType != 0 && colorType != 2 && colorType != 3 && colorType != 4 && colorType != 6) return false;
                     if (w <= 0 || h <= 0 || w > 16384 || h > 16384 || (long)w * h > MaxPixels) return false;
                     break;
-                case "PLTE":
+                case ChunkPlte:
+                    if (len == 0 || len > 768 || (len % 3) != 0) return false;
                     palette = new byte[len];
                     Buffer.BlockCopy(file, data, palette, 0, len);
                     break;
-                case "tRNS":
+                case ChunkTrns:
                     paletteAlpha = new byte[len];
                     Buffer.BlockCopy(file, data, paletteAlpha, 0, len);
                     break;
-                case "IDAT":
-                    idat.Write(file, data, len);
+                case ChunkIdat:
+                    if (firstIdatOff < 0)
+                    {
+                        firstIdatOff = data;
+                        firstIdatLen = len;
+                    }
+                    else
+                    {
+                        if (multiIdat == null)
+                        {
+                            multiIdat = new MemoryStream(firstIdatLen + len);
+                            multiIdat.Write(file, firstIdatOff, firstIdatLen);
+                        }
+                        multiIdat.Write(file, data, len);
+                    }
                     break;
             }
-            if (type == "IEND") break;
+            if (type == ChunkIend) break;
             pos = data + len + 4; // skip CRC
         }
-        if (w <= 0 || h <= 0 || w > 16384 || h > 16384 || (long)w * h > MaxPixels) return false;
+        if (!sawIhdr || firstIdatOff < 0 || w <= 0 || h <= 0 || w > 16384 || h > 16384 || (long)w * h > MaxPixels) return false;
         if (colorType == 3 && palette == null) return false;
         // 컬러 타입 0(회색조)·2(RGB)의 tRNS 투명색 키는 미지원이므로 Unity 폴백으로 넘긴다.
         if (paletteAlpha != null && (colorType == 0 || colorType == 2)) return false;
@@ -86,10 +110,13 @@ public static class PngDecoder
         var prev = new byte[stride];
         var pixels = new byte[(int)pixLenLong];
 
-        idat.Position = 0;
+        using Stream idatStream = multiIdat != null
+            ? multiIdat
+            : new MemoryStream(file, firstIdatOff, firstIdatLen, writable: false);
+        idatStream.Position = 0;
         try
         {
-            using var z = new ZLibStream(idat, CompressionMode.Decompress);
+            using var z = new ZLibStream(idatStream, CompressionMode.Decompress);
             for (int y = 0; y < h; y++)
             {
                 if (!ReadExact(z, rowBuf)) return false;
