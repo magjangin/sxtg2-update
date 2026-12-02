@@ -46,8 +46,10 @@ public static class X64Decoder
     {
         insn = default;
         insn.BaseReg = -1;
+        if ((uint)at >= (uint)code.Length) return false;
         int i = at;
         bool opSize16 = false;
+        bool hasF2F3 = false;
         int rex = 0;
 
         // 접두사(그룹 1~4) — REX는 그 뒤, 옵코드 바로 앞
@@ -56,7 +58,8 @@ public static class X64Decoder
             if (i >= code.Length) return false;
             byte p = code[i];
             if (p == 0x66) { opSize16 = true; i++; continue; }
-            if (p == 0xF2 || p == 0xF3 || p == 0xF0 || p == 0x67 ||
+            if (p == 0xF2 || p == 0xF3) { hasF2F3 = true; i++; continue; }
+            if (p == 0xF0 || p == 0x67 ||
                 p == 0x2E || p == 0x3E || p == 0x26 || p == 0x36 || p == 0x64 || p == 0x65) { i++; continue; }
             break;
         }
@@ -79,6 +82,7 @@ public static class X64Decoder
                 return DecodeTwoByte(code, at, i, rexR, rexX, rexB, w, ref insn);
             case 0xC4:
             case 0xC5:
+                if (rex != 0 || opSize16 || hasF2F3) return false;
                 return DecodeVex(code, at, i - 1, ref insn);
 
             // ALU r/m, r (목적지 r/m) / ALU r, r/m (목적지 reg)
@@ -231,7 +235,7 @@ public static class X64Decoder
         if (op >= 0x80 && op <= 0x8F) { modrm = false; imm = 4; }                          // jcc rel32
         else if (op == 0x77) { modrm = false; }                                             // emms
         else if (op >= 0xC8 && op <= 0xCF) { modrm = false; insn.Writes = 1 << ((op & 7) | (rexB << 3)); } // bswap
-        else if (op == 0x05) { modrm = false; insn.Writes = (1 << 1) | (1 << 2) | (1 << 11); } // syscall -> rcx, r11 (+rax)
+        else if (op == 0x05) { modrm = false; insn.Writes = (1 << 0) | (1 << 1) | (1 << 2) | (1 << 11); } // syscall -> rax, rcx, rdx(보수), r11
         else if (op == 0x0B) { modrm = false; }                                             // ud2
         else if (op == 0xA2 || op == 0x31) { modrm = false; insn.Writes = 0b1111; }         // cpuid / rdtsc
         else if (op == 0x38) { if (i >= code.Length) return false; i++; writesMask = 1; }   // 0F 38 xx /r -> reg
@@ -262,7 +266,6 @@ public static class X64Decoder
             if ((writesMask & 1) != 0) insn.Writes |= 1 << insn.Reg;
             if ((writesMask & 2) != 0 && insn.Mod == 3) insn.Writes |= 1 << insn.Rm;
         }
-        if (op == 0x05) insn.Writes |= 1 << 0;
         i += imm;
         if (i > code.Length) return false;
         insn.Length = i - at;
@@ -275,19 +278,23 @@ public static class X64Decoder
         int i = vexAt;
         byte v = code[i++];
         int map = 1;
-        int rexR, rexX = 0, rexB;
+        int rexR, rexX = 0, rexB, vvvv;
         if (v == 0xC5)
         {
             if (i >= code.Length) return false;
-            rexR = (~code[i] >> 7) & 1; rexB = 0;
-            i++;
+            byte b1 = code[i++];
+            rexR = (~b1 >> 7) & 1; rexB = 0;
+            vvvv = (~b1 >> 3) & 0xF;
         }
         else
         {
             if (i + 1 >= code.Length) return false;
-            rexR = (~code[i] >> 7) & 1; rexX = (~code[i] >> 6) & 1; rexB = (~code[i] >> 5) & 1;
-            map = code[i] & 0x1F;
-            i += 2;
+            byte b1 = code[i++];
+            byte b2 = code[i++];
+            rexR = (~b1 >> 7) & 1; rexX = (~b1 >> 6) & 1; rexB = (~b1 >> 5) & 1;
+            map = b1 & 0x1F;
+            if (map is < 1 or > 3) return false;
+            vvvv = (~b2 >> 3) & 0xF;
         }
         if (i >= code.Length) return false;
         byte vop = code[i++]; // 옵코드
@@ -311,7 +318,11 @@ public static class X64Decoder
         }
         else if (map == 2 && vop >= 0xF0)
         {
-            insn.Writes |= 1 << insn.Reg; // BMI1/BMI2 (andn, bls*, bzhi, pext/pdep, mulx, bextr/sarx/shlx/shrx)
+            // BMI1 blsr/blsmsk/blsi (0F38 F3 /1,/2,/3)는 목적지가 VEX.vvvv(ModRM.reg는 서브옵코드).
+            // BMI2 mulx (0F38 F6)는 ModRM.reg와 VEX.vvvv 둘 다에 쓴다.
+            if (vop == 0xF3) insn.Writes |= 1 << vvvv;
+            else if (vop == 0xF6) insn.Writes |= (1 << insn.Reg) | (1 << vvvv);
+            else insn.Writes |= 1 << insn.Reg;
         }
         else if (map == 3 && ((vop >= 0x14 && vop <= 0x17) || vop == 0xF0))
         {

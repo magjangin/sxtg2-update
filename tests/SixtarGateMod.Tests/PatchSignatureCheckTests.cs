@@ -289,6 +289,27 @@ public class PatchSignatureCheckTests
     private static class BoolAsBytePatch { public static void Postfix(ref byte __result) { } }
     private static class MissingFieldInjectPatch { public static void Prefix(int ___noSuchField) { } }
     private static class WrongFieldTypeInjectPatch { public static void Prefix(long ___field) { } }
+    private static class StaticMethodInstanceFieldPatch { public static void Prefix(int ___field) { } }
+
+    private struct StructA { public int X { get; set; } }
+    private struct StructB { public int X { get; set; } }
+    private class StructTarget
+    {
+        public int this[int i] => i;
+        public void M() { }
+    }
+    private static class StructMismatchInstancePatch { public static void Prefix(StructB __instance) { } }
+    private static class IndexerInjectPatch { public static void Prefix(int ___Item) { } }
+
+    private class ShadowBase
+    {
+        public void Init(int a) { }
+        public void Init(int a, bool b) { }
+    }
+    private class ShadowDerived : ShadowBase
+    {
+        public new void Init(int a) { }
+    }
 
     [Fact]
     public void RefObjectForValueType_BoolVsByte_AndMissingInjectedField_AreErrors()
@@ -297,5 +318,25 @@ public class PatchSignatureCheckTests
         Assert.NotNull(Run(typeof(BoolAsBytePatch), nameof(Target.IsOwned)));
         Assert.NotNull(Run(typeof(MissingFieldInjectPatch), nameof(Target.Judge)));
         Assert.NotNull(Run(typeof(WrongFieldTypeInjectPatch), nameof(Target.Judge)));
+    }
+
+    [Fact]
+    public void SameNameMethods_DeduplicatesNonVirtualShadowedBaseMethods()
+    {
+        var cands = PatchSignatureCheck.SameNameMethods(typeof(ShadowDerived), nameof(ShadowBase.Init));
+        Assert.Equal(2, cands.Count);
+        Assert.Contains(cands, m => m.DeclaringType == typeof(ShadowDerived) && m.GetParameters().Length == 1);
+        Assert.Contains(cands, m => m.DeclaringType == typeof(ShadowBase) && m.GetParameters().Length == 2);
+    }
+
+    [Fact]
+    public void StructInstanceMismatch_StaticInstanceField_AndIndexerInject_AreErrors()
+    {
+        var structMethod = typeof(StructA).GetMethod(nameof(object.ToString))!;
+        Assert.NotNull(PatchSignatureCheck.Check(typeof(StructMismatchInstancePatch), new MethodBase[] { structMethod }, new List<string>()));
+        Assert.NotNull(Run(typeof(StaticMethodInstanceFieldPatch), nameof(Target.StaticCall)));
+
+        var structTargetMethod = typeof(StructTarget).GetMethod(nameof(StructTarget.M))!;
+        Assert.NotNull(PatchSignatureCheck.Check(typeof(IndexerInjectPatch), new MethodBase[] { structTargetMethod }, new List<string>()));
     }
 }

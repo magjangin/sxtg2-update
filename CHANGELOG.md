@@ -2,6 +2,19 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.4.7] - 2026-12-02
+
+### 업데이트 내성·안정성
+- `PatchSignatureCheck`: `SameNameMethods`의 비가상 기반 메서드(`new`/은폐) 시그니처 중복 제거, 구조체 간 `__instance` 불일치 오류 판정, 정적 훅 대상의 `___field` 인스턴스 멤버·인덱서 매칭 차단, `Check` 리플렉션 호이스팅.
+- `PatchResilience`: `InstanceDeclared` 도입으로 `FindPropertyCore`/`CreatePropertyCloner` 정적 프로퍼티·인덱서 제외, 도달 불가 `AmbiguousMatchException` catch 및 중복 조회 정리.
+- `X64Decoder`: BMI1 `blsr`/`blsmsk`/`blsi`(`VEX.vvvv` 목적지) 및 BMI2 `mulx`(`reg` + `vvvv`) 레지스터 쓰기 마스크 교정, 잘못된 VEX 맵(`0`/`4+`)·선행 프리픽스(`66`/`F2`/`F3`/`REX`)·음수 오프셋 거부.
+- `BuildFingerprint` / `UpdateGuard`: `HasRequiredBinaryKeys` 검증 추가로 `"?"` 지문이 `BuildState.txt`의 `verifiedPlay` 기록을 덮어쓰지 않도록 방어.
+- `LambdaTranslator` / `IcfScanner`: `How.UnverifiedSingle`로 단일 후보 필터 폴백·`OwnerOnly` 경고 유지, `TryCastCache<TOwner>` 캐싱, `buildFingerprint` `Unescape`, `CultureInfo.InvariantCulture` 정수 입출력 통일.
+
+### 테스트·문서
+- xUnit 테스트 140건 → **145건** (`PatchSignatureCheckTests` +2, `X64DecoderTests` +2, `BuildFingerprintTests` +1).
+- [REVIEW_2026-12-02.md](docs/03-development/REVIEW_2026-12-02.md) 1차 장 작성 및 `docs/handover/rationale.md` 부팅 검증 순서 교정, `docs/CURRENT_STATUS.md` 갱신.
+
 ## [2.4.6] - 2026-12-01
 
 ### 버그 수정·안정성·성능

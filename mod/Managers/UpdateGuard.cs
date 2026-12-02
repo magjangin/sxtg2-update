@@ -226,7 +226,8 @@ public static class UpdateGuard
                 Melon<Core>.Logger.Msg($"{LOG_PREFIX} 업데이트 점검 결과: {verdict}");
 
             _appliedPatches = applied;
-            _canRecordVerifiedPlay = _gameRoot != null && criticalMissing == 0 && allApplied && fallbackResolved == 0 && _current.Count > 0;
+            _canRecordVerifiedPlay = _gameRoot != null && criticalMissing == 0 && allApplied && fallbackResolved == 0
+                && BuildFingerprint.HasRequiredBinaryKeys(_current);
             // ListVerified 빌드에서 메타데이터/로더 등이 바뀌었을 때(_fingerprintChanged)는 실기 플레이 통과 전까지
             // BuildState.txt를 덮어쓰지 않는다. 바로 덮어쓰면 다음 부팅에서 _fingerprintChanged==false가 되어
             // 실기 확인 없이 "검증된 빌드"로 통과해 버린다.

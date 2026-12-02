@@ -60,6 +60,15 @@ public static class BuildFingerprint
     /// </summary>
     private static readonly string[] RequiredBinaryKeys = { "gameAssemblySize", "gameAssemblyStamp", "metadataHeader" };
 
+    /// <summary>바이너리를 직접 식별하는 필수 키들이 모두 존재하고 "?"가 아니면 true.</summary>
+    public static bool HasRequiredBinaryKeys(IReadOnlyDictionary<string, string>? fp)
+    {
+        if (fp == null) return false;
+        foreach (var key in RequiredBinaryKeys)
+            if (!fp.TryGetValue(key, out var v) || string.IsNullOrEmpty(v) || v == "?") return false;
+        return true;
+    }
+
     public static bool SameBuild(IReadOnlyDictionary<string, string> previous, IReadOnlyDictionary<string, string> current)
     {
         foreach (var (key, _, _) in Keys)
@@ -72,9 +81,7 @@ public static class BuildFingerprint
             }
             if (now != before) return false;
         }
-        foreach (var key in RequiredBinaryKeys)
-            if (current[key] == "?") return false;
-        return true;
+        return HasRequiredBinaryKeys(current);
     }
 
     /// <summary>key=value 줄(# 주석 허용)을 읽는다. 항목이 하나도 없으면 null.</summary>

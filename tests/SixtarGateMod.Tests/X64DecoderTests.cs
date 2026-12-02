@@ -158,4 +158,28 @@ public class X64DecoderTests
         Assert.Equal(5, vmovss.Length);
         Assert.Equal(0, vmovss.Writes);
     }
+
+    [Fact]
+    public void TryDecode_Bmi1BlsrAndBmi2Mulx_WriteVvvvAndNotOpcodeExtension()
+    {
+        // C4 E2 F8 F3 CB => blsr rax, rbx (writes RAX via VEX.vvvv=0, NOT RCX from ModRM.reg=/1)
+        Assert.True(X64Decoder.TryDecode(new byte[] { 0xC4, 0xE2, 0xF8, 0xF3, 0xCB }, 0, out var blsr));
+        Assert.Equal(5, blsr.Length);
+        Assert.Equal(1 << 0, blsr.Writes);
+
+        // C4 E2 BB F6 C3 => mulx rax, r8, rbx (writes RAX via Reg=0 and R8 via VEX.vvvv=8)
+        Assert.True(X64Decoder.TryDecode(new byte[] { 0xC4, 0xE2, 0xBB, 0xF6, 0xC3 }, 0, out var mulx));
+        Assert.Equal(5, mulx.Length);
+        Assert.Equal((1 << 0) | (1 << 8), mulx.Writes);
+    }
+
+    [Fact]
+    public void TryDecode_InvalidVexMapPreVexPrefixAndNegativeOffset_ReturnFalse()
+    {
+        Assert.False(X64Decoder.TryDecode(new byte[] { 0xC4, 0xE0, 0xF8, 0xF3, 0xCB }, 0, out _)); // map 0
+        Assert.False(X64Decoder.TryDecode(new byte[] { 0xC4, 0xE4, 0xF8, 0xF3, 0xCB }, 0, out _)); // map 4
+        Assert.False(X64Decoder.TryDecode(new byte[] { 0x66, 0xC5, 0xF8, 0x77 }, 0, out _));       // 66 + VEX
+        Assert.False(X64Decoder.TryDecode(new byte[] { 0x48, 0xC5, 0xF8, 0x77 }, 0, out _));       // REX + VEX
+        Assert.False(X64Decoder.TryDecode(new byte[] { 0xC3 }, -1, out _));
+    }
 }

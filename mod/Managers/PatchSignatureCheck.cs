@@ -39,9 +39,10 @@ public static class PatchSignatureCheck
     /// </summary>
     public static string? Check(Type patchType, IReadOnlyList<MethodBase> targets, List<string> warnings)
     {
+        var methods = patchType.GetMethods(StaticDeclared);
         foreach (var kind in PatchKinds)
         {
-            foreach (var patch in patchType.GetMethods(StaticDeclared))
+            foreach (var patch in methods)
             {
                 if (!string.Equals(patch.Name, kind, StringComparison.Ordinal)) continue;
                 foreach (var target in targets)
@@ -113,7 +114,7 @@ public static class PatchSignatureCheck
 
     /// <summary>
     /// <paramref name="declType"/>부터 기반 형식으로 올라가며 이름이 같은 비제네릭 메서드를 모은다.
-    /// 가상 메서드 재정의는 기반 정의(<c>GetBaseDefinition</c>) 기준으로 중복을 제거한다.
+    /// 가상 메서드 재정의(<c>GetBaseDefinition</c>)와 파생 형식이 가린(<c>new</c>/비추적) 동일 시그니처 기반 메서드는 중복을 제거한다.
     /// 부팅 시 해석(<c>PatchResilience</c>)과 오프라인 대조(<c>tools/sigcheck</c>)가 같은 후보를 쓰도록 여기 둔다.
     /// </summary>
     public static List<MethodInfo> SameNameMethods(Type declType, string methodName)
@@ -122,16 +123,35 @@ public static class PatchSignatureCheck
                                  BindingFlags.Static | BindingFlags.DeclaredOnly;
         var candidates = new List<MethodInfo>();
         var seenVirtuals = new HashSet<MethodInfo>();
+        var seenSignatures = new List<(bool IsStatic, ParameterInfo[] Params)>();
         for (Type? t = declType; t != null && t != typeof(object); t = t.BaseType)
         {
             foreach (var m in t.GetMethods(all))
             {
                 if (!string.Equals(m.Name, methodName, StringComparison.Ordinal) || m.IsGenericMethodDefinition) continue;
                 if (m.IsVirtual && !seenVirtuals.Add(m.GetBaseDefinition())) continue;
+                var ps = m.GetParameters();
+                if (HasSeenSignature(seenSignatures, m.IsStatic, ps)) continue;
+                seenSignatures.Add((m.IsStatic, ps));
                 candidates.Add(m);
             }
         }
         return candidates;
+    }
+
+    private static bool HasSeenSignature(List<(bool IsStatic, ParameterInfo[] Params)> seen, bool isStatic, ParameterInfo[] ps)
+    {
+        foreach (var (sStatic, sParams) in seen)
+        {
+            if (sStatic != isStatic || sParams.Length != ps.Length) continue;
+            bool same = true;
+            for (int i = 0; i < ps.Length; i++)
+            {
+                if (sParams[i].ParameterType != ps[i].ParameterType) { same = false; break; }
+            }
+            if (same) return true;
+        }
+        return false;
     }
 
     /// <summary>패치 메서드 하나를 대상 하나와 대조. 오류 사유 또는 null.</summary>
@@ -153,6 +173,8 @@ public static class PatchSignatureCheck
                 {
                     if (pt.IsValueType != decl.IsValueType)
                         return $"__instance 형식이 바뀜: 패치 {pt.Name} ↔ 대상 클래스 {decl.Name} (값/참조 형식 불일치)";
+                    if (pt.IsValueType && decl.IsValueType && pt != decl && !SameSizeInteger(pt, decl))
+                        return $"__instance 형식이 바뀜: 패치 {pt.Name} ↔ 대상 구조체 {decl.Name} (값 형식 크기·배치가 달라 잘못된 값을 읽음)";
                     if (!pt.IsAssignableFrom(decl) && !decl.IsAssignableFrom(pt))
                         warnings.Add($"{Describe(target)}: __instance 형식 {pt.Name} ↔ 대상 클래스 {decl.Name}");
                 }
@@ -177,7 +199,7 @@ public static class PatchSignatureCheck
                 Type? decl = target.DeclaringType;
                 if (decl != null)
                 {
-                    Type? memberType = FindInjectedMemberType(decl, fieldName);
+                    Type? memberType = FindInjectedMemberType(decl, fieldName, target.IsStatic);
                     if (memberType == null)
                         return $"필드 주입 '{name}'의 대상 멤버 '{fieldName}'가 {decl.Name}에 없음";
                     string? fieldErr = Compare(pt, memberType, p.ParameterType.IsByRef, name, target, warnings);
@@ -215,38 +237,42 @@ public static class PatchSignatureCheck
         return null;
     }
 
-    private static Type? FindInjectedMemberType(Type decl, string name)
+    private static Type? FindInjectedMemberType(Type decl, string name, bool isStatic)
     {
-        const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
+        BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.DeclaredOnly
+            | (isStatic ? BindingFlags.Default : BindingFlags.Instance);
+        static PropertyInfo? NonIndexed(PropertyInfo? p) => p != null && p.GetIndexParameters().Length == 0 ? p : null;
+
         for (Type? t = decl; t != null; t = t.BaseType)
         {
-            var f = t.GetField(name, flags | BindingFlags.DeclaredOnly);
+            var f = t.GetField(name, flags);
             if (f != null) return f.FieldType;
             // Il2CppInterop은 네이티브 필드를 프로퍼티로 노출한다
-            var prop = t.GetProperty(name, flags | BindingFlags.DeclaredOnly)
-                    ?? t.GetProperty($"_{name}_k__BackingField", flags | BindingFlags.DeclaredOnly);
+            var prop = NonIndexed(t.GetProperty(name, flags))
+                    ?? NonIndexed(t.GetProperty($"_{name}_k__BackingField", flags));
             if (prop != null) return prop.PropertyType;
 
             // 업데이트 내성: 언더스코어 접두사 변형(_foo ↔ foo) 지원
             string altName = name.StartsWith("_", StringComparison.Ordinal) ? name.TrimStart('_') : "_" + name;
             if (altName.Length > 0)
             {
-                var fAlt = t.GetField(altName, flags | BindingFlags.DeclaredOnly);
+                var fAlt = t.GetField(altName, flags);
                 if (fAlt != null) return fAlt.FieldType;
-                var propAlt = t.GetProperty(altName, flags | BindingFlags.DeclaredOnly)
-                           ?? t.GetProperty($"_{altName}_k__BackingField", flags | BindingFlags.DeclaredOnly);
+                var propAlt = NonIndexed(t.GetProperty(altName, flags))
+                           ?? NonIndexed(t.GetProperty($"_{altName}_k__BackingField", flags));
                 if (propAlt != null) return propAlt.PropertyType;
             }
 
             // 대소문자 무시 폴백 (예: fieldName ↔ FieldName, _fieldName ↔ _FieldName)
-            foreach (var field in t.GetFields(flags | BindingFlags.DeclaredOnly))
+            foreach (var field in t.GetFields(flags))
             {
                 if (string.Equals(field.Name, name, StringComparison.OrdinalIgnoreCase) ||
                     (altName.Length > 0 && string.Equals(field.Name, altName, StringComparison.OrdinalIgnoreCase)))
                     return field.FieldType;
             }
-            foreach (var property in t.GetProperties(flags | BindingFlags.DeclaredOnly))
+            foreach (var property in t.GetProperties(flags))
             {
+                if (property.GetIndexParameters().Length > 0) continue;
                 if (string.Equals(property.Name, name, StringComparison.OrdinalIgnoreCase) ||
                     (altName.Length > 0 && string.Equals(property.Name, altName, StringComparison.OrdinalIgnoreCase)))
                     return property.PropertyType;

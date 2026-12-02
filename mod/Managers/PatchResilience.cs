@@ -29,6 +29,8 @@ public static class PatchResilience
 {
     private const BindingFlags AllFlags =
         BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
+    private const BindingFlags InstanceDeclared =
+        BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly;
 
     private static readonly HashSet<string> BasePropertyNames = new(StringComparer.Ordinal)
     {
@@ -315,26 +317,18 @@ public static class PatchResilience
                     }
                     else if (candidates.Count > 1)
                     {
-                        resolved = PickOverloadForPatch(patchType, declType, methodName!, logger);
+                        resolved = PickOverloadForPatch(patchType, declType, methodName!, candidates, logger);
                         if (resolved != null) ManualTargets.Add(patchType);
                     }
                 }
                 else
                 {
-                    try
+                    resolved = methodType switch
                     {
-                        resolved = methodType switch
-                        {
-                            MethodType.Getter => AccessTools.PropertyGetter(declType, methodName),
-                            MethodType.Setter => AccessTools.PropertySetter(declType, methodName),
-                            _ => AccessTools.Method(declType, methodName, argTypes),
-                        };
-                    }
-                    catch (AmbiguousMatchException) when (methodType == MethodType.Normal && argTypes == null)
-                    {
-                        resolved = PickOverloadForPatch(patchType, declType, methodName!, logger);
-                        if (resolved != null) ManualTargets.Add(patchType);
-                    }
+                        MethodType.Getter => AccessTools.PropertyGetter(declType, methodName),
+                        MethodType.Setter => AccessTools.PropertySetter(declType, methodName),
+                        _ => AccessTools.Method(declType, methodName, argTypes),
+                    };
                 }
                 // 인자 형식을 지정했는데 정확히 맞는 메서드가 없음: 업데이트로 인자가 늘거나 형식이 바뀐 경우.
                 // 같은 이름이 하나뿐이고 패치 인자와 맞으면 그것을 고른다(2026-11-23). 전에는 필수 패치가 그대로 빠졌다.
@@ -361,9 +355,8 @@ public static class PatchResilience
     /// <summary>오버로드가 생겨 Harmony 속성만으로는 대상을 못 정한 패치 클래스(직접 붙임).</summary>
     private static readonly HashSet<Type> ManualTargets = new();
 
-    private static MethodInfo? PickOverloadForPatch(Type patchType, Type declType, string methodName, MelonLogger.Instance logger)
+    private static MethodInfo? PickOverloadForPatch(Type patchType, Type declType, string methodName, List<MethodInfo> candidates, MelonLogger.Instance logger)
     {
-        var candidates = PatchSignatureCheck.SameNameMethods(declType, methodName);
         var pick = PatchSignatureCheck.PickOverload(patchType, candidates, out string note);
         logger.Warning($"[Harmony/Resolve] '{patchType.Name}': {declType.Name}.{methodName}에 업데이트로 오버로드가 생김 — {note}" +
                        (pick == null ? ". [HarmonyPatch]에 인자 형식을 지정해야 함" : ""));
@@ -518,7 +511,7 @@ public static class PatchResilience
             }
             catch (AmbiguousMatchException)
             {
-                // 업데이트로 같은 이름의 오버로드가 생김(인자 형식 미지정 조회). 아래 이름·개수 대조로 넘어가고,
+                // 업데이트로 같은 이름의 오버로드가 생김(AccessTools.Method 경유). 아래 이름·개수 대조로 넘어가고,
                 // 여러 개면 고르지 않는다(엉뚱한 오버로드를 패치하지 않도록).
             }
         }
@@ -581,20 +574,16 @@ public static class PatchResilience
     }
 
     /// <summary>
-    /// <see cref="FindClosureMethodCore"/>를 통해 패치가 읽는 캡처 필드(<paramref name="requiredClosureMembers"/>,
-    /// 예: "track", "args")가 있는 클로저의 람다만 후보로 삼는다. 같은 시그니처 람다가 다른 클로저에 생겨도 헷갈리지 않음.
+    /// 패치가 읽는 캡처 필드(<paramref name="requiredClosureMembers"/>, 예: "track", "args")가 있는 클로저의 람다만 후보로 삼는다.
+    /// 같은 시그니처 람다가 다른 클로저에 생겨도 헷갈리지 않음.
     /// </summary>
     public static MethodInfo? FindClosureMethodCapturing(
         Type outerType, string methodPrefix, string[] requiredClosureMembers, params Type[] paramTypes)
-        => FindClosureMethodCore(outerType, methodPrefix, 0, null, requiredClosureMembers, paramTypes);
-
-    private static MethodInfo? FindClosureMethodCore(
-        Type outerType, string methodPrefix, int matchIndex, string? accessedOwnerFieldName, string[]? requiredClosureMembers, Type[] paramTypes)
     {
         string paramSig = string.Join(",", Array.ConvertAll(paramTypes, p => p.Name));
-        string key = $"{outerType.FullName ?? outerType.Name}:{methodPrefix}({paramSig})#{matchIndex}:{accessedOwnerFieldName ?? "*"}{CaptureSuffix(requiredClosureMembers)}";
+        string key = $"{outerType.FullName ?? outerType.Name}:{methodPrefix}({paramSig})#0:*{CaptureSuffix(requiredClosureMembers)}";
         return LambdaTranslator.TranslateClosureMethod(
-            key, outerType, methodPrefix, paramTypes, matchIndex, accessedOwnerFieldName, requiredClosureMembers);
+            key, outerType, methodPrefix, paramTypes, 0, null, requiredClosureMembers);
     }
 
     private static string CaptureSuffix(string[]? members)
@@ -659,16 +648,16 @@ public static class PatchResilience
 
     private static PropertyInfo? FindPropertyCore(Type targetType, Type valueType, bool requireSetter, params string[] preferredNames)
     {
-        bool Matches(PropertyInfo p) => requireSetter
+        bool Matches(PropertyInfo p) => p.GetIndexParameters().Length == 0 && (requireSetter
             ? p.SetMethod != null && p.PropertyType.IsAssignableFrom(valueType)
-            : p.GetMethod != null && valueType.IsAssignableFrom(p.PropertyType);
+            : p.GetMethod != null && valueType.IsAssignableFrom(p.PropertyType));
 
         for (Type? t = targetType; t != null && t != typeof(Il2CppObjectBase) && t != typeof(object); t = t.BaseType)
         {
             foreach (string name in preferredNames)
             {
-                var p = t.GetProperty(name, AllFlags)
-                    ?? t.GetProperty($"_{name}_k__BackingField", AllFlags);
+                var p = t.GetProperty(name, InstanceDeclared)
+                    ?? t.GetProperty($"_{name}_k__BackingField", InstanceDeclared);
                 if (p != null && Matches(p))
                     return p;
             }
@@ -679,9 +668,9 @@ public static class PatchResilience
         var seenPropNames = new HashSet<string>(StringComparer.Ordinal);
         for (Type? t = targetType; t != null && t != typeof(Il2CppObjectBase) && t != typeof(object); t = t.BaseType)
         {
-            foreach (var p in t.GetProperties(AllFlags))
+            foreach (var p in t.GetProperties(InstanceDeclared))
             {
-                if (BasePropertyNames.Contains(p.Name) || !seenPropNames.Add(p.Name)) continue;
+                if (p.GetIndexParameters().Length > 0 || BasePropertyNames.Contains(p.Name) || !seenPropNames.Add(p.Name)) continue;
                 bool ok = requireSetter
                     ? p.SetMethod != null && (p.PropertyType == valueType || (valueType != typeof(Il2CppObjectBase) && p.PropertyType.IsAssignableFrom(valueType)))
                     : p.GetMethod != null && (p.PropertyType == valueType || (valueType != typeof(Il2CppObjectBase) && valueType.IsAssignableFrom(p.PropertyType)));
@@ -824,7 +813,7 @@ public static class PatchResilience
         var actions = new List<Action<T, T>>();
         for (Type? t = typeof(T); t != null && t != typeof(Il2CppObjectBase) && t != typeof(object); t = t.BaseType)
         {
-            foreach (var prop in t.GetProperties(AllFlags))
+            foreach (var prop in t.GetProperties(InstanceDeclared))
             {
                 if (!seen.Add(prop.Name)) continue;
                 if (BasePropertyNames.Contains(prop.Name)) continue;

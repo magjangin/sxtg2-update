@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Reflection;
 using System.Text;
@@ -48,10 +49,11 @@ public static class LambdaTranslator
         public const string NativeLoose = "native-loose"; // 느슨 대조로 하나만 맞음
         public const string Ambiguous = "ambiguous";    // 기계어로 여러 개가 맞아 순서로 고름
         public const string Single = "single";          // 후보 하나(필드 지정 없음)
+        public const string UnverifiedSingle = "unverified"; // 후보 하나지만 필터/기계어 검증을 통과 못 해 매 부팅 경고
         public const string Order = "order";            // 후보 여럿을 순서로 고름(기계어 확인 실패/필드 지정 없음)
         public const string Coroutine = "coroutine";
 
-        public static bool Unverified(string how) => how == Order || how == Ambiguous;
+        public static bool Unverified(string how) => how == Order || how == Ambiguous || how == UnverifiedSingle;
     }
 
     public sealed class LambdaEntry
@@ -305,15 +307,18 @@ public static class LambdaTranslator
             return null;
         }
 
+        bool degraded = false;
         if (requiredClosureMembers is { Length: > 0 })
         {
             candidates = Filter(candidates, c => HasMembers(c.Method.DeclaringType!, requiredClosureMembers), key,
-                $"캡처 필드({string.Join(", ", requiredClosureMembers)})가 있는 클로저");
+                $"캡처 필드({string.Join(", ", requiredClosureMembers)})가 있는 클로저", out bool fellBack);
+            degraded |= fellBack;
         }
         if (ownerType != null)
         {
             candidates = Filter(candidates, c => CanReachOwner(c, outerType, ownerType), key,
-                $"소유자({ownerType.Name})에 닿는 람다");
+                $"소유자({ownerType.Name})에 닿는 람다", out bool fellBack);
+            degraded |= fellBack;
         }
         if (candidates.Exists(c => c.Exact))
             candidates = candidates.FindAll(c => c.Exact);
@@ -327,7 +332,8 @@ public static class LambdaTranslator
         {
             Type effectiveOwner = ownerType ?? outerType;
             targetFieldOffset = GetIl2CppFieldOffset(effectiveOwner, accessedOwnerFieldName!);
-            (chosen, how) = ChooseByNativeBody(key, effectiveOwner, candidates, idx, accessedOwnerFieldName!, targetFieldOffset);
+            (chosen, how, bool nativeDegraded) = ChooseByNativeBody(key, effectiveOwner, candidates, idx, accessedOwnerFieldName!, targetFieldOffset);
+            degraded |= nativeDegraded;
         }
         else
         {
@@ -341,13 +347,18 @@ public static class LambdaTranslator
                     "구별할 필드(accessedOwnerFieldName)나 캡처 필드(requiredClosureMembers)를 지정하세요.");
             }
         }
+        if (degraded && how == How.Single)
+        {
+            how = How.UnverifiedSingle;
+            _unverifiedCount++;
+        }
 
         _resolvedMethods[key] = chosen;
         RecordTranslation(key, outerType, ownerType ?? outerType, chosen, targetFieldOffset, how, candidates.Count);
         return chosen;
     }
 
-    private static (MethodInfo Chosen, string How) ChooseByNativeBody(
+    private static (MethodInfo Chosen, string How, bool Degraded) ChooseByNativeBody(
         string key, Type effectiveOwner, List<Candidate> candidates, int idx, string fieldName, int targetFieldOffset)
     {
         var results = new NativeLambdaScan.Result[candidates.Count];
@@ -364,7 +375,7 @@ public static class LambdaTranslator
             }
 
             if (hits.Count == 1)
-                return (candidates[hits[0]].Method, how);
+                return (candidates[hits[0]].Method, how, false);
 
             if (hits.Count > 1)
             {
@@ -372,7 +383,7 @@ public static class LambdaTranslator
                 _unverifiedCount++;
                 Melon<Core>.Logger.Warning(
                     $"{LOG_PREFIX} '{key}' 필드 '{fieldName}'(0x{targetFieldOffset:X})를 읽는 후보가 {hits.Count}개 → {candidates[pick].Method.Name}을(를) 순서로 선택.");
-                return (candidates[pick].Method, How.Ambiguous);
+                return (candidates[pick].Method, How.Ambiguous, true);
             }
         }
 
@@ -383,15 +394,16 @@ public static class LambdaTranslator
             Melon<Core>.Logger.Warning(
                 $"{LOG_PREFIX} '{key}' 기계어 대조 실패(필드 '{fieldName}' 오프셋 {targetFieldOffset}) → 후보 {candidates.Count}개({Names(candidates)}) 중 " +
                 $"{idx}번째({chosen.Name})를 순서로 선택. 자켓이 엉뚱하면 tools/version_diff/dis.py로 본문을 확인하세요.");
-            return (chosen, How.Order);
+            return (chosen, How.Order, true);
         }
 
         // 후보 하나: 소유자 로드는 보이는데 대상 필드를 안 읽으면 업데이트로 람다 역할이 바뀌었을 수 있음
-        if (results[0] == NativeLambdaScan.Result.OwnerOnly)
+        bool ownerOnly = results[0] == NativeLambdaScan.Result.OwnerOnly;
+        if (ownerOnly)
             Melon<Core>.Logger.Warning(
                 $"{LOG_PREFIX} '{key}' 유일한 후보 {chosen.Name}의 본문에서 소유자는 읽지만 필드 '{fieldName}'(0x{targetFieldOffset:X}) 접근이 보이지 않습니다. " +
                 "게임 업데이트로 람다가 바뀌었을 수 있으니 dis.py로 확인하세요.");
-        return (chosen, How.Single);
+        return (chosen, How.Single, ownerOnly);
     }
 
     private static List<int> ScanAll(Type effectiveOwner, List<Candidate> candidates, int targetFieldOffset, bool strict, NativeLambdaScan.Result[]? results)
@@ -448,10 +460,11 @@ public static class LambdaTranslator
         }
     }
 
-    private static List<Candidate> Filter(List<Candidate> candidates, Predicate<Candidate> keep, string key, string what)
+    private static List<Candidate> Filter(List<Candidate> candidates, Predicate<Candidate> keep, string key, string what, out bool fellBack)
     {
         var kept = candidates.FindAll(keep);
-        if (kept.Count > 0) return kept;
+        if (kept.Count > 0) { fellBack = false; return kept; }
+        fellBack = true;
         Melon<Core>.Logger.Warning(
             $"{LOG_PREFIX} '{key}' 후보 {candidates.Count}개({Names(candidates)}) 중 {what}가 없음 → 거르지 않고 진행(패치가 필요한 값을 못 읽을 수 있음)");
         return candidates;
@@ -511,7 +524,7 @@ public static class LambdaTranslator
             if (closureType == outerType || closureType.IsAssignableFrom(outerType))
             {
                 // this만 잡은 람다는 바깥 형식의 인스턴스 메서드라 __instance가 곧 소유자 (IL2CPP TryCast 폴백 지원)
-                var tryCast = BuildTryCast<TOwner>();
+                var tryCast = TryCastCache<TOwner>.Fn;
                 getOwner = tryCast == null
                     ? (inst => inst as TOwner)
                     : (inst => inst as TOwner ?? tryCast(inst));
@@ -590,10 +603,11 @@ public static class LambdaTranslator
 
     private static void WarnIfUnverified(string key, LambdaEntry cached)
     {
-        if (!How.Unverified(cached.How) || cached.Candidates <= 1) return;
+        if (!How.Unverified(cached.How)) return;
+        if (cached.How != How.UnverifiedSingle && cached.Candidates <= 1) return;
         _unverifiedCount++;
         Melon<Core>.Logger.Warning(
-            $"{LOG_PREFIX} '{key}'는 후보 {cached.Candidates}개 중 {cached.MethodName}을(를) 기계어로 확인하지 못하고 순서로 고른 결과입니다" +
+            $"{LOG_PREFIX} '{key}'는 후보 {cached.Candidates}개 중 {cached.MethodName}을(를) 기계어로 확인하지 못하고 고른 결과입니다" +
             $"(how={cached.How}). 화면이 이상하면 tools/version_diff/dis.py로 본문을 확인하세요.");
     }
 
@@ -664,7 +678,7 @@ public static class LambdaTranslator
             if (!m.Success) continue;
             var moveNext = AccessTools.Method(nested, "MoveNext");
             if (moveNext == null) continue;
-            matches.Add((nested, moveNext, int.Parse(m.Groups[1].Value)));
+            matches.Add((nested, moveNext, int.Parse(m.Groups[1].Value, NumberStyles.Integer, CultureInfo.InvariantCulture)));
         }
 
         if (matches.Count == 0)
@@ -673,16 +687,21 @@ public static class LambdaTranslator
             return null;
         }
         matches.Sort((a, b) => a.Ordinal.CompareTo(b.Ordinal));
+        string how = How.Coroutine;
         if (matches.Count > 1)
+        {
+            how = How.Order;
+            _unverifiedCount++;
             Melon<Core>.Logger.Warning(
                 $"{LOG_PREFIX} '{key}' 이름이 맞는 상태머신 {matches.Count}개(오버로드된 코루틴?) → 번호가 가장 작은 {matches[0].Type.Name} 선택");
+        }
 
         var chosen = matches[0];
         BindState(chosen.Type, out getState, out setState);
         if (getState == null || setState == null)
             Melon<Core>.Logger.Warning($"{LOG_PREFIX} '{key}' {chosen.Type.Name}에 상태 필드(<>1__state)가 없음 → 패치는 붙지만 아무것도 안 함");
         _resolvedMethods[key] = chosen.MoveNext;
-        RecordTranslation(key, outerType, outerType, chosen.MoveNext, -1, How.Coroutine, matches.Count);
+        RecordTranslation(key, outerType, outerType, chosen.MoveNext, -1, how, matches.Count);
         return chosen.MoveNext;
     }
 
@@ -764,7 +783,7 @@ public static class LambdaTranslator
     private static int LambdaOrdinal(string name)
     {
         var om = OrdinalRx.Match(name);
-        return om.Success && int.TryParse(om.Groups[1].Value, out int n) ? n : int.MaxValue;
+        return om.Success && int.TryParse(om.Groups[1].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int n) ? n : int.MaxValue;
     }
 
     /// <summary>Il2CppInterop 이름(<c>_M_b__</c>)과 원래 이름(<c>&lt;M&gt;b__</c>) 둘 다 받는다.</summary>
@@ -869,6 +888,11 @@ public static class LambdaTranslator
         }
     }
 
+    private static class TryCastCache<TOwner> where TOwner : class
+    {
+        public static readonly Func<Il2CppObjectBase, TOwner?>? Fn = BuildTryCast<TOwner>();
+    }
+
     private static Func<Il2CppObjectBase, TOwner?>? BuildTryCast<TOwner>() where TOwner : class
     {
         if (!typeof(Il2CppObjectBase).IsAssignableFrom(typeof(TOwner))) return null;
@@ -947,9 +971,9 @@ public static class LambdaTranslator
         if (string.IsNullOrEmpty(_cacheFilePath) || !File.Exists(_cacheFilePath)) return;
 
         string json = File.ReadAllText(_cacheFilePath, Encoding.UTF8);
-        var fpMatch = Regex.Match(json, "\"buildFingerprint\"\\s*:\\s*\"([^\"]*)\"");
+        var fpMatch = Regex.Match(json, "\"buildFingerprint\"\\s*:\\s*\"(?<v>(?:[^\"\\\\]|\\\\.)*)\"");
         if (fpMatch.Success)
-            _cachedBuildFingerprint = fpMatch.Groups[1].Value;
+            _cachedBuildFingerprint = Unescape(fpMatch.Groups["v"].Value);
 
         // 항목마다 필드를 따로 읽어 순서·추가 필드(how, candidates)에 영향받지 않게 함(옛 형식도 그대로 읽힘)
         foreach (Match m in EntryRx.Matches(json))
@@ -979,7 +1003,7 @@ public static class LambdaTranslator
     private static int Int(string body, string name, int fallback)
     {
         var m = Regex.Match(body, "\"" + name + "\"\\s*:\\s*(?<v>-?\\d+)");
-        return m.Success && int.TryParse(m.Groups["v"].Value, out int v) ? v : fallback;
+        return m.Success && int.TryParse(m.Groups["v"].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int v) ? v : fallback;
     }
 
     private static void SaveCache()
@@ -1003,10 +1027,10 @@ public static class LambdaTranslator
                 $"\"closure\": \"{EscapeJson(e.ClosureTypeName)}\", " +
                 $"\"method\": \"{EscapeJson(e.MethodName)}\", " +
                 $"\"ownerField\": \"{EscapeJson(e.OwnerFieldName)}\", " +
-                $"\"fieldOffset\": {e.TargetFieldOffset}, " +
+                $"\"fieldOffset\": {e.TargetFieldOffset.ToString(CultureInfo.InvariantCulture)}, " +
                 $"\"rva\": \"{EscapeJson(e.RvaHex)}\", " +
                 $"\"how\": \"{EscapeJson(e.How)}\", " +
-                $"\"candidates\": {e.Candidates} }}{comma}");
+                $"\"candidates\": {e.Candidates.ToString(CultureInfo.InvariantCulture)} }}{comma}");
         }
 
         sb.AppendLine("  }");
