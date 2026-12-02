@@ -32,7 +32,7 @@ public static class NativeLambdaScan
     }
 
     /// <summary>
-    /// 기본 스캔 길이. 자켓 람다는 0x30바이트, BGA 람다의 대상 필드 로드는 0x39바이트 지점. 첫 int3 2개(함수 끝 패딩)에서 멈춘다.
+    /// 기본 스캔 길이. 자켓 람다는 0x30바이트, BGA 람다의 대상 필드 로드는 0x39바이트 지점. 첫 int3(0xCC, 함수 끝 패딩)에서 멈춘다.
     /// </summary>
     public const int DefaultScanBytes = 192;
 

@@ -165,4 +165,24 @@ public class BuildFingerprintTests
         Assert.NotEqual("?", hash1);
         Assert.NotEqual(hash1, hash2);
     }
+
+    [Fact]
+    public void HasRequiredBinaryKeys_RejectsMissingOrUnknownBinaryKeys()
+    {
+        var fp = new Dictionary<string, string>
+        {
+            ["gameAssemblySize"] = "64716288",
+            ["gameAssemblyStamp"] = "6B080821",
+            ["metadataHeader"] = "624FDC26EF006F97",
+        };
+        Assert.True(BuildFingerprint.HasRequiredBinaryKeys(fp));
+
+        var withUnknown = new Dictionary<string, string>(fp) { ["metadataHeader"] = "?" };
+        Assert.False(BuildFingerprint.HasRequiredBinaryKeys(withUnknown));
+
+        var missingKey = new Dictionary<string, string>(fp);
+        missingKey.Remove("gameAssemblyStamp");
+        Assert.False(BuildFingerprint.HasRequiredBinaryKeys(missingKey));
+        Assert.False(BuildFingerprint.HasRequiredBinaryKeys(null));
+    }
 }

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -188,10 +189,10 @@ public static class IcfScanner
             string line = lines[i];
             int eq = line.IndexOf('=');
             if (eq <= 2 || !line.StartsWith("0x", StringComparison.Ordinal)) continue;
-            if (!long.TryParse(line.AsSpan(2, eq - 2), System.Globalization.NumberStyles.HexNumber, null, out long rva)) continue;
+            if (!long.TryParse(line.AsSpan(2, eq - 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out long rva)) continue;
             int bar = line.IndexOf('|', eq);
             string countText = bar < 0 ? line.Substring(eq + 1) : line.Substring(eq + 1, bar - eq - 1);
-            if (!int.TryParse(countText, out int count)) continue;
+            if (!int.TryParse(countText, NumberStyles.Integer, CultureInfo.InvariantCulture, out int count)) continue;
             _byRva[rva] = new Entry { Count = count, Sharers = bar < 0 ? "" : line.Substring(bar + 1) };
         }
 
@@ -218,7 +219,7 @@ public static class IcfScanner
             foreach (long rva in keys)
             {
                 var e = _byRva[rva];
-                sb.Append("0x").Append(rva.ToString("X")).Append('=').Append(e.Count);
+                sb.Append("0x").Append(rva.ToString("X", CultureInfo.InvariantCulture)).Append('=').Append(e.Count.ToString(CultureInfo.InvariantCulture));
                 if (e.Sharers.Length > 0) sb.Append('|').Append(e.Sharers);
                 sb.Append('\n');
             }
