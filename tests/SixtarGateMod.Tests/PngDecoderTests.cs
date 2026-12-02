@@ -244,4 +244,41 @@ public class PngDecoderTests
         png.Write(Chunk("IEND", Array.Empty<byte>()));
         Assert.False(PngDecoder.TryDecode(png.ToArray(), 0, out _, out _, out _));
     }
+
+    [Fact]
+    public void ChunkOrderingPlteValidationAndBitDepth_RejectMalformedPngs()
+    {
+        // IDAT before IHDR
+        var ihdr = new byte[13];
+        ihdr[3] = 1; ihdr[7] = 1; ihdr[8] = 8; ihdr[9] = 0;
+        var outOfOrder = new MemoryStream();
+        outOfOrder.Write(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 });
+        outOfOrder.Write(Chunk("IDAT", new byte[] { 0x78, 0x9C }));
+        outOfOrder.Write(Chunk("IHDR", ihdr));
+        outOfOrder.Write(Chunk("IEND", Array.Empty<byte>()));
+        Assert.False(PngDecoder.TryDecode(outOfOrder.ToArray(), 0, out _, out _, out _));
+
+        // Duplicate IHDR
+        var dupIhdr = new MemoryStream();
+        dupIhdr.Write(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 });
+        dupIhdr.Write(Chunk("IHDR", ihdr));
+        dupIhdr.Write(Chunk("IHDR", ihdr));
+        dupIhdr.Write(Chunk("IEND", Array.Empty<byte>()));
+        Assert.False(PngDecoder.TryDecode(dupIhdr.ToArray(), 0, out _, out _, out _));
+
+        // Invalid PLTE length (not divisible by 3) & unsupported 4-bit depth & short buffer
+        Assert.False(PngDecoder.TryDecode(Png(1, 1, 3, new byte[] { 0, 0 }, plte: new byte[] { 1, 2 }), 0, out _, out _, out _));
+        Assert.False(PngDecoder.TryDecode(Png(1, 1, 0, new byte[] { 0, 0 }, bitDepth: 4), 0, out _, out _, out _));
+        Assert.False(PngDecoder.TryDecode(new byte[16], 0, out _, out _, out _));
+    }
+
+    [Fact]
+    public void PaethFilter_SelectsUpperLeftCBranch()
+    {
+        // 0행 [20, 30] (None), 1행 x=0은 Paeth(0,20,0)=20이므로 246 -> (246+20)&255 = 10, x=1은 a=10, b=30, c=20 -> p=20 -> pc=0으로 c(20) 선택, diff=5 -> 25
+        var raw = new byte[] { 0, 20, 30, 4, 246, 5 };
+        Assert.True(PngDecoder.TryDecode(Png(2, 2, 0, raw), 0, out _, out _, out var rgba));
+        Assert.Equal(10, rgba[0]);
+        Assert.Equal(25, rgba[4]);
+    }
 }

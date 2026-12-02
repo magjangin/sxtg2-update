@@ -10,7 +10,6 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
-    <PackageReference Include="System.Text.Encoding.CodePages" Version="8.0.0" />
     <PackageReference Include="xunit" Version="2.9.2" />
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
   </ItemGroup>
@@ -23,6 +22,7 @@
     <Compile Include="..\..\mod\Loaders\PngDecoder.cs" Link="Loaders\PngDecoder.cs" />
     <Compile Include="..\..\mod\Managers\AtomicFile.cs" Link="Managers\AtomicFile.cs" />
     <Compile Include="..\..\mod\Managers\BuildFingerprint.cs" Link="Managers\BuildFingerprint.cs" />
+    <Compile Include="..\..\mod\Managers\ModConfigParser.cs" Link="Managers\ModConfigParser.cs" />
     <Compile Include="..\..\mod\Managers\NativeLambdaScan.cs" Link="Managers\NativeLambdaScan.cs" />
     <Compile Include="..\..\mod\Managers\PatchSignatureCheck.cs" Link="Managers\PatchSignatureCheck.cs" />
     <Compile Include="..\..\mod\Managers\X64Decoder.cs" Link="Managers\X64Decoder.cs" />

@@ -22,7 +22,7 @@ public class SourceHygieneTests
     }
 
     // 빈 catch는 (1) 예외 필터로 좁히거나 (2) 본문에 이유 주석을 넣거나 (3) 같은 줄 끝에 이유 주석을 달아야 한다.
-    private static readonly Regex EmptyCatch = new(@"catch\s*(\(\s*Exception\s*\))?\s*\{\s*\}(?!\s*//)", RegexOptions.Compiled);
+    private static readonly Regex EmptyCatch = new(@"catch\s*(\(\s*Exception(?:\s+\w+)?\s*\))?\s*\{\s*\}(?!\s*//)", RegexOptions.Compiled);
 
     [Fact]
     public void NoUndocumentedEmptyCatchBlocks()
@@ -46,10 +46,12 @@ public class SourceHygieneTests
         string root = RepoRoot();
         string csproj = File.ReadAllText(Path.Combine(root, "mod", "SixtarGateMod.csproj"));
         string core = File.ReadAllText(Path.Combine(root, "mod", "Core.cs"));
+        string changelog = File.ReadAllText(Path.Combine(root, "CHANGELOG.md"));
         string v1 = Regex.Match(csproj, "<Version>([^<]+)</Version>").Groups[1].Value;
         string v2 = Regex.Match(core, "MelonInfo\\(typeof\\(SixtarGateMod\\.Core\\), \"SixtarGateMod\", \"([^\"]+)\"").Groups[1].Value;
-        Assert.NotEmpty(v1);
+        Assert.Matches(@"^\d+\.\d+\.\d+$", v1);
         Assert.Equal(v1, v2);
+        Assert.Matches($@"(?m)^## \[{Regex.Escape(v1)}\]", changelog);
     }
 
     // AGENTS.md에 기록된 IL2CPP/MelonLoader 금지 패턴이 코드에 다시 들어오지 않게 고정한다.
@@ -61,7 +63,69 @@ public class SourceHygieneTests
         ("new Rect(...) (il2cpp_runtime_invoke 유발, Box 또는 객체 이니셜라이저 사용)", new Regex(@"\bnew\s+(UnityEngine\.)?Rect\s*\(", RegexOptions.Compiled)),
         ("OnGUI (이 빌드에서 IMGUI unstripping 실패)", new Regex(@"\bvoid\s+OnGUI\s*\(", RegexOptions.Compiled)),
         ("Harmony.PatchAll (ApplyAllPatches 우회·이중 패치 방지)", new Regex(@"\.PatchAll\s*\(", RegexOptions.Compiled)),
+        ("PlayLocalSound (~3분 고정 타임라인 제한)", new Regex(@"\bPlayLocalSound\s*\(", RegexOptions.Compiled)),
+        ("AllTracks 직접 주입 (공식 카테고리 오염)", new Regex(@"\bAllTracks\.Add\s*\(", RegexOptions.Compiled)),
     };
+
+    private static string StripCommentsAndStrings(string source)
+    {
+        // 문자열 리터럴("...", @"...")과 주석(//, /* */)을 공백으로 치환하되 줄바꿈은 보존한다.
+        var sb = new System.Text.StringBuilder(source.Length);
+        int i = 0;
+        while (i < source.Length)
+        {
+            char c = source[i];
+            if (c == '/' && i + 1 < source.Length && source[i + 1] == '/')
+            {
+                while (i < source.Length && source[i] != '\n') i++;
+                continue;
+            }
+            if (c == '/' && i + 1 < source.Length && source[i + 1] == '*')
+            {
+                i += 2;
+                while (i + 1 < source.Length && !(source[i] == '*' && source[i + 1] == '/'))
+                {
+                    if (source[i] == '\n') sb.Append('\n');
+                    i++;
+                }
+                i += 2;
+                continue;
+            }
+            if (c == '@' && i + 1 < source.Length && source[i + 1] == '"')
+            {
+                i += 2;
+                sb.Append(' ');
+                while (i < source.Length)
+                {
+                    if (source[i] == '"')
+                    {
+                        if (i + 1 < source.Length && source[i + 1] == '"') { i += 2; continue; }
+                        i++;
+                        break;
+                    }
+                    if (source[i] == '\n') sb.Append('\n');
+                    i++;
+                }
+                continue;
+            }
+            if (c == '"')
+            {
+                i++;
+                sb.Append(' ');
+                while (i < source.Length)
+                {
+                    if (source[i] == '\\') { i += 2; continue; }
+                    if (source[i] == '"') { i++; break; }
+                    if (source[i] == '\n') sb.Append('\n');
+                    i++;
+                }
+                continue;
+            }
+            sb.Append(c);
+            i++;
+        }
+        return sb.ToString();
+    }
 
     [Fact]
     public void NoForbiddenIl2CppOrMelonPatterns()
@@ -69,12 +133,11 @@ public class SourceHygieneTests
         var offenders = new List<string>();
         foreach (var file in ModSources())
         {
-            string[] lines = File.ReadAllLines(file);
+            string cleaned = StripCommentsAndStrings(File.ReadAllText(file));
+            string[] lines = cleaned.Split('\n');
             for (int i = 0; i < lines.Length; i++)
             {
-                string line = lines[i];
-                int comment = line.IndexOf("//", StringComparison.Ordinal);
-                string code = comment >= 0 ? line.Substring(0, comment) : line;
+                string code = lines[i];
                 foreach (var (name, rx) in ForbiddenPatterns)
                 {
                     if (rx.IsMatch(code))
@@ -91,16 +154,22 @@ public class SourceHygieneTests
     public void CustomPlayGatePatchesAreCritical()
     {
         var sources = ModSources().ToDictionary(f => f, File.ReadAllText);
-        string core = sources.First(kv => kv.Key.EndsWith(Path.DirectorySeparatorChar + "Core.cs")).Value;
-        var gate = Regex.Match(core, @"MissingOf\(([^;]*)\);", RegexOptions.Singleline);
-        Assert.True(gate.Success, "Core.CustomPlayReady의 MissingOf(...) 목록을 찾지 못함");
-        var names = Regex.Matches(gate.Groups[1].Value, @"typeof\((?:\w+\.)*(\w+)\)").Select(m => m.Groups[1].Value).ToList();
+        var gates = new List<Match>();
+        foreach (var src in sources.Values)
+            foreach (Match m in Regex.Matches(src, @"MissingOf\(([^;]*)\);", RegexOptions.Singleline))
+                gates.Add(m);
+        Assert.NotEmpty(gates);
+
+        var names = new List<string>();
+        foreach (var g in gates)
+            foreach (Match m in Regex.Matches(g.Groups[1].Value, @"typeof\((?:\w+\.)*(\w+)\)"))
+                names.Add(m.Groups[1].Value);
         Assert.True(names.Count >= 4, "게이트 목록이 너무 짧음: " + string.Join(", ", names));
 
         var notCritical = new List<string>();
         foreach (var name in names)
         {
-            var decl = new Regex(@"\[CriticalPatch\([^\]]*\)\]\s*public static class " + Regex.Escape(name) + @"\b");
+            var decl = new Regex(@"\[CriticalPatch\([^\]]*\)\](?:\s*\[[^\]]*\])*\s*public static class " + Regex.Escape(name) + @"\b");
             if (!sources.Values.Any(text => decl.IsMatch(text))) notCritical.Add(name);
         }
         Assert.True(notCritical.Count == 0, "[CriticalPatch]가 없는 게이트 패치: " + string.Join(", ", notCritical));
