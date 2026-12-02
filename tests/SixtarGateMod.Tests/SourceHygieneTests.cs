@@ -181,4 +181,87 @@ public class SourceHygieneTests
         string core = File.ReadAllText(Path.Combine(RepoRoot(), "mod", "Core.cs"));
         Assert.Contains("[assembly: HarmonyDontPatchAll]", core);
     }
+
+    [Fact]
+    public void AllRelativeMarkdownLinksResolve()
+    {
+        string root = RepoRoot();
+        string[] skipDirs = { ".git", "il2cpp_dump", "cpp2il_out", "src_dummy", "slices", "logs", "input", "dist", "bin", "obj", ".reatool" };
+        var linkRx = new Regex(@"(?<!\\)\[[^\]]*\]\(([^)\r\n]+)\)", RegexOptions.Compiled);
+        var inlineCodeRx = new Regex(@"`[^`\r\n]*`", RegexOptions.Compiled);
+        var broken = new List<string>();
+
+        foreach (string mdPath in Directory.EnumerateFiles(root, "*.md", SearchOption.AllDirectories))
+        {
+            string rel = Path.GetRelativePath(root, mdPath).Replace('\\', '/');
+            var segs = rel.Split('/');
+            if (segs.Any(s => skipDirs.Contains(s, StringComparer.OrdinalIgnoreCase))) continue;
+
+            string dir = Path.GetDirectoryName(mdPath)!;
+            string? fence = null;
+            int lineNo = 0;
+            foreach (string rawLine in File.ReadLines(mdPath))
+            {
+                lineNo++;
+                string trimmed = rawLine.TrimStart();
+                if (fence == null)
+                {
+                    if (trimmed.StartsWith("```")) { fence = "```"; continue; }
+                    if (trimmed.StartsWith("~~~")) { fence = "~~~"; continue; }
+                }
+                else
+                {
+                    if (trimmed.StartsWith(fence)) fence = null;
+                    continue;
+                }
+
+                string line = inlineCodeRx.Replace(rawLine, "");
+                foreach (Match m in linkRx.Matches(line))
+                {
+                    string target = m.Groups[1].Value.Trim();
+                    if (target.Length == 0 || target.StartsWith('#')) continue;
+                    if (target.StartsWith('<') && target.EndsWith('>')) target = target[1..^1].Trim();
+                    else
+                    {
+                        // "path \"optional title\"" 형태 분리
+                        int sp = target.IndexOf(" \"", StringComparison.Ordinal);
+                        if (sp > 0) target = target[..sp].Trim();
+                    }
+                    if (target.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+                        || target.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
+                        || target.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase)
+                        || target.StartsWith("file://", StringComparison.OrdinalIgnoreCase))
+                        continue;
+
+                    int hash = target.IndexOf('#');
+                    if (hash >= 0) target = target[..hash];
+                    int q = target.IndexOf('?');
+                    if (q >= 0) target = target[..q];
+                    target = Uri.UnescapeDataString(target).Trim();
+                    if (target.Length == 0) continue;
+
+                    string resolved = Path.GetFullPath(Path.Combine(dir, target.Replace('/', Path.DirectorySeparatorChar)));
+                    if (!File.Exists(resolved) && !Directory.Exists(resolved))
+                        broken.Add($"{rel}:{lineNo} -> {m.Groups[1].Value}");
+                }
+            }
+        }
+
+        Assert.True(broken.Count == 0, "깨진 상대 마크다운 링크:\n" + string.Join("\n", broken));
+    }
+
+    [Fact]
+    public void ProjectOverviewVersionMatchesCsproj()
+    {
+        string root = RepoRoot();
+        string csproj = File.ReadAllText(Path.Combine(root, "mod", "SixtarGateMod.csproj"));
+        var csprojMatch = Regex.Match(csproj, @"<Version>([^<]+)</Version>");
+        Assert.True(csprojMatch.Success, "csproj에서 <Version>을 찾지 못함");
+        string ver = csprojMatch.Groups[1].Value.Trim();
+
+        string overview = File.ReadAllText(Path.Combine(root, "docs", "00-overview", "PROJECT_OVERVIEW.md"));
+        var overviewMatch = Regex.Match(overview, @"\|\s*모드 버전\s*\|\s*([0-9]+\.[0-9]+\.[0-9]+)\b");
+        Assert.True(overviewMatch.Success, "PROJECT_OVERVIEW.md에서 모드 버전을 찾지 못함");
+        Assert.Equal(ver, overviewMatch.Groups[1].Value);
+    }
 }
