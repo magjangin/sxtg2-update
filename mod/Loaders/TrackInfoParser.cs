@@ -12,7 +12,7 @@ namespace SixtarGateMod.Loaders;
 /// Separator: half-width ':' or full-width '：' (whichever comes first). The first value read for each field wins.
 /// Keys (lower-cased, substring match unless noted):
 ///   title    곡 제목/title/曲名/歌名/标题/標題/タイトル, exact 제목/曲目
-///   artist   아티스트/artist/composer/艺术家/藝術家/曲师/曲師/作曲/作者/アーティスト, exact 작곡가
+///   artist   아티스트/artist/composer/艺术家/藝術家/曲师/曲師/작곡/作曲/作者/アーティスト
 ///   level    난이도/difficulty/level/难度/難度/等级/等級/難易度/レベル ("1, 4, 7, 10"; ，、/; and full-width digits accepted)
 /// Keys for other things (subtitle 副标题/부제, charter 谱面作者/채보/chart, lyricist 作词/작사/lyric) are ignored.
 /// Files that are not UTF-8 are decoded with <see cref="TextDecoder.InfoFallback"/>.
@@ -23,9 +23,9 @@ public static class TrackInfoParser
     private const string Q = "['’‘`＇′]";
     private static readonly char[] ApostrophesAndSpaces = { '\'', '’', '‘', '`', '＇', '′', '　' };
     private static readonly Regex RegexOClock = new($@"\b([Oo])\s*{Q}\s*(clock)\b", RegexOptions.Compiled | RegexOptions.IgnoreCase);
-    // French/Italian elision with a space before the quote ("D ' Arc", "L ' amour"). The space before the quote is
-    // required so "Guns N' Roses" stays, and the word must not end in a quote so "M 'Hello'" stays.
-    private static readonly Regex RegexPrefix = new($@"\b([CcDdJjLlMmNnTtSs])\s+{Q}\s*([A-Za-z]{{2,}})\b(?!{Q})", RegexOptions.Compiled);
+    // French/Italian elision with a space before the quote ("D ' Arc", "L ' amour"). Preceded by no letter/quote so
+    // English contractions ("Don't 'Give Up'") don't match, and lookahead blocks opening a multi-word quoted phrase ("M 'Hello World'").
+    private static readonly Regex RegexPrefix = new($@"(?<![A-Za-z'’‘`＇′])([CcDdJjLlMmNnTtSs])\s+{Q}\s*([A-Za-z]{{2,}})\b(?!(?:\s+[A-Za-z0-9']+)*\s*{Q}(?![A-Za-z]))", RegexOptions.Compiled);
     private static readonly Regex RegexRockNRoll = new($@"\b([A-Za-z]+)\s*{Q}\s*n\s*{Q}\s*([A-Za-z]+)\b", RegexOptions.Compiled | RegexOptions.IgnoreCase);
     // Contraction tail not followed by another quote, so quoted letters ("Mister 'T'", "the 'S' Club") stay.
     private static readonly Regex RegexContractions = new($@"\b([A-Za-z]+)\s*{Q}\s*(re|ve|ll|t|s|d|m)\b(?!\s*{Q})", RegexOptions.Compiled | RegexOptions.IgnoreCase);
@@ -39,7 +39,6 @@ public static class TrackInfoParser
     private static readonly string[] TitleKeys = { "곡 제목", "곡제목", "title", "曲名", "歌名", "标题", "標題", "タイトル" };
     private static readonly string[] TitleExactKeys = { "제목", "曲目" };
     private static readonly string[] ArtistKeys = { "아티스트", "artist", "composer", "작곡", "艺术家", "藝術家", "曲师", "曲師", "作曲", "作者", "アーティスト" };
-    private static readonly string[] ArtistExactKeys = { "작곡가" };
     private static readonly string[] LevelKeys = { "난이도", "difficulty", "level", "难度", "難度", "等级", "等級", "難易度", "レベル" };
     private static readonly char[] LevelSeparators = { ',', ' ', '\t', '，', '、', '/', '／', ';', '；', '　' };
 
@@ -110,7 +109,7 @@ public static class TrackInfoParser
             {
                 if (info.Title.Length == 0) info.Title = NormalizeMetadataText(value);
             }
-            else if (Matches(key, ArtistKeys, ArtistExactKeys))
+            else if (Matches(key, ArtistKeys, Array.Empty<string>()))
             {
                 if (info.Artist.Length == 0) info.Artist = NormalizeMetadataText(value);
             }

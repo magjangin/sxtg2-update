@@ -122,25 +122,13 @@ public static class ModConfig
 
     private static void MigrateIfOutdated()
     {
-        var old = Parse(ReadConfigLines());
-        if (old.TryGetValue("ConfigVersion", out var v) && int.TryParse(v, out int ver) && ver >= TEMPLATE_VERSION)
+        var old = ModConfigParser.ParseLines(ReadConfigLines());
+        if (old.TryGetValue("ConfigVersion", out var v) && int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out int ver) && ver >= TEMPLATE_VERSION)
             return;
 
-        var lines = DefaultTemplate.Replace("\r", "").Split('\n');
-        int kept = 0;
-        for (int i = 0; i < lines.Length; i++)
-        {
-            string t = lines[i].Trim();
-            if (t.Length == 0 || t.StartsWith("#") || t.StartsWith("//")) continue;
-            int eq = t.IndexOf('=');
-            if (eq <= 0) continue;
-            string key = t.Substring(0, eq).Trim();
-            if (key.Equals("ConfigVersion", StringComparison.OrdinalIgnoreCase)) continue;
-            if (old.TryGetValue(key, out var value)) { lines[i] = $"{key}={value}"; kept++; }
-        }
-
+        var lines = ModConfigParser.BuildMigratedLines(DefaultTemplate, old, out int kept);
         File.Copy(ConfigPath, ConfigPath + ".bak", overwrite: true);
-        AtomicFile.WriteAllText(ConfigPath, string.Join("\n", lines));
+        AtomicFile.WriteAllLines(ConfigPath, lines);
         Melon<Core>.Logger.Msg($"{LOG_PREFIX} config.txt를 템플릿 v{TEMPLATE_VERSION}으로 갱신 (기존 값 {kept}개 유지, 이전 파일은 config.txt.bak으로 보존)");
     }
 
@@ -156,7 +144,7 @@ public static class ModConfig
             // 읽기에 성공한 뒤에만 시각·길이를 기록한다. 전에는 먼저 기록해서, 편집기가 저장하는 순간 파일이 잠겨 읽기가
             // 실패하면 그 변경은 파일을 다시 저장할 때까지 반영되지 않았다(다음 확인 때 시각이 같아 건너뜀).
             string[] lines = ReadConfigLines();
-            Apply(Parse(lines));
+            Apply(ModConfigParser.ParseLines(lines));
             _lastWrite = write;
             _lastLength = len;
             Melon<Core>.Logger.Msg($"{LOG_PREFIX} 설정 로드: AutoPlay={AutoPlay}, AllPerfect={AllPerfect}, BlockSave={BlockSave}, MaxScore={MaxScore:0}, " +
@@ -168,20 +156,6 @@ public static class ModConfig
         {
             Melon<Core>.Logger.Error($"{LOG_PREFIX} 설정 파일 읽기 실패: {ex.Message}");
         }
-    }
-
-    private static Dictionary<string, string> Parse(string[] lines)
-    {
-        var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var raw in lines)
-        {
-            string line = raw.Trim();
-            if (line.Length == 0 || line.StartsWith("#") || line.StartsWith("//")) continue;
-            int eq = line.IndexOf('=');
-            if (eq <= 0) continue;
-            map[line.Substring(0, eq).Trim()] = line.Substring(eq + 1).Trim();
-        }
-        return map;
     }
 
     private static void Apply(Dictionary<string, string> m)
@@ -243,25 +217,10 @@ public static class ModConfig
         try
         {
             if (!File.Exists(ConfigPath)) return;
-            var lines = ReadConfigLines();
-            bool changed = false;
-            for (int i = 0; i < lines.Length; i++)
-            {
-                string t = lines[i].Trim();
-                int eq = t.IndexOf('=');
-                if (eq <= 0) continue;
-                string k = t.Substring(0, eq).Trim();
-                foreach (var key in ChallengeToggleKeys)
-                {
-                    if (!string.Equals(k, key, StringComparison.OrdinalIgnoreCase)) continue;
-                    string v = t.Substring(eq + 1).Trim();
-                    if (v != "0") { lines[i] = key + "=0"; changed = true; }
-                    break;
-                }
-            }
+            var updated = ModConfigParser.ResetChallengeLines(ReadConfigLines(), ChallengeToggleKeys, out bool changed);
             if (changed)
             {
-                AtomicFile.WriteAllLines(ConfigPath, lines);
+                AtomicFile.WriteAllLines(ConfigPath, updated);
                 Melon<Core>.Logger.Msg($"{LOG_PREFIX} 이번 실행을 위해 Sudden/Hidden/FadeIn/FadeOut을 0으로 초기화");
             }
         }
@@ -273,78 +232,23 @@ public static class ModConfig
 
     private static bool Bool(Dictionary<string, string> m, string key, bool def)
     {
-        if (!m.TryGetValue(key, out var v) || v.Length == 0) return def;
-        switch (v.Trim().ToLowerInvariant())
-        {
-            case "1": case "true": case "t": case "on": case "yes": case "y": case "enable": case "enabled":
-            case "켜짐": case "켜기": case "사용": case "활성화": case "참": case "트루":
-                return true;
-            case "0": case "false": case "f": case "off": case "no": case "n": case "disable": case "disabled":
-            case "꺼짐": case "끄기": case "미사용": case "비활성화": case "거짓": case "폴스":
-                return false;
-        }
-        Melon<Core>.Logger.Warning($"{LOG_PREFIX} {key}: \"{v}\" 값을 읽을 수 없어 기본값 {def} 유지");
+        if (ModConfigParser.TryParseBool(m, key, def, out bool value, out string? bad)) return value;
+        Melon<Core>.Logger.Warning($"{LOG_PREFIX} {key}: \"{bad}\" 값을 읽을 수 없어 기본값 {def} 유지");
         return def;
     }
 
     private static int Int(Dictionary<string, string> m, string key, int def)
-        => m.TryGetValue(key, out var v) && int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out int r) ? r : def;
+        => ModConfigParser.ParseInt(m, key, def);
 
     // NaN/Infinity("nan", "∞")도 float.TryParse는 받아 주는데, Math.Clamp는 NaN을 그대로 돌려줘 노트 투명도 등이 NaN이 됨
     private static float Float(Dictionary<string, string> m, string key, float def)
-        => m.TryGetValue(key, out var v) && float.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out float r) && float.IsFinite(r) ? r : def;
+        => ModConfigParser.ParseFloat(m, key, def);
 
     private static Color ColorValue(Dictionary<string, string> m, string key, Color def)
     {
         if (!m.TryGetValue(key, out var raw) || raw.Length == 0) return def;
-        string v = raw.Trim().ToLowerInvariant();
-        switch (v)
-        {
-            case "cyan": case "시안": case "청록": case "청록색": case "민트": case "민트색": return new Color { r = 0.15f, g = 0.75f, b = 0.85f, a = 0.85f };
-            case "magenta": case "pink": case "마젠타": case "분홍": case "분홍색": case "핫핑크": return new Color { r = 1f, g = 0.25f, b = 0.5f, a = 0.9f };
-            case "yellow": case "노랑": case "노란색": case "황색": return new Color { r = 1f, g = 0.85f, b = 0.2f, a = 0.9f };
-            case "red": case "빨강": case "빨간색": case "적색": return new Color { r = 0.95f, g = 0.25f, b = 0.25f, a = 0.9f };
-            case "blue": case "파랑": case "파란색": case "청색": return new Color { r = 0.2f, g = 0.5f, b = 0.85f, a = 0.9f };
-            case "green": case "초록": case "초록색": case "녹색": return new Color { r = 0.25f, g = 0.85f, b = 0.35f, a = 0.9f };
-            case "white": case "흰색": case "하양": case "백색": return new Color { r = 0.95f, g = 0.95f, b = 0.95f, a = 0.9f };
-            case "black": case "검정": case "검은색": case "흑색": return new Color { r = 0.08f, g = 0.08f, b = 0.08f, a = 0.85f };
-            case "orange": case "주황": case "주황색": return new Color { r = 1f, g = 0.55f, b = 0.15f, a = 0.9f };
-            case "purple": case "violet": case "보라": case "보라색": case "자색": return new Color { r = 0.65f, g = 0.35f, b = 0.85f, a = 0.9f };
-            case "sky": case "skyblue": case "하늘": case "하늘색": return new Color { r = 0.4f, g = 0.75f, b = 1f, a = 0.9f };
-        }
-
-        string hex = v.TrimStart('#');
-        if ((hex.Length == 6 || hex.Length == 8) && uint.TryParse(hex, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out uint rgba))
-        {
-            if (hex.Length == 6) rgba = (rgba << 8) | 0xFF;
-            return new Color { r = ((rgba >> 24) & 0xFF) / 255f, g = ((rgba >> 16) & 0xFF) / 255f, b = ((rgba >> 8) & 0xFF) / 255f, a = (rgba & 0xFF) / 255f };
-        }
-
-        var parts = v.Split(',');
-        if (parts.Length == 3 || parts.Length == 4)
-        {
-            var f = new float[4] { 0, 0, 0, 1 };
-            bool ok = true;
-            for (int i = 0; i < parts.Length; i++)
-            {
-                ok &= float.TryParse(parts[i].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out f[i]) && float.IsFinite(f[i]);
-            }
-            if (ok)
-            {
-                if (f[0] > 1f || f[1] > 1f || f[2] > 1f || f[3] > 1f)
-                {
-                    for (int i = 0; i < 3; i++) f[i] = Math.Clamp(f[i] / 255f, 0f, 1f);
-                    if (f[3] > 1f) f[3] = Math.Clamp(f[3] / 255f, 0f, 1f);
-                }
-                return new Color
-                {
-                    r = Math.Clamp(f[0], 0f, 1f),
-                    g = Math.Clamp(f[1], 0f, 1f),
-                    b = Math.Clamp(f[2], 0f, 1f),
-                    a = Math.Clamp(f[3], 0f, 1f)
-                };
-            }
-        }
+        if (ModConfigParser.TryParseRgba(raw, out var c))
+            return new Color { r = c.R, g = c.G, b = c.B, a = c.A };
 
         Melon<Core>.Logger.Warning($"{LOG_PREFIX} {key}: 색 \"{raw}\"을 읽을 수 없어 기본값 유지");
         return def;

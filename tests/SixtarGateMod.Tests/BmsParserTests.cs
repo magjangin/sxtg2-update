@@ -108,7 +108,7 @@ public class BmsParserTests
         });
 
         Assert.Equal(150f, result.BaseBpm);
-        Assert.True(float.IsFinite(result.MaxTime) && result.MaxTime > 0f);
+        Assert.Equal(240f / 150f, result.MaxTime, 3);
     }
 
     [Fact]
@@ -152,7 +152,8 @@ public class BmsParserTests
         });
 
         Assert.True(float.IsFinite(result.MaxTime));
-        Assert.True(result.MaxTime > 0f);
+        // BaseBpm=150, measure 0 @ 0.1 BPM = 2400.0s
+        Assert.Equal(2400f, result.MaxTime, 1);
     }
 
     [Fact]
@@ -166,7 +167,7 @@ public class BmsParserTests
         });
 
         Assert.True(float.IsFinite(result.MaxTime));
-        Assert.True(result.MaxTime > 0f);
+        Assert.Equal(10.0f, result.MaxTime, 3);
     }
 
     [Fact]
@@ -220,5 +221,50 @@ public class BmsParserTests
         var fromSpan = BmsParser.Parse(text.AsSpan());
         var fromLines = BmsParser.Parse(text.Split('\n'));
         Assert.Equal(fromLines, fromSpan);
+    }
+
+    [Fact]
+    public void Parse_ThreeCharChartWithTwoCharBpm_BgaChannel04Ignored_AndExtremeScaleCapped()
+    {
+        // 3자리 차트의 2자리 BPM 줄(#00003:F0) 적용, 표준 BGA 채널 04 무시, 극대 배율(1e40) 차단, 0.0 시작 BPM 반영
+        var result = BmsParser.Parse(new[]
+        {
+            "#WAV001 hit.wav",
+            "#BPM 120",
+            "#00003:F0",     // measure 0.0 -> 240 BPM (1.0s per measure)
+            "#00002:1e40",   // 상한 초과로 무시됨
+            "#00116:001000", // 1.0s
+            "#01004:0100",   // 표준 BMS BGA 채널 04 -> 노트로 치지 않음
+        });
+        Assert.Equal(1.0f, result.MaxTime, 3);
+
+        // sxtg2 OPEN(값 04 시작 / 05 끝, 단독 05 무시)
+        var openRes = BmsParser.Parse(new[]
+        {
+            "#BPM 240",
+            "#00111:0500",
+            "#00211:0400",
+            "#00312:0500",
+        });
+        Assert.Equal(3.0f, openRes.MaxTime, 3);
+    }
+
+    [Fact]
+    public void ParseBmsFile_ReadsDiskFile_AndLogsMissingFileError()
+    {
+        string temp = Path.Combine(Path.GetTempPath(), $"sxtg_bms_{Guid.NewGuid():N}.bms");
+        try
+        {
+            File.WriteAllText(temp, "#BPM 120\n#TITLE Disk Song\n#00116:0100\n");
+            var ok = BmsParser.ParseBmsFile(temp);
+            Assert.NotNull(ok);
+            Assert.Equal("Disk Song", ok!.Title);
+            Assert.Equal(2.0f, ok.MaxTime, 3);
+        }
+        finally { File.Delete(temp); }
+
+        string missing = Path.Combine(Path.GetTempPath(), $"sxtg_missing_{Guid.NewGuid():N}.bms");
+        Assert.Null(BmsParser.ParseBmsFile(missing));
+        Assert.Contains(SixtarGateMod.Managers.ModLog.RecordedErrors, m => m.Contains(missing));
     }
 }

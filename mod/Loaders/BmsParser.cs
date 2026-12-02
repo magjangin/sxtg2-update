@@ -7,8 +7,8 @@ namespace SixtarGateMod.Loaders;
 /// <summary>
 /// Reads what the song list needs from an album chart (sxtg2 layout): the base BPM and when the last note ends,
 /// long notes included. Supports measure length changes (channel 02) and BPM changes (channel 03 / #BPMxx + channel 08).
-/// sxtg2 lanes are channels 16/11/12/13/14/15/18 with the note type in the value (01 normal, 02/03 long start/end);
-/// channels 04/05 carry the OPEN gate (04/05 start/end). 3-character charts (#WAV001) use values like "002".
+/// sxtg2 lanes are channels 16/11/12/13/14/15/18 with the note type in the value (01 normal, 02/03 long start/end,
+/// 04/05 OPEN gate start/end). 3-character charts (#WAV001) use values like "002".
 /// Non-UTF-8 charts are decoded as Shift-JIS first (BMS convention); a #TITLE/#ARTIST that still has U+FFFD is dropped.
 /// </summary>
 public static class BmsParser
@@ -34,12 +34,12 @@ public static class BmsParser
     public static ParseResult Parse(string[] rawLines)
     {
         int totalLen = rawLines.Length;
-        foreach (var s in rawLines) totalLen += s.Length;
+        foreach (var s in rawLines) totalLen += s?.Length ?? 0;
         var sb = new System.Text.StringBuilder(totalLen);
         for (int i = 0; i < rawLines.Length; i++)
         {
             if (i > 0) sb.Append('\n');
-            sb.Append(rawLines[i]);
+            sb.Append(rawLines[i] ?? "");
         }
         return Parse(sb.ToString().AsSpan());
     }
@@ -114,10 +114,11 @@ public static class BmsParser
             var ch = line.Slice(4, 2);
             var data = line.Slice(7);
 
-            // 채널 02: 마디 길이 배율
+            // 채널 02: 마디 길이 배율 (비정상적인 초대형 scale로 float Overflow가 나는 것을 막기 위해 상한 1000 적용)
             if (ch.Equals("02", StringComparison.Ordinal))
             {
-                if (double.TryParse(data.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out double scale) && double.IsFinite(scale) && scale > 0.0)
+                if (double.TryParse(data.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out double scale)
+                    && double.IsFinite(scale) && scale > 0.0 && scale <= 1000.0)
                     (measureScales ??= new Dictionary<int, double>())[measure] = scale;
                 if (!hasMore) break;
                 continue;
@@ -128,11 +129,12 @@ public static class BmsParser
             bool isExtBpm = ch.Equals("08", StringComparison.Ordinal);
             if (isHexBpm || isExtBpm)
             {
-                int count = data.Length / width;
+                int bpmWidth = width == 3 && (data.Length == 2 || (data.Length % 3 != 0 && data.Length % 2 == 0)) ? 2 : width;
+                int count = data.Length / bpmWidth;
                 for (int i = 0; i < count; i++)
                 {
-                    int o = i * width;
-                    if (width == 3)
+                    int o = i * bpmWidth;
+                    if (bpmWidth == 3)
                     {
                         if (data[o] != '0') continue;
                         o++;
@@ -158,9 +160,8 @@ public static class BmsParser
             }
 
             int chLane = LaneIndexOf(ch);
-            bool isOpenCh = ch.Equals("04", StringComparison.Ordinal) || ch.Equals("05", StringComparison.Ordinal);
             bool isNativeOnlyCh = IsNativeNoteChannel(ch);
-            if (chLane < 0 && !isOpenCh && !isNativeOnlyCh)
+            if (chLane < 0 && !isNativeOnlyCh)
             {
                 if (!hasMore) break;
                 continue;
@@ -288,7 +289,9 @@ public static class BmsParser
                 mFracPos = ev.Frac;
                 curBpm = Math.Max(0.1f, ev.Bpm);
                 double evPos = mStartPos + ev.Frac * scale;
-                if (segments.Count > 0 && segments[^1].Pos == evPos)
+                if (evPos == 0.0)
+                    baseBpm = curBpm;
+                else if (segments.Count > 0 && segments[^1].Pos == evPos)
                     segments[^1] = (evPos, curTime, curBpm);
                 else
                     segments.Add((evPos, curTime, curBpm));

@@ -2,6 +2,21 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.4.9] - 2026-12-02
+
+### 버그 수정·로더/파서 정확도
+- `SxtgBmsConverter`: `TryParseDataSpan` 최소 길이 가드(`span.Length < 8` → `< 7`) 교정으로 빈 채널 데이터 줄(`#00116:`)을 정상 제거하고, `NormalizeValueWidth`에서 3의 배수가 아닌 2자리 레거시 줄(`#00103:78F0` 등)은 원본을 보존하도록 수정.
+- `BmsParser`: 표준 BGA/Poor 채널(`04`/`05`)이 노트로 오인되던 판별 제거(OPEN은 레인 `11..18`의 값 `04`/`05`), 3자리 차트의 2자리 BPM 줄은 2문자 너비로 안전 파싱, 채널 `02` 변박 배율 상한(`<= 1000.0`) 추가, 마디 0.0 위치 BPM 이벤트를 `baseBpm`에 즉시 반영, `rawLines[i]` null 가드 추가.
+- `TrackInfoParser`: `RegexPrefix`에 부정 후방/다단어 인용 lookaround를 적용해 `"Don't 'Give Up'"`·`"M 'Hello World'"` 같은 정상 따옴표가 훼손되지 않으면서 `"D ' Arc"` 계열만 결합하도록 교정하고, 중복된 `ArtistExactKeys` 제거 및 XML 문서 주석 동기화.
+- `PngDecoder`: `IHDR` 선행·유일성·13바이트 길이 검증 및 `PLTE` 크기(`1..768`, 3의 배수) 검증 추가, 청크별 ASCII 문자열 할당을 상수 비교로 대체, 단일 `IDAT` 청크에 대해 중간 복사 없는 직접 `MemoryStream` 경로 도입.
+- `TextDecoder`: `UTF32Encoding(bigEndian: true)` 정적 캐싱 및 시스템 기본 ANSI 코드 페이지가 후보 목록 앞쪽에서 이미 실패한 경우 중복 디코딩 생략.
+- `ModConfig` / `ModConfigParser`: 순수 설정 파싱·색상 정규화·v7~v14 마이그레이션·초기화 로직을 게임 DLL 비의존 `Managers/ModConfigParser.cs`로 분리하고 `MigrateIfOutdated`의 로케일 안전(`CultureInfo.InvariantCulture`)·원자적 쓰기(`AtomicFile`) 적용.
+
+### 테스트·품질 게이트·문서
+- `tests/SixtarGateMod.Tests`: `ModConfigParserTests` 신설, `SxtgBmsConverterTests`·`BmsParserTests`·`TrackInfoParserTests`·`PngDecoderTests`·`TextDecoderTests` 회귀 케이스 확충 및 `Convert_LimitsMaxResolution` 어설션 교정(145건 → 168건 통과, 불필요한 `System.Text.Encoding.CodePages` 패키지 참조 제거).
+- `SourceHygieneTests`: `.csproj` ↔ `Core.cs` semver 및 `CHANGELOG.md` 일치 검사 추가, 명명된 `catch` 변수·문자열/주석 스트리핑 기반 규칙·다중 `[CriticalPatch]` 검사 정확도 강화.
+- [REVIEW_2026-12-02.md](docs/03-development/REVIEW_2026-12-02.md) 3차 장 추가, `CUSTOM_TRACKS.md`·`BMS_CONVERSION.md`·`CONFIG_REFERENCE.md`·`CURRENT_STATUS.md` 현행화.
+
 ## [2.4.8] - 2026-12-02
 
 ### 버그 수정·안정성

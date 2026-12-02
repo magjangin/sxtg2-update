@@ -58,7 +58,7 @@ public static class SxtgBmsConverter
                 output.Append(key[0] == '0' ? key.Slice(1) : key);
                 output.Append(line.Slice(7)).Append('\n');
             }
-            else if (!TryParseDataSpan(line, out int ch, out var data, out _) || ch == 2 || data.Length < 3)
+            else if (!TryParseDataSpan(line, out int ch, out var data, out _) || ch == 2 || data.Length < 3 || data.Length % 3 != 0)
             {
                 output.Append(raw).Append('\n');
             }
@@ -150,7 +150,7 @@ public static class SxtgBmsConverter
         channel = 0;
         measure = 0;
         data = ReadOnlySpan<char>.Empty;
-        if (span.Length < 8 || span[0] != '#' || span[6] != ':') return false;
+        if (span.Length < 7 || span[0] != '#' || span[6] != ':') return false;
         for (int i = 1; i <= 5; i++)
             if (span[i] < '0' || span[i] > '9') return false;
         var rawData = span.Slice(7);

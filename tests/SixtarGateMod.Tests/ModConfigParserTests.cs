@@ -1,0 +1,140 @@
+using System.Collections.Generic;
+using SixtarGateMod.Managers;
+using Xunit;
+
+namespace SixtarGateMod.Tests;
+
+public class ModConfigParserTests
+{
+    [Fact]
+    public void ParseLines_IgnoresCommentsAndParsesCaseInsensitiveKeys()
+    {
+        var map = ModConfigParser.ParseLines(new[]
+        {
+            "# comment",
+            "// another comment",
+            "AutoPlay = 1",
+            "autoplay=0",
+            "MaxScore = 500000",
+            "NoEqualsLine",
+            "=NoKey",
+        });
+
+        Assert.Equal("0", map["AutoPlay"]);
+        Assert.Equal("500000", map["maxscore"]);
+        Assert.Equal(2, map.Count);
+    }
+
+    [Theory]
+    [InlineData("1", true)]
+    [InlineData("true", true)]
+    [InlineData("on", true)]
+    [InlineData("yes", true)]
+    [InlineData("켜짐", true)]
+    [InlineData("활성화", true)]
+    [InlineData("0", false)]
+    [InlineData("false", false)]
+    [InlineData("off", false)]
+    [InlineData("꺼짐", false)]
+    [InlineData("비활성화", false)]
+    public void TryParseBool_SupportsKoreanAndEnglishAliases(string raw, bool expected)
+    {
+        var map = new Dictionary<string, string> { ["Flag"] = raw };
+        Assert.True(ModConfigParser.TryParseBool(map, "Flag", !expected, out bool val, out string? bad));
+        Assert.Equal(expected, val);
+        Assert.Null(bad);
+    }
+
+    [Fact]
+    public void TryParseBool_AndParseFloat_GuardInvalidNanAndInfinity()
+    {
+        var map = new Dictionary<string, string>
+        {
+            ["BadBool"] = "maybe",
+            ["NanVal"] = "NaN",
+            ["InfVal"] = "Infinity",
+            ["GoodFloat"] = "1.75",
+            ["BadInt"] = "abc",
+            ["GoodInt"] = "-1",
+        };
+
+        Assert.False(ModConfigParser.TryParseBool(map, "BadBool", true, out bool bVal, out string? bad));
+        Assert.True(bVal);
+        Assert.Equal("maybe", bad);
+
+        Assert.Equal(24f, ModConfigParser.ParseFloat(map, "NanVal", 24f));
+        Assert.Equal(24f, ModConfigParser.ParseFloat(map, "InfVal", 24f));
+        Assert.Equal(1.75f, ModConfigParser.ParseFloat(map, "GoodFloat", 0f));
+        Assert.Equal(2, ModConfigParser.ParseInt(map, "BadInt", 2));
+        Assert.Equal(-1, ModConfigParser.ParseInt(map, "GoodInt", 0));
+    }
+
+    [Fact]
+    public void TryParseRgba_ParsesNamedHexAndCsvFormats()
+    {
+        Assert.True(ModConfigParser.TryParseRgba("시안", out var cyan));
+        Assert.Equal(0.15f, cyan.R, 3);
+
+        Assert.True(ModConfigParser.TryParseRgba("#FF8000", out var hex6));
+        Assert.Equal(1f, hex6.R, 2);
+        Assert.Equal(1f, hex6.A, 2);
+
+        Assert.True(ModConfigParser.TryParseRgba("#141414A6", out var hex8));
+        Assert.InRange(hex8.A, 0.64f, 0.66f);
+
+        Assert.True(ModConfigParser.TryParseRgba("255, 128, 0, 255", out var csv255));
+        Assert.Equal(1f, csv255.R, 2);
+        Assert.Equal(1f, csv255.A, 2);
+
+        Assert.True(ModConfigParser.TryParseRgba("0.5, 0.25, 0.75", out var csv01));
+        Assert.Equal(0.5f, csv01.R, 3);
+        Assert.Equal(1f, csv01.A, 3);
+
+        Assert.False(ModConfigParser.TryParseRgba("NaN,0,0", out _));
+        Assert.False(ModConfigParser.TryParseRgba("not_a_color", out _));
+    }
+
+    [Fact]
+    public void BuildMigratedLines_KeepsUserValuesAndSkipsConfigVersion()
+    {
+        string template = "# header\nConfigVersion=6\nAutoPlay=0\nMaxScore=1000000\n";
+        var old = new Dictionary<string, string>
+        {
+            ["ConfigVersion"] = "2",
+            ["AutoPlay"] = "1",
+            ["DroppedKey"] = "99",
+        };
+
+        var migrated = ModConfigParser.BuildMigratedLines(template, old, out int kept);
+
+        Assert.Equal(1, kept);
+        Assert.Contains("ConfigVersion=6", migrated);
+        Assert.Contains("AutoPlay=1", migrated);
+        Assert.Contains("MaxScore=1000000", migrated);
+        Assert.DoesNotContain(migrated, l => l.Contains("DroppedKey"));
+    }
+
+    [Fact]
+    public void ResetChallengeLines_ResetsActiveKeysWithoutTouchingComments()
+    {
+        var input = new[]
+        {
+            "# Hidden=1 comment",
+            "// FadeIn=1 comment",
+            "Hidden=30",
+            "FadeIn=1",
+            "FadeOut=0",
+            "AutoPlay=1",
+        };
+
+        var reset = ModConfigParser.ResetChallengeLines(input, new[] { "Sudden", "Hidden", "FadeIn", "FadeOut" }, out bool changed);
+
+        Assert.True(changed);
+        Assert.Equal("# Hidden=1 comment", reset[0]);
+        Assert.Equal("// FadeIn=1 comment", reset[1]);
+        Assert.Equal("Hidden=0", reset[2]);
+        Assert.Equal("FadeIn=0", reset[3]);
+        Assert.Equal("FadeOut=0", reset[4]);
+        Assert.Equal("AutoPlay=1", reset[5]);
+    }
+}

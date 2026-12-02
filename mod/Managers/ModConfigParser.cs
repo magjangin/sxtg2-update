@@ -1,0 +1,151 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+
+namespace SixtarGateMod.Managers;
+
+/// <summary>
+/// <see cref="ModConfig"/>의 순수 파싱·색 변환·마이그레이션·초기화 로직(Unity/MelonLoader 의존 없음 → xUnit 단위 테스트 대상).
+/// </summary>
+public static class ModConfigParser
+{
+    public static Dictionary<string, string> ParseLines(IEnumerable<string> lines)
+    {
+        var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var raw in lines)
+        {
+            string line = raw.Trim();
+            if (line.Length == 0 || line.StartsWith("#", StringComparison.Ordinal) || line.StartsWith("//", StringComparison.Ordinal))
+                continue;
+            int eq = line.IndexOf('=');
+            if (eq <= 0) continue;
+            map[line.Substring(0, eq).Trim()] = line.Substring(eq + 1).Trim();
+        }
+        return map;
+    }
+
+    public static bool TryParseBool(IReadOnlyDictionary<string, string> m, string key, bool def, out bool value, out string? unrecognizedRaw)
+    {
+        unrecognizedRaw = null;
+        if (!m.TryGetValue(key, out var v) || v.Length == 0)
+        {
+            value = def;
+            return true;
+        }
+        switch (v.Trim().ToLowerInvariant())
+        {
+            case "1": case "true": case "t": case "on": case "yes": case "y": case "enable": case "enabled":
+            case "켜짐": case "켜기": case "사용": case "활성화": case "참": case "트루":
+                value = true;
+                return true;
+            case "0": case "false": case "f": case "off": case "no": case "n": case "disable": case "disabled":
+            case "꺼짐": case "끄기": case "미사용": case "비활성화": case "거짓": case "폴스":
+                value = false;
+                return true;
+        }
+        unrecognizedRaw = v;
+        value = def;
+        return false;
+    }
+
+    public static int ParseInt(IReadOnlyDictionary<string, string> m, string key, int def)
+        => m.TryGetValue(key, out var v) && int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out int r) ? r : def;
+
+    public static float ParseFloat(IReadOnlyDictionary<string, string> m, string key, float def)
+        => m.TryGetValue(key, out var v) && float.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out float r) && float.IsFinite(r) ? r : def;
+
+    public static bool TryParseRgba(string? raw, out (float R, float G, float B, float A) rgba)
+    {
+        rgba = default;
+        if (string.IsNullOrWhiteSpace(raw)) return false;
+        string v = raw.Trim().ToLowerInvariant();
+        switch (v)
+        {
+            case "cyan": case "시안": case "청록": case "청록색": case "민트": case "민트색": rgba = (0.15f, 0.75f, 0.85f, 0.85f); return true;
+            case "magenta": case "pink": case "마젠타": case "분홍": case "분홍색": case "핫핑크": rgba = (1f, 0.25f, 0.5f, 0.9f); return true;
+            case "yellow": case "노랑": case "노란색": case "황색": rgba = (1f, 0.85f, 0.2f, 0.9f); return true;
+            case "red": case "빨강": case "빨간색": case "적색": rgba = (0.95f, 0.25f, 0.25f, 0.9f); return true;
+            case "blue": case "파랑": case "파란색": case "청색": rgba = (0.2f, 0.5f, 0.85f, 0.9f); return true;
+            case "green": case "초록": case "초록색": case "녹색": rgba = (0.25f, 0.85f, 0.35f, 0.9f); return true;
+            case "white": case "흰색": case "하양": case "백색": rgba = (0.95f, 0.95f, 0.95f, 0.9f); return true;
+            case "black": case "검정": case "검은색": case "흑색": rgba = (0.08f, 0.08f, 0.08f, 0.85f); return true;
+            case "orange": case "주황": case "주황색": rgba = (1f, 0.55f, 0.15f, 0.9f); return true;
+            case "purple": case "violet": case "보라": case "보라색": case "자색": rgba = (0.65f, 0.35f, 0.85f, 0.9f); return true;
+            case "sky": case "skyblue": case "하늘": case "하늘색": rgba = (0.4f, 0.75f, 1f, 0.9f); return true;
+        }
+
+        string hex = v.TrimStart('#');
+        if ((hex.Length == 6 || hex.Length == 8) && uint.TryParse(hex, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out uint packed))
+        {
+            if (hex.Length == 6) packed = (packed << 8) | 0xFF;
+            rgba = (((packed >> 24) & 0xFF) / 255f, ((packed >> 16) & 0xFF) / 255f, ((packed >> 8) & 0xFF) / 255f, (packed & 0xFF) / 255f);
+            return true;
+        }
+
+        var parts = v.Split(',');
+        if (parts.Length == 3 || parts.Length == 4)
+        {
+            var f = new float[4] { 0, 0, 0, 1 };
+            bool ok = true;
+            for (int i = 0; i < parts.Length; i++)
+                ok &= float.TryParse(parts[i].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out f[i]) && float.IsFinite(f[i]);
+            if (ok)
+            {
+                if (f[0] > 1f || f[1] > 1f || f[2] > 1f || f[3] > 1f)
+                {
+                    for (int i = 0; i < 3; i++) f[i] = Math.Clamp(f[i] / 255f, 0f, 1f);
+                    if (f[3] > 1f) f[3] = Math.Clamp(f[3] / 255f, 0f, 1f);
+                }
+                rgba = (Math.Clamp(f[0], 0f, 1f), Math.Clamp(f[1], 0f, 1f), Math.Clamp(f[2], 0f, 1f), Math.Clamp(f[3], 0f, 1f));
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static string[] BuildMigratedLines(string template, IReadOnlyDictionary<string, string> oldValues, out int kept)
+    {
+        var lines = template.Replace("\r", "").Split('\n');
+        kept = 0;
+        for (int i = 0; i < lines.Length; i++)
+        {
+            string t = lines[i].Trim();
+            if (t.Length == 0 || t.StartsWith("#", StringComparison.Ordinal) || t.StartsWith("//", StringComparison.Ordinal))
+                continue;
+            int eq = t.IndexOf('=');
+            if (eq <= 0) continue;
+            string key = t.Substring(0, eq).Trim();
+            if (key.Equals("ConfigVersion", StringComparison.OrdinalIgnoreCase)) continue;
+            if (oldValues.TryGetValue(key, out var value))
+            {
+                lines[i] = $"{key}={value}";
+                kept++;
+            }
+        }
+        return lines;
+    }
+
+    public static string[] ResetChallengeLines(string[] lines, IReadOnlyList<string> keys, out bool changed)
+    {
+        var copy = (string[])lines.Clone();
+        changed = false;
+        for (int i = 0; i < copy.Length; i++)
+        {
+            string t = copy[i].Trim();
+            if (t.Length == 0 || t.StartsWith("#", StringComparison.Ordinal) || t.StartsWith("//", StringComparison.Ordinal))
+                continue;
+            int eq = t.IndexOf('=');
+            if (eq <= 0) continue;
+            string k = t.Substring(0, eq).Trim();
+            for (int ki = 0; ki < keys.Count; ki++)
+            {
+                string key = keys[ki];
+                if (!string.Equals(k, key, StringComparison.OrdinalIgnoreCase)) continue;
+                string v = t.Substring(eq + 1).Trim();
+                if (v != "0") { copy[i] = key + "=0"; changed = true; }
+                break;
+            }
+        }
+        return copy;
+    }
+}

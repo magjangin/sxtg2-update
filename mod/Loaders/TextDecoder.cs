@@ -20,6 +20,7 @@ public static class TextDecoder
 
     private static bool _providerRegistered;
     private static readonly UTF8Encoding StrictUtf8 = new(false, true);
+    private static readonly UTF32Encoding Utf32Be = new(true, false);
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<int, Encoding> CachedEncodings = new();
 
     public static string ReadAllText(string path, int[] fallbackCodePages)
@@ -35,7 +36,7 @@ public static class TextDecoder
         if (bytes.Length >= 4 && bytes[0] == 0x00 && bytes[1] == 0x00 && bytes[2] == 0xFE && bytes[3] == 0xFF)
         {
             encodingName = "utf-32be";
-            return new UTF32Encoding(true, false).GetString(bytes, 4, bytes.Length - 4);
+            return Utf32Be.GetString(bytes, 4, bytes.Length - 4);
         }
         if (bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF)
         {
@@ -61,10 +62,17 @@ public static class TextDecoder
         catch (DecoderFallbackException) { }
 
         EnsureProvider();
+        int ansi = AnsiCodePage();
+        bool ansiTried = false;
         foreach (int cp in fallbackCodePages)
         {
-            int codePage = cp == 0 ? AnsiCodePage() : cp;
+            int codePage = cp == 0 ? ansi : cp;
             if (codePage <= 0 || codePage == 65001) continue;
+            if (codePage == ansi)
+            {
+                if (ansiTried) continue;
+                ansiTried = true;
+            }
             try
             {
                 if (!CachedEncodings.TryGetValue(codePage, out var enc))
