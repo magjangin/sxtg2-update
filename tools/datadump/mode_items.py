@@ -24,14 +24,6 @@ def rd_str(raw, i):
     s = raw[i + 4:i + 4 + l].decode('utf-8', 'replace')
     return s, (i + 4 + l + 3) & ~3
 
-def script_class(env_objs, fid, pid, af):
-    # MonoScript lives in globalgamemanagers.assets or the same file; resolve via externals.
-    try:
-        ptr = af.externals[fid - 1] if fid else None
-    except Exception:
-        return None
-    return None
-
 for i, s in names.items():
     if 'ModeSelect' not in s:
         continue

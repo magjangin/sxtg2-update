@@ -9,8 +9,7 @@ namespace SixtarGateMod.Features;
 
 /// <summary>
 /// sxtg2 key viewer, drawn on the uGUI Overlay (IMGUI is stripped in this build). Pressed state comes from JudgeProcessor.SetPressedState (PlayAssist.LanePressed),
-/// key labels from the game's own InputSystem bindings: the renewal InputListenerForUnityNewInputSystem._sixtarInputAction
-/// first, then the legacy InputListener.playActionMap, then lane names.
+/// key labels from the game's own InputSystem bindings (the renewal InputListenerForUnityNewInputSystem._sixtarInputAction, falling back to lane names).
 /// Display order keeps sxtg2's layout with GATE in the middle.
 /// </summary>
 public static class KeyViewer
@@ -84,28 +83,10 @@ public static class KeyViewer
                 return;
             }
 
-            // Legacy play scene: InputListener.playActionMap (separate Solar / Lunar maps).
-            var listener = InputListener.Instance;
-            if (listener == null) listener = UnityEngine.Object.FindObjectOfType<InputListener>();
-            var map = listener?.playActionMap;
-            if (map == null)
-            {
-                if (++_bindAttempts < 12) return; // ~2 s, then fall back to lane names
-                Array.Copy(LaneNames, Labels, Labels.Length);
-                _bound = true;
-                Melon<Core>.Logger.Warning("[KeyViewer] 키 바인딩을 찾지 못함 (SixtarInputAction / InputListener), 레인 이름으로 표시");
-                return;
-            }
-            bool lunar = Core.CurrentPlayStyleIsLunar;
-            Labels[0] = Label(lunar ? map.m_Lunar_LaneLL : map.m_Solar_LaneLL);
-            Labels[1] = Label(lunar ? map.m_Lunar_LaneL : map.m_Solar_LaneL);
-            Labels[2] = Label(lunar ? map.m_Lunar_LaneR : map.m_Solar_LaneR);
-            Labels[3] = Label(lunar ? map.m_Lunar_LaneRR : map.m_Solar_LaneRR);
-            Labels[4] = Label(lunar ? map.m_Lunar_Gate : map.m_Solar_Gate);
-            Labels[5] = Label(map.m_Solar_LaneLT);
-            Labels[6] = Label(map.m_Solar_LaneRT);
+            if (++_bindAttempts < 12) return; // ~2 s, then fall back to lane names
+            Array.Copy(LaneNames, Labels, Labels.Length);
             _bound = true;
-            Melon<Core>.Logger.Msg($"[KeyViewer] 키 이름: {string.Join(" ", Labels)} ({(lunar ? "Lunar" : "Solar")})");
+            Melon<Core>.Logger.Warning("[KeyViewer] 키 바인딩을 찾지 못함 (SixtarInputAction), 레인 이름으로 표시");
         }
         catch (Exception ex)
         {
