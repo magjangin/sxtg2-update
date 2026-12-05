@@ -80,6 +80,12 @@ public static class PatchPreflight
                 if (why != null) return $"{Describe(m)}: {why}";
             }
 
+            if (!prepareMethod)
+            {
+                string? sigErr = ResolveSignatureTypes(m);
+                if (sigErr != null) return $"{Describe(m)}: {sigErr}";
+            }
+
             var (callees, resolveError) = GetOrParseCallees(m);
             if (resolveError != null) return $"{Describe(m)}: {resolveError}";
             foreach (var callee in callees)
@@ -109,6 +115,20 @@ public static class PatchPreflight
         foreach (var m in seen)
             clean.Add(m);
         return null;
+    }
+
+    private static string? ResolveSignatureTypes(MethodBase m)
+    {
+        try
+        {
+            if (m is MethodInfo mi) _ = mi.ReturnType;
+            foreach (var p in m.GetParameters()) _ = p.ParameterType;
+            return null;
+        }
+        catch (Exception ex) when (ex is MissingMemberException or TypeLoadException or BadImageFormatException or FileNotFoundException or FileLoadException)
+        {
+            return $"{ex.GetType().Name}: {ex.Message}";
+        }
     }
 
     private static void EnqueueDeclared(Type type, Queue<MethodBase> queue, HashSet<MethodBase> seen)
@@ -154,6 +174,12 @@ public static class PatchPreflight
         var result = new List<MethodBase>();
         byte[]? il;
         try { il = m.GetMethodBody()?.GetILAsByteArray(); }
+        catch (Exception ex) when (ex is MissingMemberException or TypeLoadException or BadImageFormatException or FileNotFoundException or FileLoadException)
+        {
+            var errEntry = (result, $"{ex.GetType().Name}: {ex.Message}");
+            CalleeCache[m] = errEntry;
+            return errEntry;
+        }
         catch
         {
             var empty = (result, (string?)null);
@@ -210,8 +236,15 @@ public static class PatchPreflight
                     callee = module.ResolveMethod(token, typeArgs, methodArgs);
                     return callee != null;
                 case OperandType.InlineField:
-                    module.ResolveField(token, typeArgs, methodArgs);
+                {
+                    var field = module.ResolveField(token, typeArgs, methodArgs);
+                    if (field?.DeclaringType is { ContainsGenericParameters: false, TypeInitializer: { } fcctor } && fcctor.Module == module)
+                    {
+                        callee = fcctor;
+                        return true;
+                    }
                     return false;
+                }
                 case OperandType.InlineType:
                     module.ResolveType(token, typeArgs, methodArgs);
                     return false;

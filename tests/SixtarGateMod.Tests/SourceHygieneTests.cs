@@ -60,6 +60,9 @@ public class SourceHygieneTests
         ("AccessTools.TypeByName (ReflectionTypeLoadException 경고 유발)", new Regex(@"\bAccessTools\.TypeByName\s*\(", RegexOptions.Compiled)),
         ("UnityEngine.Mathf (il2cpp_runtime_invoke + boxing 유발, MathF/Math 사용)", new Regex(@"\bMathf\.", RegexOptions.Compiled)),
         ("new Color(...) (il2cpp_runtime_invoke 유발, Overlay.Rgba 사용)", new Regex(@"\bnew\s+(UnityEngine\.)?Color\s*\(", RegexOptions.Compiled)),
+        ("new Vector2(...) (il2cpp_runtime_invoke 유발)", new Regex(@"\bnew\s+(UnityEngine\.)?Vector2\s*\(", RegexOptions.Compiled)),
+        ("new Vector3(...) (il2cpp_runtime_invoke 유발)", new Regex(@"\bnew\s+(UnityEngine\.)?Vector3\s*\(", RegexOptions.Compiled)),
+        ("Color.<상수> 정적 프로퍼티 (Overlay.Rgba 사용)", new Regex(@"\b(?:UnityEngine\.)?Color\.(?:white|black|clear|red|green|blue|gray|grey|yellow|cyan|magenta)\b", RegexOptions.Compiled)),
         ("new Rect(...) (il2cpp_runtime_invoke 유발, Box 또는 객체 이니셜라이저 사용)", new Regex(@"\bnew\s+(UnityEngine\.)?Rect\s*\(", RegexOptions.Compiled)),
         ("OnGUI (이 빌드에서 IMGUI unstripping 실패)", new Regex(@"\bvoid\s+OnGUI\s*\(", RegexOptions.Compiled)),
         ("Harmony.PatchAll (ApplyAllPatches 우회·이중 패치 방지)", new Regex(@"\.PatchAll\s*\(", RegexOptions.Compiled)),
@@ -69,9 +72,15 @@ public class SourceHygieneTests
 
     private static string StripCommentsAndStrings(string source)
     {
-        // 문자열 리터럴("...", @"...")과 주석(//, /* */)을 공백으로 치환하되 줄바꿈은 보존한다.
         var sb = new System.Text.StringBuilder(source.Length);
         int i = 0;
+        StripSegment(source, ref i, sb, stopOnCloseBrace: false);
+        return sb.ToString();
+    }
+
+    private static void StripSegment(string source, ref int i, System.Text.StringBuilder sb, bool stopOnCloseBrace)
+    {
+        int braceDepth = 0;
         while (i < source.Length)
         {
             char c = source[i];
@@ -91,6 +100,53 @@ public class SourceHygieneTests
                 i += 2;
                 continue;
             }
+            // 문자 리터럴 ('\"', '\\', 'a' 등)
+            if (c == '\'')
+            {
+                i++;
+                sb.Append(' ');
+                while (i < source.Length)
+                {
+                    if (source[i] == '\\') { i += 2; continue; }
+                    if (source[i] == '\'') { i++; break; }
+                    if (source[i] == '\n') sb.Append('\n');
+                    i++;
+                }
+                continue;
+            }
+            // Raw string literal (""" ... """)
+            if (c == '"' && i + 2 < source.Length && source[i + 1] == '"' && source[i + 2] == '"')
+            {
+                int quotes = 0;
+                while (i < source.Length && source[i] == '"') { quotes++; i++; }
+                sb.Append(' ');
+                int closeRun = 0;
+                while (i < source.Length)
+                {
+                    if (source[i] == '\n') sb.Append('\n');
+                    if (source[i] == '"')
+                    {
+                        closeRun++;
+                        i++;
+                        if (closeRun >= quotes) break;
+                        continue;
+                    }
+                    closeRun = 0;
+                    i++;
+                }
+                continue;
+            }
+            // Verbatim interpolated (@$"...", $@"...")
+            if (i + 2 < source.Length &&
+                ((c == '@' && source[i + 1] == '$' && source[i + 2] == '"') ||
+                 (c == '$' && source[i + 1] == '@' && source[i + 2] == '"')))
+            {
+                i += 3;
+                sb.Append(' ');
+                StripInterpolated(source, ref i, sb, verbatim: true);
+                continue;
+            }
+            // Verbatim (@"...")
             if (c == '@' && i + 1 < source.Length && source[i + 1] == '"')
             {
                 i += 2;
@@ -108,6 +164,15 @@ public class SourceHygieneTests
                 }
                 continue;
             }
+            // Interpolated ($"...")
+            if (c == '$' && i + 1 < source.Length && source[i + 1] == '"')
+            {
+                i += 2;
+                sb.Append(' ');
+                StripInterpolated(source, ref i, sb, verbatim: false);
+                continue;
+            }
+            // Normal string ("...")
             if (c == '"')
             {
                 i++;
@@ -121,10 +186,61 @@ public class SourceHygieneTests
                 }
                 continue;
             }
+            if (c == '{')
+            {
+                braceDepth++;
+                sb.Append(c);
+                i++;
+                continue;
+            }
+            if (c == '}')
+            {
+                if (stopOnCloseBrace && braceDepth == 0)
+                {
+                    i++;
+                    return;
+                }
+                if (braceDepth > 0) braceDepth--;
+                sb.Append(c);
+                i++;
+                continue;
+            }
             sb.Append(c);
             i++;
         }
-        return sb.ToString();
+    }
+
+    private static void StripInterpolated(string source, ref int i, System.Text.StringBuilder sb, bool verbatim)
+    {
+        while (i < source.Length)
+        {
+            char c = source[i];
+            if (verbatim && c == '"')
+            {
+                if (i + 1 < source.Length && source[i + 1] == '"') { i += 2; continue; }
+                i++;
+                break;
+            }
+            if (!verbatim && c == '\\') { i += 2; continue; }
+            if (!verbatim && c == '"') { i++; break; }
+            if (c == '{')
+            {
+                if (i + 1 < source.Length && source[i + 1] == '{') { i += 2; continue; }
+                i++;
+                sb.Append('{');
+                StripSegment(source, ref i, sb, stopOnCloseBrace: true);
+                sb.Append('}');
+                continue;
+            }
+            if (c == '}')
+            {
+                if (i + 1 < source.Length && source[i + 1] == '}') { i += 2; continue; }
+                i++;
+                continue;
+            }
+            if (c == '\n') sb.Append('\n');
+            i++;
+        }
     }
 
     [Fact]
@@ -153,7 +269,7 @@ public class SourceHygieneTests
     [Fact]
     public void CustomPlayGatePatchesAreCritical()
     {
-        var sources = ModSources().ToDictionary(f => f, File.ReadAllText);
+        var sources = ModSources().ToDictionary(f => f, f => StripCommentsAndStrings(File.ReadAllText(f)));
         var gates = new List<Match>();
         foreach (var src in sources.Values)
             foreach (Match m in Regex.Matches(src, @"MissingOf\(([^;]*)\);", RegexOptions.Singleline))
@@ -167,10 +283,11 @@ public class SourceHygieneTests
         Assert.True(names.Count >= 4, "게이트 목록이 너무 짧음: " + string.Join(", ", names));
 
         var notCritical = new List<string>();
+        var rawSources = ModSources().ToDictionary(f => f, File.ReadAllText);
         foreach (var name in names)
         {
             var decl = new Regex(@"\[CriticalPatch\([^\]]*\)\](?:\s*\[[^\]]*\])*\s*public static class " + Regex.Escape(name) + @"\b");
-            if (!sources.Values.Any(text => decl.IsMatch(text))) notCritical.Add(name);
+            if (!rawSources.Values.Any(text => decl.IsMatch(text))) notCritical.Add(name);
         }
         Assert.True(notCritical.Count == 0, "[CriticalPatch]가 없는 게이트 패치: " + string.Join(", ", notCritical));
     }
@@ -178,7 +295,7 @@ public class SourceHygieneTests
     [Fact]
     public void CoreDeclaresHarmonyDontPatchAll()
     {
-        string core = File.ReadAllText(Path.Combine(RepoRoot(), "mod", "Core.cs"));
+        string core = StripCommentsAndStrings(File.ReadAllText(Path.Combine(RepoRoot(), "mod", "Core.cs")));
         Assert.Contains("[assembly: HarmonyDontPatchAll]", core);
     }
 
@@ -263,5 +380,46 @@ public class SourceHygieneTests
         var overviewMatch = Regex.Match(overview, @"\|\s*모드 버전\s*\|\s*([0-9]+\.[0-9]+\.[0-9]+)\b");
         Assert.True(overviewMatch.Success, "PROJECT_OVERVIEW.md에서 모드 버전을 찾지 못함");
         Assert.Equal(ver, overviewMatch.Groups[1].Value);
+    }
+
+    [Fact]
+    public void ModConfig_DefaultTemplate_MatchesVersionAndParsesCleanly()
+    {
+        string src = File.ReadAllText(Path.Combine(RepoRoot(), "mod", "Managers", "ModConfig.cs"));
+        var verMatch = Regex.Match(src, @"internal\s+const\s+int\s+TEMPLATE_VERSION\s*=\s*(\d+)\s*;");
+        Assert.True(verMatch.Success, "TEMPLATE_VERSION 상수를 찾지 못함");
+        string templateVer = verMatch.Groups[1].Value;
+
+        var tmplMatch = Regex.Match(src, "internal\\s+const\\s+string\\s+DefaultTemplate\\s*=\\s*@\"((?:[^\"]|\"\")*)\";", RegexOptions.Singleline);
+        Assert.True(tmplMatch.Success, "DefaultTemplate 문자열을 찾지 못함");
+        string template = tmplMatch.Groups[1].Value.Replace("\"\"", "\"");
+
+        var parsed = SixtarGateMod.Managers.ModConfigParser.ParseLines(template.Split('\n'));
+        Assert.True(parsed.TryGetValue("ConfigVersion", out var cfgVer));
+        Assert.Equal(templateVer, cfgVer);
+        Assert.Contains("AutoPlay", parsed.Keys);
+        Assert.Contains("MaxScore", parsed.Keys);
+
+        var migrated = SixtarGateMod.Managers.ModConfigParser.BuildMigratedLines(template, parsed, out int kept);
+        Assert.True(kept >= 10);
+        Assert.Contains($"ConfigVersion={templateVer}", migrated);
+    }
+
+    [Fact]
+    public void StripCommentsAndStrings_HandlesCharLiteralsAndInterpolatedExpressions()
+    {
+        string sample = string.Join('\n',
+            "char q = '\"';",
+            "string s = $\"prefix {string.Join(\", \", items)} new Color(1,1,1)\";",
+            "string bad = $\"expr {new Color(1, 1, 1)}\";",
+            "string ok = \"new Vector2(0,0)\";");
+        string stripped = StripCommentsAndStrings(sample);
+        Assert.DoesNotContain("new Vector2", stripped);
+        // s 의 리터럴 부분(" new Color(1,1,1)")은 제거되고 string.Join 호출만 남음
+        Assert.Contains("string.Join(", stripped);
+        // bad 의 보간 표현식({new Color(1, 1, 1)}) 안 코드는 보존됨
+        Assert.Contains("new Color(1, 1, 1)", stripped);
+        // 리터럴이었던 new Color가 하나만 남아야 함
+        Assert.Single(Regex.Matches(stripped, @"new Color\(1,\s*1,\s*1\)"));
     }
 }

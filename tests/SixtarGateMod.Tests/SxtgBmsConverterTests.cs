@@ -76,13 +76,14 @@ public class SxtgBmsConverterTests
     public void Convert_LcmOverflow_FallsBackToMaxResolution()
     {
         // 같은 (마디, 대상 채널 56)에서 LCM이 1,000,000을 넘어도 이전 값 a(2002)로 주저앉지 않고 MaxResolution(3072)을 사용
-        string line2 = "#00112:05" + new string('0', 2000);           // length 1001 -> LCM(2, 1001) = 2002
-        string line3 = "#00113:0004" + new string('0', 2002);         // length 1003 -> LCM(2002, 1003) > 1,000,000 -> MaxResolution(3072)
+        // 시간순 04/05 짝: line3(0.0 04, ~0.001 05) + line1(0.5 04) + line2(~0.999 05)
+        string line2 = "#00112:" + new string('0', 2000) + "05";   // length 1001 -> LCM(2, 1001) = 2002
+        string line3 = "#00113:0405" + new string('0', 2002);       // length 1003 -> LCM(2002, 1003) > 1,000,000 -> MaxResolution(3072)
         string sxtg = $"#00111:0004\n{line2}\n{line3}\n";
 
         string converted = SxtgBmsConverter.Convert(sxtg, out int notes);
 
-        Assert.Equal(3, notes);
+        Assert.Equal(4, notes);
         string? ch56 = converted.Split('\n').FirstOrDefault(l => l.StartsWith("#00156:"));
         Assert.NotNull(ch56);
         string data = ch56!.Substring("#00156:".Length);
@@ -194,5 +195,29 @@ public class SxtgBmsConverterTests
         Assert.True(changed);
         Assert.Contains("#00103:78F0", normalized);
         Assert.Contains("#00116:0100", normalized);
+    }
+
+    [Fact]
+    public void Convert_LongOpenPairs_IgnoreStrayDuplicatesUnclosedAndChannel17()
+    {
+        // 짝 없는 03/05, 이미 열린 상태에서 중복 02/04, 닫히지 않은 02/04, 17번 채널은 모두 무시돼야 함
+        string sxtg = "#BPM 120\n"
+            + "#00116:03020200\n" // 03(홀로 끝), 02(시작), 02(중복 시작) -> 02 하나만 열리고 미종료로 버려짐
+            + "#00111:05040405\n" // 05(홀로 끝), 04(시작), 04(중복 시작 무시), 05(끝) -> 유효 쌍 1개(2노트)
+            + "#00117:0100\n";    // 17번 채널 제외
+        string converted = SxtgBmsConverter.Convert(sxtg, out int notes);
+        Assert.Equal(2, notes);
+        Assert.DoesNotContain("#00151:", converted);
+        Assert.Contains("#00156:00010001", converted);
+    }
+
+    [Fact]
+    public void NormalizeValueWidth_RewritesBpm3CharHeadersAndChannel03()
+    {
+        string sxtg3 = "#WAV001 hit.wav\n#BPM00A 200\n#00103:0010F0\n#00116:001000\n";
+        string normalized = SxtgBmsConverter.NormalizeValueWidth(sxtg3, out bool changed);
+        Assert.True(changed);
+        Assert.Contains("#BPM0A 200", normalized);
+        Assert.Contains("#00103:01F0", normalized);
     }
 }

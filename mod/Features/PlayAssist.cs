@@ -50,6 +50,7 @@ public static class PlayAssist
     // this IL2CPP build, so set up lazily from the first instance call of each new processor (pointer changes).
     private static IntPtr _currentJudgePtr;
     private static bool _autoJudgeApplied;
+    private static Il2CppSystem.Action<IJudgeProcessor.ISixtarJudgeData>? _onNoteJudgedHandler;
 
     private static void EnsureSession(JudgeProcessor jp)
     {
@@ -73,8 +74,11 @@ public static class PlayAssist
                 _autoJudgeApplied = true;
             }
 
-            Action<IJudgeProcessor.ISixtarJudgeData> onJudged = OnNoteJudged;
-            jp.add_OnNoteJudged(onJudged);
+            if (ModConfig.EnableJudgmentBar)
+            {
+                _onNoteJudgedHandler ??= new Action<IJudgeProcessor.ISixtarJudgeData>(OnNoteJudged);
+                jp.add_OnNoteJudged(_onNoteJudgedHandler);
+            }
 
             Melon<Core>.Logger.Msg($"[PlayAssist] 플레이 시작: AutoPlay={ModConfig.AutoPlay}, AllPerfect={ModConfig.AllPerfect}, " +
                 $"MaxScore={ModConfig.MaxScore:0}, 판정 범위(ms)={string.Join("/", RangeMs)}");
@@ -116,8 +120,9 @@ public static class PlayAssist
     [HarmonyPatch(typeof(JudgeProcessor), nameof(JudgeProcessor.Judge))]
     public static class JudgeProcessor_Judge_Patch
     {
-        public static void Prefix(JudgeProcessor __instance)
+        public static void Prefix(JudgeProcessor? __instance)
         {
+            if (__instance == null) return;
             EnsureSession(__instance);
             if (ModConfig.AutoPlay && !_autoJudgeApplied)
             {
@@ -132,8 +137,9 @@ public static class PlayAssist
     [HarmonyPatch(typeof(JudgeProcessor), nameof(JudgeProcessor.OnTickEvent))]
     public static class JudgeProcessor_OnTickEvent_Patch
     {
-        public static void Prefix(JudgeProcessor __instance, JudgeResult result)
+        public static void Prefix(JudgeProcessor? __instance, JudgeResult? result)
         {
+            if (__instance == null) return;
             EnsureSession(__instance);
             _suppressFlash = false;
             if (ModConfig.AllPerfect && !ModConfig.AutoPlay && result != null)
@@ -143,7 +149,7 @@ public static class PlayAssist
                 // AutoPlay는 SetPressedState를 거치지 않으므로 AutoPlay 중에는 불빛을 끄지 않는다.
                 bool miss = result.judgeID == (int)EJudge.RedStar;
                 result.judgeID = 0;
-                _suppressFlash = (miss || !IsTickLanePressed(result)) && !__instance.IsAutoJudge;
+                _suppressFlash = !__instance.IsAutoJudge && (miss || !IsTickLanePressed(result));
             }
         }
 
@@ -329,6 +335,14 @@ public static class PlayAssist
     [HarmonyPatch(typeof(PlayRecordModule), nameof(PlayRecordModule.RecordLicensePlayData))]
     [CriticalPatch("커스텀/AllPerfect/어시스트 라이선스 플레이 기록 저장 차단")]
     public static class PlayRecordModule_RecordLicensePlayData_Patch
+    {
+        public static bool Prefix() => !ShouldBlockRecord;
+    }
+
+    // RVA 0x7C1360, ICF=1
+    [HarmonyPatch(typeof(PlayRecordModule), nameof(PlayRecordModule.RecordAdventurePlayData))]
+    [CriticalPatch("커스텀/AllPerfect/어시스트 어드벤처 플레이 기록 저장 차단")]
+    public static class PlayRecordModule_RecordAdventurePlayData_Patch
     {
         public static bool Prefix() => !ShouldBlockRecord;
     }

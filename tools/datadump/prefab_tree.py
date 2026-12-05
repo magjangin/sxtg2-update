@@ -43,13 +43,18 @@ def comps_sprites(go_pid):
             if fid == 0 and pid in sprite_names: found.add(sprite_names[pid])
     return found
 
-def walk(go_pid, depth=0, out=None):
+def walk(go_pid, depth=0, seen=None):
+    if seen is None:
+        seen = set()
+    if go_pid in seen or go_pid not in objs:
+        return
+    seen.add(go_pid)
     name = objs[go_pid].read().m_Name
     s = comps_sprites(go_pid)
     print('  ' * depth + name + (('  [' + ', '.join(sorted(s)) + ']') if s else ''))
     if depth < 6:
         for c in children(go_pid):
-            walk(c, depth + 1)
+            walk(c, depth + 1, seen)
 
 for o in env.objects:
     if o.type.name == 'GameObject':

@@ -182,4 +182,33 @@ public class X64DecoderTests
         Assert.False(X64Decoder.TryDecode(new byte[] { 0x48, 0xC5, 0xF8, 0x77 }, 0, out _));       // REX + VEX
         Assert.False(X64Decoder.TryDecode(new byte[] { 0xC3 }, -1, out _));
     }
+
+    [Fact]
+    public void TryDecode_PrefixSensitiveSseAndThreeByteOpcodes_MarkExactWrites()
+    {
+        // F3 0F 7E C0 => movq xmm0, xmm0 (no GPR writes)
+        Assert.True(X64Decoder.TryDecode(new byte[] { 0xF3, 0x0F, 0x7E, 0xC0 }, 0, out var movq));
+        Assert.Equal(4, movq.Length);
+        Assert.Equal(0, movq.Writes);
+
+        // 0F 38 F0 C3 => movbe eax, ebx (writes RAX only)
+        Assert.True(X64Decoder.TryDecode(new byte[] { 0x0F, 0x38, 0xF0, 0xC3 }, 0, out var movbe));
+        Assert.Equal(4, movbe.Length);
+        Assert.Equal(1 << 0, movbe.Writes);
+
+        // 0F 38 00 C3 => pshufb mm0, mm3 (does NOT write GPR)
+        Assert.True(X64Decoder.TryDecode(new byte[] { 0x0F, 0x38, 0x00, 0xC3 }, 0, out var pshufb));
+        Assert.Equal(4, pshufb.Length);
+        Assert.Equal(0, pshufb.Writes);
+
+        // 66 0F 3A 16 C0 00 => pextrd eax, xmm0, 0 (writes Rm = RAX)
+        Assert.True(X64Decoder.TryDecode(new byte[] { 0x66, 0x0F, 0x3A, 0x16, 0xC0, 0x00 }, 0, out var pextrd));
+        Assert.Equal(6, pextrd.Length);
+        Assert.Equal(1 << 0, pextrd.Writes);
+
+        // 88 C4 => mov ah, al (writes RAX high-byte -> reg 0, NOT RSP reg 4!)
+        Assert.True(X64Decoder.TryDecode(new byte[] { 0x88, 0xC4 }, 0, out var movAh));
+        Assert.Equal(2, movAh.Length);
+        Assert.Equal(1 << 0, movAh.Writes);
+    }
 }

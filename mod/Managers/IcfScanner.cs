@@ -48,11 +48,19 @@ public static class IcfScanner
         Available = false;
         _byRva.Clear();
         _base = LambdaTranslator.GameAssemblyBase;
-        if (targets.Count == 0 || _base == IntPtr.Zero) return;
+        if (targets.Count == 0)
+        {
+            Melon<Core>.Logger.Warning($"{LOG_PREFIX} 검사할 훅 대상 주소가 0개입니다 — 주소 공유 검사를 건너뜁니다.");
+            return;
+        }
+
+        bool hasBase = _base != IntPtr.Zero;
+        if (!hasBase)
+            Melon<Core>.Logger.Warning($"{LOG_PREFIX} GameAssembly.dll 기준 주소를 구하지 못했습니다 — 캐시 없이 메모리 내 주소 공유 검사만 수행합니다.");
 
         string cachePath = Path.Combine(gameRoot, "UserData", CacheFileName);
         string fingerprint = LambdaTranslator.BuildFingerprint;
-        bool hasFingerprint = !string.IsNullOrEmpty(fingerprint);
+        bool hasFingerprint = hasBase && !string.IsNullOrEmpty(fingerprint);
         if (hasFingerprint)
         {
             try

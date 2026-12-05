@@ -64,13 +64,15 @@ public static class CustomTrackManager
     {
         var scan = _scan;
         if (scan == null) return;
-        _scan = null;
         try
         {
-            ModLog.Flush(scan.Result);
+            var entries = scan.Result;
+            _scan = null;
+            ModLog.Flush(entries);
         }
         catch (Exception ex)
         {
+            _scan = null;
             Melon<Core>.Logger.Error($"{LOG_PREFIX} 커스텀 곡 검색 실패: {ex.GetBaseException()}");
         }
     }
@@ -141,28 +143,39 @@ public static class CustomTrackManager
     private static Dictionary<string, (long Stamp, string BaseId, CustomAlbumInfo Album)> _folderCache = new(StringComparer.OrdinalIgnoreCase);
     private static int _reusedLastScan;
 
-    // 작업 스레드에서 돈다: Unity/IL2CPP를 부르지 않고, 로그는 ModLog로(메인 스레드에서 출력), 공개 속성 대신 필드에 쓴다.
+    // 작업 스레드에서 돈다: Unity/IL2CPP를 부르지 않고, 로그는 ModLog로(메인 스레드에서 출력), 결과는 원자적으로 교체한다.
     private static void ScanHwaFolder()
     {
-        Albums.Clear();
-        ById.Clear();
-        _reusedLastScan = 0;
-
         if (!Directory.Exists(HwaFolderPath))
         {
+            Albums.Clear();
+            ById.Clear();
             _folderCache.Clear();
             _lastHwaStamp = 0;
+            _reusedLastScan = 0;
             return;
         }
 
         var sw = System.Diagnostics.Stopwatch.StartNew();
         var root = new DirectoryInfo(HwaFolderPath);
-        var subDirs = HwaStamp.SortedSubDirs(root);
+        DirectoryInfo[] subDirs;
+        try
+        {
+            subDirs = HwaStamp.SortedSubDirs(root);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            ModLog.Warning($"{LOG_PREFIX} hwa 하위 폴더 열거 실패: {ex.Message}");
+            return;
+        }
         var albumFolders = new List<DirectoryInfo>(1 + subDirs.Length) { root };
         albumFolders.AddRange(subDirs);
 
         var previous = _folderCache;
         var nextCache = new Dictionary<string, (long Stamp, string BaseId, CustomAlbumInfo Album)>(StringComparer.OrdinalIgnoreCase);
+        var nextAlbums = new List<CustomAlbumInfo>();
+        var nextById = new Dictionary<string, CustomAlbumInfo>(StringComparer.OrdinalIgnoreCase);
+        int reused = 0;
         int scanCount = 0;
         // 단일 순회에서 ComputeHwaStamp()와 같은 HwaStamp 공식으로 전체 지문을 함께 계산해 중복 디렉터리 열거를 없앤다.
         long totalStamp = 0;
@@ -190,7 +203,7 @@ public static class CustomTrackManager
                     album = hit.Album;
                     baseId = hit.BaseId;
                     album.TrackId = baseId; // 충돌 번호는 아래에서 이번 스캔 순서로 다시 붙인다
-                    _reusedLastScan++;
+                    reused++;
                 }
                 else
                 {
@@ -200,15 +213,15 @@ public static class CustomTrackManager
                 }
                 nextCache[folder] = (stamp, baseId, album);
                 // "A B" and "A_B" folders map to the same ID; keep both by numbering the later one.
-                if (ById.ContainsKey(album.TrackId))
+                if (nextById.ContainsKey(album.TrackId))
                 {
                     int n = 2;
-                    while (ById.ContainsKey($"{baseId}_{n}")) n++;
+                    while (nextById.ContainsKey($"{baseId}_{n}")) n++;
                     album.TrackId = $"{baseId}_{n}";
                     ModLog.Warning($"{LOG_PREFIX} 곡 ID '{baseId}'가 겹쳐 '{Path.GetFileName(folder)}'는 '{album.TrackId}'로 등록");
                 }
-                Albums.Add(album);
-                ById[album.TrackId] = album;
+                nextAlbums.Add(album);
+                nextById[album.TrackId] = album;
                 scanCount++;
                 ModLog.Debug($"{LOG_PREFIX} 커스텀 곡 로드: '{album.Title}' - '{album.Artist}' (BPM: {album.Bpm}, 노트 길이: {album.Duration:F1}초, 자켓: {album.JacketPath}, BGA: {album.BgaPath}, 음원: {album.BgmPath}, 프리뷰: {album.PreviewPath})");
             }
@@ -218,10 +231,15 @@ public static class CustomTrackManager
             }
         }
 
+        Albums.Clear();
+        Albums.AddRange(nextAlbums);
+        ById.Clear();
+        foreach (var kv in nextById) ById[kv.Key] = kv.Value;
+        _reusedLastScan = reused;
         _lastHwaStamp = totalStamp;
         _folderCache = nextCache;
         ModLog.Msg($"{LOG_PREFIX} 검색 완료: 커스텀 곡 {scanCount}곡 발견 ({sw.Elapsed.TotalMilliseconds:F0}ms" +
-                   (_reusedLastScan > 0 ? $", {_reusedLastScan}곡은 바뀌지 않아 재사용)" : ")"));
+                   (reused > 0 ? $", {reused}곡은 바뀌지 않아 재사용)" : ")"));
     }
 
     private static string StampOf(FileInfo[] infos, string? path)
@@ -271,11 +289,11 @@ public static class CustomTrackManager
                 album.Artist = bmsResult.Artist;
         }
 
-        // 3. Resolve Media files from preloaded folder file list
+        // 3. Resolve Media files from preloaded folder file list (demo.*는 프리뷰 전용이므로 본곡 폴백에서 제외)
+        string? demoPreview = FindNamedFile(files, "demo", AUDIO_EXTENSIONS);
         album.BgmPath = FindNamedFile(files, "music", AUDIO_EXTENSIONS)
-            ?? FindFirstByExtension(files, AUDIO_EXTENSIONS);
-        album.PreviewPath = FindNamedFile(files, "demo", AUDIO_EXTENSIONS)
-            ?? album.BgmPath;
+            ?? FindFirstByExtension(files, AUDIO_EXTENSIONS, excludedNameWithoutExt: "demo");
+        album.PreviewPath = demoPreview ?? album.BgmPath;
         album.BgaPath = FindNamedFile(files, "bg", VIDEO_EXTENSIONS)
             ?? FindNamedFile(files, "video", VIDEO_EXTENSIONS)
             ?? FindFirstByExtension(files, VIDEO_EXTENSIONS);
@@ -351,15 +369,18 @@ public static class CustomTrackManager
         return null;
     }
 
-    private static string? FindFirstByExtension(string[] files, string[] extensions)
+    private static string? FindFirstByExtension(string[] files, string[] extensions, string? excludedNameWithoutExt = null)
     {
         foreach (var ext in extensions)
         {
             foreach (var file in files)
             {
                 // Exact extension match only (Windows "*.bms" wildcards also match ".bmson").
-                if (string.Equals(Path.GetExtension(file), ext, StringComparison.OrdinalIgnoreCase))
-                    return file;
+                if (!string.Equals(Path.GetExtension(file), ext, StringComparison.OrdinalIgnoreCase)) continue;
+                if (excludedNameWithoutExt != null &&
+                    string.Equals(Path.GetFileNameWithoutExtension(file), excludedNameWithoutExt, StringComparison.OrdinalIgnoreCase))
+                    continue;
+                return file;
             }
         }
         return null;
@@ -426,6 +447,7 @@ public static class CustomTrackManager
             "UnlockID", "_UnlockID_k__BackingField",
             "UpdateData", "_UpdateData_k__BackingField",
             "ArtistInfos", "_ArtistInfos_k__BackingField",
+            "IsFavorite", "_IsFavorite_k__BackingField",
             "solarLevels", "lunarLevels");
 
     private static TrackLoader.TrackData CloneTrackData(

@@ -13,28 +13,21 @@ internal static class AtomicFile
     private static readonly UTF8Encoding Utf8NoBom = new(false);
 
     public static void WriteAllText(string path, string content)
-    {
-        EnsureParent(path);
-        string tmp = path + ".tmp";
-        try
-        {
-            File.WriteAllText(tmp, content, Utf8NoBom);
-            File.Move(tmp, path, overwrite: true);
-        }
-        catch
-        {
-            TryDeleteTemp(tmp);
-            throw;
-        }
-    }
+        => WriteAtomic(path, tmp => File.WriteAllText(tmp, content, Utf8NoBom));
 
     public static void WriteAllLines(string path, IEnumerable<string> lines)
+        => WriteAtomic(path, tmp => File.WriteAllLines(tmp, lines, Utf8NoBom));
+
+    public static void WriteAllBytes(string path, byte[] bytes)
+        => WriteAtomic(path, tmp => File.WriteAllBytes(tmp, bytes));
+
+    private static void WriteAtomic(string path, Action<string> writeTmp)
     {
         EnsureParent(path);
-        string tmp = path + ".tmp";
+        string tmp = $"{path}.{Environment.ProcessId}.{Guid.NewGuid():N}.tmp";
         try
         {
-            File.WriteAllLines(tmp, lines, Utf8NoBom);
+            writeTmp(tmp);
             File.Move(tmp, path, overwrite: true);
         }
         catch

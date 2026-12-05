@@ -78,12 +78,20 @@ if ($Matches['v'] -ne $version) { throw "버전 불일치: csproj $version / Cor
 $changelog = Get-Content (Join-Path $root 'CHANGELOG.md') -Raw -Encoding UTF8
 $entryPattern = "(?ms)^## \[$([regex]::Escape($version))\][^\r\n]*\r?\n(?<body>.*?)(?=^## \[|\z)"
 $changelogBody = if ($changelog -match $entryPattern) { $Matches['body'].Trim() } else { $null }
+
+$overviewPath = Join-Path $root 'docs\00-overview\PROJECT_OVERVIEW.md'
+$overview = Get-Content $overviewPath -Raw -Encoding UTF8
+if ($overview -notmatch '\|\s*모드 버전\s*\|\s*(?<ov>\d+\.\d+\.\d+)\b') {
+    throw 'docs\00-overview\PROJECT_OVERVIEW.md 에서 모드 버전을 찾지 못했습니다.'
+}
+if ($Matches['ov'] -ne $version) { throw "버전 불일치: csproj $version / PROJECT_OVERVIEW.md $($Matches['ov'])" }
+
 if (-not $changelogBody) {
     if ($Publish) { throw "CHANGELOG.md 에 '## [$version]' 항목이 없습니다." }
     Write-Warning "CHANGELOG.md 에 '## [$version]' 항목이 없습니다 (-Publish 때는 중단됩니다)."
-    Write-Host "버전 $version (태그 $tag), csproj·Core.cs 일치 (CHANGELOG 항목 없음)"
+    Write-Host "버전 $version (태그 $tag), csproj·Core.cs·PROJECT_OVERVIEW.md 일치 (CHANGELOG 항목 없음)"
 } else {
-    Write-Host "버전 $version (태그 $tag), csproj·Core.cs·CHANGELOG 일치"
+    Write-Host "버전 $version (태그 $tag), csproj·Core.cs·PROJECT_OVERVIEW.md·CHANGELOG 일치"
 }
 
 # ---------------------------------------------------------------- 2. git 상태 (게시할 때만 강제)
@@ -103,8 +111,10 @@ if ($Publish) {
 } else {
     $prevEap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
     try {
-        $originMain = (& git rev-parse origin/main 2>$null | Out-String).Trim()
+        $originMainOut = (& git rev-parse --verify --quiet origin/main 2>$null | Out-String).Trim()
+        $originMain = if ($LASTEXITCODE -eq 0) { $originMainOut } else { $null }
         $remoteTag = git ls-remote --tags origin "refs/tags/$tag" 2>$null
+        if ($LASTEXITCODE -ne 0) { $remoteTag = $null }
     } catch {
         $originMain = $null
         $remoteTag = $null
@@ -119,7 +129,7 @@ if ($dirty) { $problems += '작업 트리에 커밋하지 않은 변경이 있�
 if ($branch -ne 'main') { $problems += "현재 브랜치가 main 이 아닙니다($branch)." }
 if (-not $originMain) { $problems += 'origin/main을 확인하지 못했습니다(원격 없음 또는 미fetch).' }
 elseif ($head -ne $originMain) { $problems += 'HEAD 가 origin/main 과 다릅니다(푸시·머지 또는 pull 필요).' }
-if ($localTag -or $remoteTag) { $problems += "태그 $tag 가 이미 있습니다. csproj·Core.cs·CHANGELOG 의 버전을 올리세요." }
+if ($localTag -or $remoteTag) { $problems += "태그 $tag 가 이미 있습니다. csproj·Core.cs·PROJECT_OVERVIEW.md·CHANGELOG 의 버전을 올리세요." }
 if ($problems) {
     if ($Publish) { throw ("게시할 수 없습니다:`n - " + ($problems -join "`n - ")) }
     $problems | ForEach-Object { Write-Warning $_ }
@@ -142,15 +152,19 @@ Invoke-Native '빌드' dotnet (@('build', 'mod\SixtarGateMod.csproj', '-c', 'Rel
 $dll = Join-Path $root 'mod\bin\Release\net6.0\SixtarGateMod.dll'
 if (-not (Test-Path $dll)) { throw "DLL 없음: $dll" }
 $fileVer = (Get-Item $dll).VersionInfo.ProductVersion
-if ($fileVer -and $fileVer -notmatch "^$([regex]::Escape($version))(\.0)?(\+|$)") { throw "빌드된 DLL 버전($fileVer)이 $version 과 다릅니다." }
+if ([string]::IsNullOrWhiteSpace($fileVer) -or $fileVer -notmatch "^$([regex]::Escape($version))(\.0)?(\+|$)") { throw "빌드된 DLL 버전($fileVer)이 $version 과 다릅니다." }
 
 Step '단위 테스트'
 Invoke-Native '단위 테스트' dotnet @('test', 'tests\SixtarGateMod.Tests\SixtarGateMod.Tests.csproj', '-c', 'Release', '-nologo')
 
+Step '본체 컴파일 검사 (tools\bodycheck)'
+Invoke-Native 'bodycheck' dotnet @('run', '--project', 'tools\bodycheck', '-c', 'Release')
+
 $sigcheckLine = '생략(-SkipSigcheck)'
 if (-not $SkipSigcheck) {
     Step '패치 시그니처 대조 (tools\sigcheck)'
-    $sigArgs = @('run', '--project', 'tools\sigcheck', '-c', 'Release') + $gameArgs + @('--', $dll)
+    Invoke-Native 'sigcheck 빌드' dotnet (@('build', 'tools\sigcheck\sigcheck.csproj', '-c', 'Release', '-nologo') + $gameArgs)
+    $sigArgs = @('run', '--project', 'tools\sigcheck', '-c', 'Release', '--no-build') + $gameArgs + @('--', $dll)
     if ($GameDir) { $sigArgs += $GameDir }
     $prevEap = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
@@ -212,6 +226,12 @@ try {
 } catch {
     git tag -d $tag | Out-Null
     throw "태그 푸시 실패, 로컬 태그를 지웠습니다: $_"
+}
+
+$hasLocalRemote = (git remote | Where-Object { $_.Trim() -eq 'local' })
+if ($hasLocalRemote) {
+    try { Invoke-Native 'git push local tag' git @('push', 'local', "refs/tags/$tag") }
+    catch { Write-Warning "local 원격 태그 동기화 실패(계속 진행): $_" }
 }
 
 Step 'GitHub 릴리즈 생성'

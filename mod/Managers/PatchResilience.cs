@@ -51,6 +51,8 @@ public static class PatchResilience
     // 실제로 붙은 패치 클래스. 기능 묶음(예: 커스텀 곡 플레이 경로)이 반쪽만 붙었을 때 그 기능의 입구를 닫는 데 쓴다.
     private static readonly HashSet<Type> AppliedPatches = new();
 
+    public static bool IsApplied(Type patchType) => AppliedPatches.Contains(patchType);
+
     /// <summary>
     /// 기능 하나에 필요한 패치 클래스 중 붙지 않은 것의 이름. 모두 붙었으면 빈 배열.
     /// 업데이트로 그중 하나만 빠져도 그 기능을 쓰면 게임이 멈출 수 있으므로(예: 커스텀 곡이 로딩 화면에서 멈춤) 입구를 닫는 데 쓴다.
@@ -203,7 +205,7 @@ public static class PatchResilience
         }
 
         LambdaTranslator.FlushSummary();
-        UpdateGuard.ReportPatchSummary(applied, skippedIcf, skippedPreflight, failed, criticalMissing.Count, FallbackResolved);
+        UpdateGuard.ReportPatchSummary(applied, skippedIcf, skippedPreflight, failed, criticalMissing.Count, FallbackResolved, LambdaTranslator.UnverifiedCount);
         PatchPreflight.TrimStartupCaches();
     }
 
@@ -218,7 +220,12 @@ public static class PatchResilience
         int allowed = patchType.GetCustomAttribute<IcfSharedAttribute>()?.MaxShared ?? 1;
         foreach (var (target, code) in targets)
         {
-            if (code == IntPtr.Zero) continue;
+            if (code == IntPtr.Zero)
+            {
+                if (target.DeclaringType is { } dt && typeof(Il2CppObjectBase).IsAssignableFrom(dt))
+                    logger.Warning($"[Harmony/ICFGuard] '{patchType.Name}' ({dt.Name}.{target.Name})의 네이티브 주소를 읽지 못해 ICF 검사를 건너뜁니다.");
+                continue;
+            }
             if (!IsSafeNativeTarget(target, code, allowed, out string reason))
             {
                 logger.Warning($"[Harmony/ICFGuard] '{patchType.Name}' ({target.DeclaringType?.Name}.{target.Name}) 건너뜀: {reason}");
@@ -314,6 +321,8 @@ public static class PatchResilience
                     if (candidates.Count == 1)
                     {
                         resolved = candidates[0];
+                        if (HasGenericMethodNamed(declType, methodName!))
+                            ManualTargets.Add(patchType);
                     }
                     else if (candidates.Count > 1)
                     {
@@ -381,6 +390,17 @@ public static class PatchResilience
     /// </summary>
     public static int FallbackResolved { get; private set; }
 
+    private static bool HasGenericMethodNamed(Type declType, string methodName)
+    {
+        for (Type? t = declType; t != null && t != typeof(object); t = t.BaseType)
+        {
+            foreach (var m in t.GetMethods(AllFlags))
+                if (m.IsGenericMethodDefinition && string.Equals(m.Name, methodName, StringComparison.Ordinal))
+                    return true;
+        }
+        return false;
+    }
+
     /// <summary>Harmony 속성 해석 대신 이미 고른 대상에 패치 클래스의 Prefix/Postfix/Finalizer를 직접 붙인다.</summary>
     private static void PatchManually(HarmonyLib.Harmony harmony, Type patchType, List<(MethodBase Method, IntPtr Code)> targets)
     {
@@ -389,6 +409,8 @@ public static class PatchResilience
         var prefix = Hm("Prefix");
         var postfix = Hm("Postfix");
         var finalizer = Hm("Finalizer");
+        if (prefix == null && postfix == null && finalizer == null)
+            throw new InvalidOperationException($"'{patchType.Name}'에 Prefix/Postfix/Finalizer 메서드가 없습니다.");
         foreach (var (target, _) in targets)
             harmony.Patch(target, prefix: prefix, postfix: postfix, finalizer: finalizer);
     }
@@ -567,8 +589,6 @@ public static class PatchResilience
         {
             var setter = AccessTools.PropertySetter(type, name);
             if (setter != null) return setter;
-            var backingSetter = AccessTools.PropertySetter(type, $"_{name}_k__BackingField");
-            if (backingSetter != null) return backingSetter;
         }
         return null;
     }

@@ -131,9 +131,13 @@ public static class CustomMarathon
         }
         catch (Exception ex)
         {
+            IsActive = false;
             _transitioning = false;
             _startingNext = false;
+            _resultShownAt = -1f;
             DivertingMusicSelect = false;
+            Queue.Clear();
+            Overlay.HideAll();
             Melon<Core>.Logger.Warning($"[Marathon] 다음 곡 시작 실패: {ex.Message}");
             return false;
         }
@@ -169,7 +173,7 @@ public static class CustomMarathon
         }
 
         float auto = ModConfig.CustomMarathonAutoNext;
-        if (auto > 0f && !_autoAdvanced && now - _resultShownAt >= auto)
+        if (auto > 0f && Queue.Count > 0 && !_autoAdvanced && now - _resultShownAt >= auto)
         {
             _autoAdvanced = true;
             try
@@ -192,13 +196,20 @@ public static class CustomMarathon
     public static void Draw(float now)
     {
         if (!IsActive || _resultShownAt < 0f) return;
-        float autoNext = ModConfig.CustomMarathonAutoNext;
+        float autoNext = Queue.Count > 0 ? ModConfig.CustomMarathonAutoNext : 0f;
         int second = autoNext > 0f ? (int)MathF.Ceiling(Math.Max(0f, autoNext - (now - _resultShownAt))) : -1;
         if (second != _bannerSecond || _banner.Length == 0)
         {
             _bannerSecond = second;
-            string next = Queue.Count > 0 ? Queue[0].DisplayName : "-";
-            _banner = $"MARATHON {_played}/{_total}  ·  NEXT: {next}  ·  [Enter] next  [Esc] stop{(second >= 0 ? $"  ·  auto {second}s" : "")}";
+            if (Queue.Count > 0)
+            {
+                string next = Queue[0].DisplayName;
+                _banner = $"MARATHON {_played}/{_total}  ·  NEXT: {next}  ·  [Enter] next  [Esc] stop{(second >= 0 ? $"  ·  auto {second}s" : "")}";
+            }
+            else
+            {
+                _banner = $"MARATHON {_played}/{_total}  ·  COMPLETE  ·  [Enter] menu  [Esc] stop";
+            }
         }
         var box = new Box(Overlay.ScreenWidth / 2f - 320f, 18f, 640f, 34f);
         Overlay.Rect(box, BannerBack);

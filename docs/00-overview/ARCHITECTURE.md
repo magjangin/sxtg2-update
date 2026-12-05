@@ -6,8 +6,8 @@
 mod/
 ├── Core.cs                   진입점(MelonMod). CUSTOM 탭, 차트 주입, 오디오 연결, 곡 끝 시점
 ├── Features/
-│   ├── OfflineBypass.cs      완전 오프라인 / 서버 종료 우회 (리뉴얼 BACKND 42개 + sxtg2 saver test 24개, 총 66개)
-│   ├── Unlock.cs             전곡·DLC·아이템 보유 해금 오버라이드 (5개 훅)
+│   ├── OfflineBypass.cs      완전 오프라인 / 서버 종료 우회 (리뉴얼 BACKND 45개 + Steam/FSForSteam 7개 + 레거시 24개, 총 76개)
+│   ├── Unlock.cs             전곡·DLC·아이템 보유·숨김 곡 해금 오버라이드 (8개 훅)
 │   ├── CustomBga.cs          인게임 커스텀 BGA URL 교체 및 재생/일시정지 (5개 훅)
 │   ├── CustomJackets.cs      곡 선택/목록 행/로딩/일시정지/결과 자켓 비동기·지연 적용 (10개 훅)
 │   ├── PlayAssist.cs         판정 파이프라인: AutoPlay, AllPerfect, MaxScore, 점수 반전, 기록 차단
@@ -30,6 +30,7 @@ mod/
 │   ├── ScoreMath.cs          MaxScore 범위 맞춤 및 int 포화 점수 환산 (순수 로직)
 │   ├── MediaOverrideManager.cs 자켓 비동기 로드, BGA URL 교체
 │   ├── ModConfig.cs          SaveCustomKey\config.txt 읽기/마이그레이션
+│   ├── ModConfigParser.cs    config.txt 순수 파싱·색상 정규화·v7~v14 마이그레이션 헬퍼(순수 로직)
 │   ├── PatchResilience.cs    업데이트 내성 (클로저·코루틴 동적 탐색, 오타 양방향 해석, ICF 가드로 패치 건너뛰기)
 │   ├── IcfScanner.cs         실행 중 ICF 검사 (훅 대상 주소를 공유하는 IL2CPP 메서드 수, 빌드별 캐시)
 │   ├── LambdaTranslator.cs   이중래퍼 람다 번역가 (Fast-Path 캐시 + x64 네이티브 오프셋 스마트 번역)

@@ -31,6 +31,10 @@ internal static class ModLog
         var buffer = new List<Entry>();
         _capture = buffer;
         try { work(); }
+        catch (Exception ex)
+        {
+            buffer.Add(new Entry(Level.Error, $"작업 스레드 예외: {ex.GetBaseException()}"));
+        }
         finally { _capture = previous; }
         return buffer;
     }
@@ -49,7 +53,9 @@ internal static class ModLog
 
     private static void Emit(Level level, string message)
     {
+        if (level == Level.Debug && !ModConfig.DebugLog) return;
         var logger = Melon<Core>.Logger;
+        if (logger == null) return;
         switch (level)
         {
             case Level.Debug: Core.DebugLog(message); break;

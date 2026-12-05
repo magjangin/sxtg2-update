@@ -9,7 +9,7 @@
 2. **레거시 자체 HTTP 파이프라인 (`ManagerWebRequest`, `UpdateChecker`, `UserAccountModule`, `ItemHelper`)** — `sxtg2 saver test`에서 검증된 구버전 오프라인 우회 경로.
 
 기존에는 점검 팝업과 점수 업로드 4개만 막고 있어서, **뒤끝(BACKND) 서버나 게임 서버가 완전히 내려가거나 오프라인인 상태**에서는 부팅 코루틴(`DefaultBootLoader` → `SixtarGlobal.Initialize`)이 `WaitUntil(() => Web.HasInitialized)`에서 무한 대기하거나 `BackEndWebRequest.Exit()`로 클라이언트를 종료시켰습니다.
-`Features/OfflineBypass.cs`는 리뉴얼 42개 훅(UnitySession 3개 포함) + 레거시(`sxtg2 saver test` 이식) 24개 훅(총 66개, 전부 `il2cpp_dump/script.json` 기준 `ICF=1` 고유 주소 검증 완료)으로 서버가 완전히 꺼진 상태에서도 부팅 → 타이틀 → 모드 선택 → 곡 선택 → 플레이 → 결과창(Arkk 보상 계산 포함) 전 구간이 동작하도록 우회합니다.
+`Features/OfflineBypass.cs`는 리뉴얼 45개 훅(`UnitySession`/`BackEndChatServer.Connect*` 6개 포함) + Steam/FSForSteam 7개 훅(Steam Cloud 로컬 리다이렉트·DLC·언어) + 레거시(`sxtg2 saver test` 이식) 24개 훅(총 76개, 전부 `il2cpp_dump/script.json` 기준 `ICF=1` 고유 주소 검증 완료)으로 서버와 Steam 온라인 서비스가 완전히 꺼진 상태에서도 부팅 → 타이틀 → 모드 선택 → 곡 선택 → 플레이 → 결과창(Arkk 보상 계산 포함) 전 구간이 동작하도록 우회합니다. (v2.6.0 신규 10개 훅 및 `Unlock` 3개 훅은 오프라인 검증 완료, **실기 미확인**.)
 
 ### 1-1. 리뉴얼 부팅 & 테이블·아이템 초기화 체인
 
@@ -34,7 +34,7 @@ DefaultBootLoader.Start (Renewal_Boot)
             └─ Steam 미실행 시에도 Finalizer가 예외를 삼키고 HasInitialized = true 보장
 ```
 
-### 1-2. 리뉴얼 `SixtarGate.Web` / 모드 선택 / 결과 화면 훅 요약 (42개, 모두 `ICF=1`)
+### 1-2. 리뉴얼 `SixtarGate.Web` / 모드 선택 / 결과 화면 훅 요약 (45개, 모두 `ICF=1`)
 
 | 분류 | 대상 메서드 | RVA | 동작 요약 |
 | --- | --- | --- | --- |
@@ -55,7 +55,8 @@ DefaultBootLoader.Start (Renewal_Boot)
 | 모드 선택·팝업 | `UpdateCheckController.Initialize` / `UpdateCheckPopup.OpenPopup` | `0x53F1A0` / `0x49A830` | 모드 선택 진입 시 서버 버전 체크 팝업을 띄우지 않고 `VersionCheckPass = true` 설정 |
 | 모드 선택·팝업 | `ServerMaintenanceNotice.Show` | `0x491C10` | 점검 공지 팝업(→ 종료) 차단 |
 | 멀티 세션 | `UnitySessionLegacyConnector.Connect` / `ReqeustSessionPlayingCount` | `0x579BA0` / `0x57A510` | 레거시 멀티 세션 서버 연결 스킵(`false`, `0`명) |
-| 멀티 세션 | `BackEndChatServer.Initialize` / `UnitySessionModule.get_IsConnect` / `UnitySessionProcessor.InitailizeViewItem` | `0x55C9D0` / `0x601820` / `0x622780` | 오프라인 시 채팅 서버 초기화 NRE 차단 및 세션 미연결 반환(`false`)으로 플레이·결과 진입 보장 |
+| 멀티 세션 | `BackEndChatServer.Initialize` / `Connect` / `ConnectLobby` / `ConnectPlay` / `UnitySessionModule.get_IsConnect` / `UnitySessionProcessor.InitailizeViewItem` | `0x55C9D0` / `0x55C640` / `0x55C0F0` / `0x55C370` / `0x601820` / `0x622780` | 오프라인 시 채팅 서버 초기화·연결 시도(`Connect*` 3종은 v2.6.0, 실기 미확인) 및 세션 미연결 반환(`false`)으로 플레이·결과 진입 보장 |
+| Steam Cloud·DLC·언어 | `FSForSteam.InitializeSteamWorks` / `SteamApps.IsDlcInstalled` / `SteamUtils.get_SteamUILanguage` / `SteamRemoteStorage.(FileExists\|FileRead\|FileWrite\|FileDelete)` | `0x598A90` / `0x9556C0` / `0x95E920` / `0x95B4B0`·`0x95B570`·`0x95B830`·`0x95B3F0` | Steam 미실행·오프라인 보존: Steam Cloud 파일을 `UserData\SixtarGateMod.OfflineSave\` 아래 로컬 파일로 리다이렉트(Path traversal 차단), DLC 보유 `true`, UI 언어 `"koreana"` 폴백 반환(v2.6.0, **실기 미확인**) |
 | Steam 폴백 | `ClientDataProvider.InitializeModule` / `AchievementModule.InitializeModule`·`ContainsAchievement`·`UnlockReqeustAchievement` | `0x79B930` / `0x7995A0` / `0x798930` / `0x799870` | Finalizer로 Steam 미실행 시 `InitializeUnityEditor()` 폴백 및 예외 무시 |
 
 > **주의 (ICF 함정):** `NeedClientUpdatePopup.OpenPopup`과 `ServerDisconnectedPopup.OpenPopup`은 둘 다 빈 가상 메서드 주소 `0x450BA0`(`ICF=5192`)으로 접혀 있으므로 절대 패치하지 않습니다. 상위 호출자인 `UpdateCheckController.Initialize`(`0x53F1A0`)와 `UpdateCheckPopup.OpenPopup`(`0x49A830`)에서 차단합니다.
@@ -85,9 +86,12 @@ DefaultBootLoader.Start (Renewal_Boot)
 | --- | --- | --- |
 | `ItemUnlockChecker.IsUnlocked(hash)` | `0x7A4EA0` | 빈 문자열이면 true, `DLC`가 들어가면 `SteamApps.IsDlcInstalled`, 아니면 `ItemProvider.IsOwned` |
 | `ItemUnlockChecker.IsDLCUnlocked(hash)` | `0x7A4DE0` | `DLCHashMap`에서 Steam AppID 찾아 `IsDlcInstalled` |
+| `ItemProvideModule.GetItems` | `0x7B6C10` | 리뉴얼 아이템 목록(`SixtarItemData.IsOwned = true` 일괄 설정, v2.6.0 **실기 미확인**) |
 | `ItemProvideModule.IsOwned(itemID)` | `0x7B7050` | 리뉴얼 보유 아이템 |
+| `ContentsCheckerForSteam.IsContentOwned` | `0x595520` | 스팀 DLC·팩 보유 여부 (v2.6.0 **실기 미확인**) |
 | `Il2Cpp.TrackData.IsOwned` | `0x45E650` | 구버전 트랙 |
 | `TrackLoader.TrackData.IsOwned` (getter) | `0x7F56A0` | 리뉴얼 트랙 |
+| `TrackLoader.FindHideTracks` | `0x7F58A0` | 조건부 숨김 곡 노출 (v2.6.0 **실기 미확인**) |
 | `ItemHelper.CheckOwnedState(string / ICollectable)` | `0x599CA0` / `0x599DD0` | 레거시 인벤토리 보유 아이템 |
 
 스탠바이의 스킨 목록도 이 확인을 거칩니다(`MultipleOperationsOption.UseUnlockFilter` → `IItemChecker.IsUnlocked`). 그래서 WACCA·KALPA 스킨은 구매 전에도 목록에 보입니다.

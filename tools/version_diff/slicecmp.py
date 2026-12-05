@@ -50,4 +50,4 @@ for d in diffs:
         continue
     seen.add(key)
     print(f"{d[1]:>10} size={d[2]:>7} bytesDiff={d[3]:>5}  {d[4]}  [{d[0]}]")
-sys.exit(1 if diff else 0)
+sys.exit(1 if (diff or missing or total == 0) else 0)

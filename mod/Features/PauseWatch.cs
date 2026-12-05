@@ -60,7 +60,7 @@ public static class PauseWatch
             int off = LambdaTranslator.GetIl2CppFieldOffset(typeof(CommonPauseProcessor), "_pauseTime");
             _pauseTimeOffset = off >= 0x10 && off < 0x1000 ? off : -1;
             if (_pauseTimeOffset < 0)
-                Melon<Core>.Logger.Warning("[Pause] CommonPauseProcessor._pauseTime 오프셋을 찾지 못해 일시정지 중 오버레이 숨김을 쓸 수 없음");
+                Melon<Core>.Logger.Warning("[Pause] CommonPauseProcessor._pauseTime 오프셋을 찾지 못해 IsPaused 프로퍼티 폴백(느린 경로)으로 동작합니다");
         }
         _processorObj = p;
         _processor = p.Pointer;

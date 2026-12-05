@@ -104,8 +104,28 @@ public static class LambdaTranslator
     /// <summary>GameAssembly.dll이 올라간 주소(RVA 계산용). 못 찾으면 IntPtr.Zero.</summary>
     public static IntPtr GameAssemblyBase => _gameAssemblyBase;
 
+    /// <summary>기계어 대조/필터 검증을 통과하지 못해 주의가 필요한 람다/코루틴 번역 수.</summary>
+    public static int UnverifiedCount => _unverifiedCount;
+
+    internal static void LogWarning(string message)
+    {
+        if (Melon<Core>.Logger is { } logger)
+            logger.Warning(message);
+    }
+
     [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
     private static extern IntPtr GetModuleHandleW(string moduleName);
+
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    private struct RUNTIME_FUNCTION
+    {
+        public uint BeginAddress;
+        public uint EndAddress;
+        public uint UnwindData;
+    }
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+    private static extern IntPtr RtlLookupFunctionEntry(ulong controlPc, out ulong imageBase, IntPtr historyTable);
 
     [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
     private struct MEMORY_BASIC_INFORMATION
@@ -162,7 +182,7 @@ public static class LambdaTranslator
             _cacheFilePath = Path.Combine(userDataDir, CacheFileName);
 
             _currentBuildFingerprint = UpdateGuard.BinaryFingerprint;
-            if (string.IsNullOrEmpty(_currentBuildFingerprint) || _currentBuildFingerprint.EndsWith("|?|?|?", StringComparison.Ordinal))
+            if (string.IsNullOrEmpty(_currentBuildFingerprint) || !UpdateGuard.HasReliableBinaryFingerprint)
             {
                 var gaInfo = new FileInfo(Path.Combine(gameRoot, "GameAssembly.dll"));
                 string buildId = UpdateGuard.CurrentBuildId ?? "unknown";
@@ -175,7 +195,7 @@ public static class LambdaTranslator
         }
         catch (Exception ex)
         {
-            Melon<Core>.Logger.Warning($"{LOG_PREFIX} 초기화 경고 (실시간 번역 모드로 동작): {ex.Message}");
+            LogWarning($"{LOG_PREFIX} 초기화 경고 (실시간 번역 모드로 동작): {ex.Message}");
         }
 
         // 캐시 파일이 깨졌거나 못 읽으면 빈 사전으로 시작(전에는 읽기 예외가 나면 지문 비교를 건너뛰어
@@ -185,7 +205,7 @@ public static class LambdaTranslator
         {
             _entries.Clear();
             _cachedBuildFingerprint = "";
-            Melon<Core>.Logger.Warning($"{LOG_PREFIX} 번역 사전({CacheFileName})을 읽지 못해 새로 만듭니다: {ex.Message}");
+            LogWarning($"{LOG_PREFIX} 번역 사전({CacheFileName})을 읽지 못해 새로 만듭니다: {ex.Message}");
         }
 
         if (!string.Equals(_cachedBuildFingerprint, _currentBuildFingerprint, StringComparison.Ordinal))
@@ -239,7 +259,7 @@ public static class LambdaTranslator
         }
         catch (Exception ex)
         {
-            Melon<Core>.Logger.Warning($"{LOG_PREFIX} 사전 저장 실패: {ex.Message}");
+            LogWarning($"{LOG_PREFIX} 사전 저장 실패: {ex.Message}");
         }
     }
 
@@ -296,14 +316,14 @@ public static class LambdaTranslator
                 WarnIfUnverified(key, cached);
                 return fastMethod;
             }
-            Melon<Core>.Logger.Warning($"{LOG_PREFIX} '{key}' 캐시 항목({cached.ClosureTypeName}.{cached.MethodName})이 현재 바이너리와 달라 재번역합니다: {why}");
+            LogWarning($"{LOG_PREFIX} '{key}' 캐시 항목({cached.ClosureTypeName}.{cached.MethodName})이 현재 바이너리와 달라 재번역합니다: {why}");
         }
 
         // 2단계 래퍼 (Smart Translator)
         var candidates = CollectClosureCandidates(outerType, methodPrefix, paramTypes);
         if (candidates.Count == 0)
         {
-            Melon<Core>.Logger.Warning($"{LOG_PREFIX} '{key}' 번역 실패: {outerType.Name}에서 '{methodPrefix}' 시그니처 후보를 찾지 못함");
+            LogWarning($"{LOG_PREFIX} '{key}' 번역 실패: {outerType.Name}에서 '{methodPrefix}' 시그니처 후보를 찾지 못함");
             return null;
         }
 
@@ -342,7 +362,7 @@ public static class LambdaTranslator
             if (candidates.Count > 1)
             {
                 _unverifiedCount++;
-                Melon<Core>.Logger.Warning(
+                LogWarning(
                     $"{LOG_PREFIX} '{key}' 같은 시그니처 후보 {candidates.Count}개({Names(candidates)}) 중 {idx}번째({chosen.Name})를 순서로 선택. " +
                     "구별할 필드(accessedOwnerFieldName)나 캡처 필드(requiredClosureMembers)를 지정하세요.");
             }
@@ -381,7 +401,7 @@ public static class LambdaTranslator
             {
                 int pick = hits.Contains(idx) ? idx : hits[0];
                 _unverifiedCount++;
-                Melon<Core>.Logger.Warning(
+                LogWarning(
                     $"{LOG_PREFIX} '{key}' 필드 '{fieldName}'(0x{targetFieldOffset:X})를 읽는 후보가 {hits.Count}개 → {candidates[pick].Method.Name}을(를) 순서로 선택.");
                 return (candidates[pick].Method, How.Ambiguous, true);
             }
@@ -391,19 +411,27 @@ public static class LambdaTranslator
         if (candidates.Count > 1)
         {
             _unverifiedCount++;
-            Melon<Core>.Logger.Warning(
+            LogWarning(
                 $"{LOG_PREFIX} '{key}' 기계어 대조 실패(필드 '{fieldName}' 오프셋 {targetFieldOffset}) → 후보 {candidates.Count}개({Names(candidates)}) 중 " +
                 $"{idx}번째({chosen.Name})를 순서로 선택. 자켓이 엉뚱하면 tools/version_diff/dis.py로 본문을 확인하세요.");
             return (chosen, How.Order, true);
         }
 
-        // 후보 하나: 소유자 로드는 보이는데 대상 필드를 안 읽으면 업데이트로 람다 역할이 바뀌었을 수 있음
-        bool ownerOnly = results[0] == NativeLambdaScan.Result.OwnerOnly;
-        if (ownerOnly)
-            Melon<Core>.Logger.Warning(
+        // 후보 하나라도 accessedOwnerFieldName이 지정되었는데 Hit가 아니면 미확인 처리(오프셋 조회 불가·Inconclusive·OwnerOnly 포함)
+        bool unverified = results[0] != NativeLambdaScan.Result.Hit;
+        if (results[0] == NativeLambdaScan.Result.OwnerOnly)
+        {
+            LogWarning(
                 $"{LOG_PREFIX} '{key}' 유일한 후보 {chosen.Name}의 본문에서 소유자는 읽지만 필드 '{fieldName}'(0x{targetFieldOffset:X}) 접근이 보이지 않습니다. " +
                 "게임 업데이트로 람다가 바뀌었을 수 있으니 dis.py로 확인하세요.");
-        return (chosen, How.Single, ownerOnly);
+        }
+        else if (unverified)
+        {
+            LogWarning(
+                $"{LOG_PREFIX} '{key}' 유일한 후보 {chosen.Name}의 필드 '{fieldName}'(오프셋 {targetFieldOffset}) 접근을 기계어로 확인하지 못했습니다 " +
+                $"(결과={results[0]}).");
+        }
+        return (chosen, How.Single, unverified);
     }
 
     private static List<int> ScanAll(Type effectiveOwner, List<Candidate> candidates, int targetFieldOffset, bool strict, NativeLambdaScan.Result[]? results)
@@ -428,7 +456,8 @@ public static class LambdaTranslator
         if (codePtr == IntPtr.Zero) return NativeLambdaScan.Result.Inconclusive;
         try
         {
-            int scanLen = SafeReadableBytes(codePtr, NativeLambdaScan.DefaultScanBytes);
+            int maxLen = LookupFunctionLimit(codePtr);
+            int scanLen = SafeReadableBytes(codePtr, maxLen);
             if (scanLen <= 0) return NativeLambdaScan.Result.Inconclusive;
             var span = new ReadOnlySpan<byte>((void*)codePtr, scanLen);
             return NativeLambdaScan.Scan(span, ownerPtrOffset, targetFieldOffset, strict);
@@ -437,6 +466,31 @@ public static class LambdaTranslator
         {
             return NativeLambdaScan.Result.Inconclusive;
         }
+    }
+
+    private static unsafe int LookupFunctionLimit(IntPtr codePtr)
+    {
+        try
+        {
+            ulong pc = (ulong)codePtr.ToInt64();
+            IntPtr entry = RtlLookupFunctionEntry(pc, out ulong imageBase, IntPtr.Zero);
+            if (entry != IntPtr.Zero && imageBase != 0)
+            {
+                var rf = *(RUNTIME_FUNCTION*)entry;
+                ulong endAddr = imageBase + rf.EndAddress;
+                if (endAddr > pc)
+                {
+                    ulong remaining = endAddr - pc;
+                    if (remaining > 0)
+                        return (int)Math.Min(512UL, remaining);
+                }
+            }
+        }
+        catch (Exception)
+        {
+            // .pdata 조회가 불가하면 기본 스캔 상한(DefaultScanBytes)으로 폴백한다.
+        }
+        return NativeLambdaScan.DefaultScanBytes;
     }
 
     internal static int SafeReadableBytes(IntPtr ptr, int maxBytes)
@@ -465,7 +519,7 @@ public static class LambdaTranslator
         var kept = candidates.FindAll(keep);
         if (kept.Count > 0) { fellBack = false; return kept; }
         fellBack = true;
-        Melon<Core>.Logger.Warning(
+        LogWarning(
             $"{LOG_PREFIX} '{key}' 후보 {candidates.Count}개({Names(candidates)}) 중 {what}가 없음 → 거르지 않고 진행(패치가 필요한 값을 못 읽을 수 있음)");
         return candidates;
     }
@@ -539,7 +593,7 @@ public static class LambdaTranslator
                     : PatchResilience.CreateGetter<TOwner>(closureType, "__4__this", "<>4__this");
             }
             if (getOwner == null)
-                Melon<Core>.Logger.Warning(
+                LogWarning(
                     $"{LOG_PREFIX} '{key}' {closureType.Name}.{method.Name}에서 {typeof(TOwner).Name}(소유자)을 꺼낼 필드가 없음 → 패치는 붙지만 아무것도 안 함");
         }
         return method;
@@ -569,7 +623,7 @@ public static class LambdaTranslator
                     WarnIfUnverified(key, cached);
                     return fast;
                 }
-                Melon<Core>.Logger.Warning($"{LOG_PREFIX} '{key}' 캐시 항목({cached.ClosureTypeName}.{cached.MethodName})이 현재 바이너리와 달라 재번역합니다: {why}");
+                LogWarning($"{LOG_PREFIX} '{key}' 캐시 항목({cached.ClosureTypeName}.{cached.MethodName})이 현재 바이너리와 달라 재번역합니다: {why}");
             }
 
             var candidates = new List<Candidate>();
@@ -580,7 +634,7 @@ public static class LambdaTranslator
             }
             if (candidates.Count == 0)
             {
-                Melon<Core>.Logger.Warning($"{LOG_PREFIX} '{key}' 번역 실패: {closureType.Name}에서 '{methodPrefix}' 시그니처 메서드를 찾지 못함");
+                LogWarning($"{LOG_PREFIX} '{key}' 번역 실패: {closureType.Name}에서 '{methodPrefix}' 시그니처 메서드를 찾지 못함");
                 return null;
             }
             if (candidates.Exists(c => c.Exact)) candidates = candidates.FindAll(c => c.Exact);
@@ -591,7 +645,7 @@ public static class LambdaTranslator
             if (candidates.Count > 1)
             {
                 _unverifiedCount++;
-                Melon<Core>.Logger.Warning(
+                LogWarning(
                     $"{LOG_PREFIX} '{key}' {closureType.Name}에서 시그니처가 같은 메서드 {candidates.Count}개({Names(candidates)}) → 번호가 가장 작은 {chosen.Name} 선택");
             }
             _resolvedMethods[key] = chosen;
@@ -606,7 +660,7 @@ public static class LambdaTranslator
         if (!How.Unverified(cached.How)) return;
         if (cached.How != How.UnverifiedSingle && cached.Candidates <= 1) return;
         _unverifiedCount++;
-        Melon<Core>.Logger.Warning(
+        LogWarning(
             $"{LOG_PREFIX} '{key}'는 후보 {cached.Candidates}개 중 {cached.MethodName}을(를) 기계어로 확인하지 못하고 고른 결과입니다" +
             $"(how={cached.How}). 화면이 이상하면 tools/version_diff/dis.py로 본문을 확인하세요.");
     }
@@ -654,9 +708,10 @@ public static class LambdaTranslator
                 BindState(nested, out getState, out setState);
                 _resolvedMethods[key] = moveNext;
                 _fastHits++;
+                WarnIfUnverified(key, cached);
                 return moveNext;
             }
-            Melon<Core>.Logger.Warning($"{LOG_PREFIX} '{key}' 캐시 항목({cached.ClosureTypeName})이 현재 바이너리와 달라 재번역합니다: {why}");
+            LogWarning($"{LOG_PREFIX} '{key}' 캐시 항목({cached.ClosureTypeName})이 현재 바이너리와 달라 재번역합니다: {why}");
         }
 
         // 2단계 래퍼 (Smart Translator): 이름이 정확히 "접두사 + 번호"인 상태머신만(예: _WaitUpdateCheck_d__6).
@@ -683,7 +738,7 @@ public static class LambdaTranslator
 
         if (matches.Count == 0)
         {
-            Melon<Core>.Logger.Warning($"{LOG_PREFIX} '{key}' 코루틴 번역 실패: {outerType.Name}에서 '{coroutinePrefix}' 상태머신을 찾지 못함");
+            LogWarning($"{LOG_PREFIX} '{key}' 코루틴 번역 실패: {outerType.Name}에서 '{coroutinePrefix}' 상태머신을 찾지 못함");
             return null;
         }
         matches.Sort((a, b) => a.Ordinal.CompareTo(b.Ordinal));
@@ -692,14 +747,14 @@ public static class LambdaTranslator
         {
             how = How.Order;
             _unverifiedCount++;
-            Melon<Core>.Logger.Warning(
+            LogWarning(
                 $"{LOG_PREFIX} '{key}' 이름이 맞는 상태머신 {matches.Count}개(오버로드된 코루틴?) → 번호가 가장 작은 {matches[0].Type.Name} 선택");
         }
 
         var chosen = matches[0];
         BindState(chosen.Type, out getState, out setState);
         if (getState == null || setState == null)
-            Melon<Core>.Logger.Warning($"{LOG_PREFIX} '{key}' {chosen.Type.Name}에 상태 필드(<>1__state)가 없음 → 패치는 붙지만 아무것도 안 함");
+            LogWarning($"{LOG_PREFIX} '{key}' {chosen.Type.Name}에 상태 필드(<>1__state)가 없음 → 패치는 붙지만 아무것도 안 함");
         _resolvedMethods[key] = chosen.MoveNext;
         RecordTranslation(key, outerType, outerType, chosen.MoveNext, -1, how, matches.Count);
         return chosen.MoveNext;

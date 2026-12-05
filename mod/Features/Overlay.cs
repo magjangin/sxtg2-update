@@ -178,6 +178,9 @@ public static class Overlay
         Show(it, b, color);
     }
 
+    /// <summary>예외 발생 등 비정상 상황에서 다음 Begin() 호출 시 캔버스 유효성을 즉시 다시 확인하게 한다.</summary>
+    public static void ForceRecheck() => _recheckCountdown = 0;
+
     /// <summary>Hides every pooled object at once (play ended, or no overlay feature is on).</summary>
     public static void HideAll()
     {

@@ -9,10 +9,14 @@ if len(sys.argv) < 4:
 dll, sj = sys.argv[1], sys.argv[2]
 cache = sj + ".addr.pickle"
 sj_mtime = os.path.getmtime(sj)
+names = meta = None
 if os.path.exists(cache) and os.path.getmtime(cache) >= sj_mtime:
-    with open(cache, "rb") as f:
-        names, meta = pickle.load(f)
-else:
+    try:
+        with open(cache, "rb") as f:
+            names, meta = pickle.load(f)
+    except Exception:
+        names = meta = None
+if names is None or meta is None:
     with open(sj, encoding="utf-8") as f:
         d = json.load(f)
     names = {}
@@ -23,8 +27,11 @@ else:
         meta[m["Address"]] = m["Name"]
     for m in d.get("ScriptMetadata", []):
         meta[m["Address"]] = m["Name"]
-    with open(cache, "wb") as f:
-        pickle.dump((names, meta), f)
+    try:
+        with open(cache, "wb") as f:
+            pickle.dump((names, meta), f)
+    except OSError:
+        pass
 starts = sorted(names)
 
 pe = pefile.PE(dll, fast_load=True)

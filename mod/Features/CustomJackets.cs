@@ -162,8 +162,15 @@ public static class CustomJackets
         public static void Postfix(Il2CppSixtarGate.PlayLoading.PlayLoadingManager __instance)
         {
             if (__instance == null) return;
-            ApplyCurrentAlbumJacketDeferred(__instance.jacketFull, "PlayLoading.jacketFull");
-            ApplyCurrentAlbumJacketDeferred(__instance.trackThumbnail, "PlayLoading.trackThumbnail");
+            if (PatchResilience.IsApplied(typeof(PlayLoading_JacketCallback_Patch)))
+                ApplyCurrentAlbumJacket(__instance.jacketFull, "PlayLoading.jacketFull");
+            else
+                ApplyCurrentAlbumJacketDeferred(__instance.jacketFull, "PlayLoading.jacketFull");
+
+            if (PatchResilience.IsApplied(typeof(PlayLoading_ThumbnailCallback_Patch)))
+                ApplyCurrentAlbumJacket(__instance.trackThumbnail, "PlayLoading.trackThumbnail");
+            else
+                ApplyCurrentAlbumJacketDeferred(__instance.trackThumbnail, "PlayLoading.trackThumbnail");
         }
     }
 
@@ -239,12 +246,6 @@ public static class CustomJackets
         }
     }
 
-    private static void ApplyResultJackets(Il2CppSixtarGate.Result.TrackInfoModule? module)
-    {
-        ApplyCurrentAlbumJacket(module?.jacket, "Result.jacket");
-        ApplyCurrentAlbumJacket(module?.thumbnail, "Result.thumbnail");
-    }
-
     [HarmonyPatch]
     public static class ResultTrackInfo_Callback3_Patch
     {
@@ -255,7 +256,8 @@ public static class CustomJackets
                 typeof(Il2CppSixtarGate.Result.TrackInfoModule), "_Show_b__", typeof(Sprite), out _getOwner,
                 matchIndex: 0, accessedOwnerFieldName: "jacket");
 
-        public static void Postfix(Il2CppObjectBase __instance) => ApplyResultJackets(_getOwner?.Invoke(__instance));
+        public static void Postfix(Il2CppObjectBase __instance)
+            => ApplyCurrentAlbumJacket(_getOwner?.Invoke(__instance)?.jacket, "Result.jacket");
     }
 
     [HarmonyPatch]
@@ -268,7 +270,8 @@ public static class CustomJackets
                 typeof(Il2CppSixtarGate.Result.TrackInfoModule), "_Show_b__", typeof(Sprite), out _getOwner,
                 matchIndex: 1, accessedOwnerFieldName: "thumbnail");
 
-        public static void Postfix(Il2CppObjectBase __instance) => ApplyResultJackets(_getOwner?.Invoke(__instance));
+        public static void Postfix(Il2CppObjectBase __instance)
+            => ApplyCurrentAlbumJacket(_getOwner?.Invoke(__instance)?.thumbnail, "Result.thumbnail");
     }
 
     [HarmonyPatch]

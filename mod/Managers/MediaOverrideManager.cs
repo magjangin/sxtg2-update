@@ -138,8 +138,9 @@ public static class MediaOverrideManager
     }
 
     private static bool _rawUploadBroken;
+    private static bool _rawUploadSucceeded;
 
-    /// <summary>원시 RGBA 업로드를 쓸 수 있는지. 한 번 실패하면 false로 고정(이후 호출자는 버퍼를 만들지 않아도 됨).</summary>
+    /// <summary>원시 RGBA 업로드를 쓸 수 있는지. 지원되지 않음이 확인되면 false로 고정(이후 호출자는 버퍼를 만들지 않아도 됨).</summary>
     public static bool RawUploadAvailable => !_rawUploadBroken;
 
     /// <summary>이 곡 자켓을 작업 스레드에서 해독하는 중인지(동기 해독을 또 시작하면 같은 PNG를 두 번 해독한다).</summary>
@@ -163,13 +164,21 @@ public static class MediaOverrideManager
             finally { pin.Free(); }
             tex.Apply(false, true);
             tex.hideFlags = HideFlags.DontUnloadUnusedAsset;
+            _rawUploadSucceeded = true;
             return tex;
         }
         catch (Exception ex)
         {
             if (tex != null) UnityEngine.Object.Destroy(tex);
-            _rawUploadBroken = true;
-            Melon<Core>.Logger.Warning($"{LOG_PREFIX} 원시 텍스처 업로드를 쓸 수 없어 이후 LoadImage 사용: {ex.Message}");
+            if (!_rawUploadSucceeded || ex is MissingMethodException or EntryPointNotFoundException or NotSupportedException)
+            {
+                _rawUploadBroken = true;
+                Melon<Core>.Logger.Warning($"{LOG_PREFIX} 원시 텍스처 업로드를 쓸 수 없어 이후 LoadImage 사용: {ex.Message}");
+            }
+            else
+            {
+                Melon<Core>.Logger.Warning($"{LOG_PREFIX} 원시 텍스처 업로드 1건 실패(LoadImage로 대체): {ex.Message}");
+            }
             return null;
         }
     }
@@ -246,8 +255,11 @@ public static class MediaOverrideManager
                             }
                             catch (Exception ex)
                             {
-                                if (tex != null) UnityEngine.Object.Destroy(tex);
                                 Melon<Core>.Logger.Warning($"{LOG_PREFIX} 자켓 텍스처 업로드 실패 ({album.Title}): {ex.Message}");
+                            }
+                            finally
+                            {
+                                if (sprite == null && tex != null) UnityEngine.Object.Destroy(tex);
                             }
                         }
                     }
@@ -299,6 +311,7 @@ public static class MediaOverrideManager
     private static Sprite? LoadSpriteFromBytes(byte[] fileData, string label)
     {
         Texture2D? texture = null;
+        Sprite? sprite = null;
         try
         {
             texture = new Texture2D(2, 2, TextureFormat.RGBA32, false);
@@ -306,15 +319,17 @@ public static class MediaOverrideManager
             if (ImageConversion.LoadImage(texture, fileData, true))
             {
                 texture.hideFlags = HideFlags.DontUnloadUnusedAsset;
-                return Features.Overlay.MakeSprite(texture);
+                sprite = Features.Overlay.MakeSprite(texture);
+                return sprite;
             }
-            UnityEngine.Object.Destroy(texture);
-            texture = null;
         }
         catch (Exception ex)
         {
-            if (texture != null) UnityEngine.Object.Destroy(texture);
             Melon<Core>.Logger.Error($"{LOG_PREFIX} 스프라이트 로드 실패 '{label}': {ex}");
+        }
+        finally
+        {
+            if (sprite == null && texture != null) UnityEngine.Object.Destroy(texture);
         }
 
         return null;

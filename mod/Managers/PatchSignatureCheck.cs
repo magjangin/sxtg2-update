@@ -185,12 +185,12 @@ public static class PatchSignatureCheck
             {
                 if (target is not MethodInfo mi || mi.ReturnType == typeof(void))
                     return "반환값이 없는(void) 대상인데 패치가 __result를 받음";
-                string? why = Compare(pt, Strip(mi.ReturnType), p.ParameterType.IsByRef, "__result", target, warnings);
+                string? why = CompareResult(pt, Strip(mi.ReturnType), p.ParameterType.IsByRef);
                 if (why != null) return why;
                 continue;
             }
 
-            // ___field(필드 주입): 대상 클래스에 해당 필드/프로퍼티가 존재하는지 확인
+            // ___field(필드 주입): HarmonyX AccessTools.Field / DeclaredField(decl, int)와 동일한 정확한 필드만 허용
             if (name.StartsWith("___", StringComparison.Ordinal))
             {
                 string fieldName = name.Substring(3);
@@ -201,7 +201,7 @@ public static class PatchSignatureCheck
                 {
                     Type? memberType = FindInjectedMemberType(decl, fieldName, target.IsStatic);
                     if (memberType == null)
-                        return $"필드 주입 '{name}'의 대상 멤버 '{fieldName}'가 {decl.Name}에 없음";
+                        return $"필드 주입 '{name}'의 대상 필드 '{fieldName}'가 {decl.Name}에 없음";
                     string? fieldErr = Compare(pt, memberType, p.ParameterType.IsByRef, name, target, warnings);
                     if (fieldErr != null) return fieldErr;
                 }
@@ -239,45 +239,37 @@ public static class PatchSignatureCheck
 
     private static Type? FindInjectedMemberType(Type decl, string name, bool isStatic)
     {
+        BindingFlags declared = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance | BindingFlags.DeclaredOnly;
+        bool allDigits = true;
+        for (int i = 0; i < name.Length; i++)
+        {
+            if (name[i] < '0' || name[i] > '9') { allDigits = false; break; }
+        }
+        if (allDigits && int.TryParse(name, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int fieldIndex))
+        {
+            var fields = decl.GetFields(declared);
+            if ((uint)fieldIndex >= (uint)fields.Length) return null;
+            var indexedField = fields[fieldIndex];
+            return isStatic && !indexedField.IsStatic ? null : indexedField.FieldType;
+        }
+
         BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.DeclaredOnly
             | (isStatic ? BindingFlags.Default : BindingFlags.Instance);
-        static PropertyInfo? NonIndexed(PropertyInfo? p) => p != null && p.GetIndexParameters().Length == 0 ? p : null;
-
         for (Type? t = decl; t != null; t = t.BaseType)
         {
             var f = t.GetField(name, flags);
             if (f != null) return f.FieldType;
-            // Il2CppInterop은 네이티브 필드를 프로퍼티로 노출한다
-            var prop = NonIndexed(t.GetProperty(name, flags))
-                    ?? NonIndexed(t.GetProperty($"_{name}_k__BackingField", flags));
-            if (prop != null) return prop.PropertyType;
-
-            // 업데이트 내성: 언더스코어 접두사 변형(_foo ↔ foo) 지원
-            string altName = name.StartsWith("_", StringComparison.Ordinal) ? name.TrimStart('_') : "_" + name;
-            if (altName.Length > 0)
-            {
-                var fAlt = t.GetField(altName, flags);
-                if (fAlt != null) return fAlt.FieldType;
-                var propAlt = NonIndexed(t.GetProperty(altName, flags))
-                           ?? NonIndexed(t.GetProperty($"_{altName}_k__BackingField", flags));
-                if (propAlt != null) return propAlt.PropertyType;
-            }
-
-            // 대소문자 무시 폴백 (예: fieldName ↔ FieldName, _fieldName ↔ _FieldName)
-            foreach (var field in t.GetFields(flags))
-            {
-                if (string.Equals(field.Name, name, StringComparison.OrdinalIgnoreCase) ||
-                    (altName.Length > 0 && string.Equals(field.Name, altName, StringComparison.OrdinalIgnoreCase)))
-                    return field.FieldType;
-            }
-            foreach (var property in t.GetProperties(flags))
-            {
-                if (property.GetIndexParameters().Length > 0) continue;
-                if (string.Equals(property.Name, name, StringComparison.OrdinalIgnoreCase) ||
-                    (altName.Length > 0 && string.Equals(property.Name, altName, StringComparison.OrdinalIgnoreCase)))
-                    return property.PropertyType;
-            }
         }
+        return null;
+    }
+
+    private static string? CompareResult(Type patchType, Type returnType, bool patchByRef)
+    {
+        if (patchType == returnType) return null;
+        if (!patchType.IsAssignableFrom(returnType))
+            return $"'__result' 형식이 바뀜: 대상 반환값 {returnType.Name}을 패치 {patchType.Name}에 대입할 수 없음";
+        if (patchByRef && returnType.IsValueType && patchType != typeof(object))
+            return $"'__result' ref {patchType.Name}로 값 형식 반환값 {returnType.Name}을 받을 수 없음";
         return null;
     }
 

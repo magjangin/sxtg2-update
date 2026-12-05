@@ -50,7 +50,7 @@ public class PatchSignatureCheckTests
     private static class ObjectPatch { public static void Prefix(object data) { } }
     private static class ObjectResultPatch { public static void Postfix(object __result) { } }
     private static class RefArgPatch { public static void Prefix(ref int count) { } }
-    private static class SpecialArgsPatch { public static void Prefix(int __state, object[] __args, MethodBase __originalMethod, int ___field, string ___title, string ___Title) { } }
+    private static class SpecialArgsPatch { public static void Prefix(int __state, object[] __args, MethodBase __originalMethod, int ___field, string ____title, int ___0) { } }
 
     private static string? Run(Type patch, string target, List<string>? warnings = null)
         => PatchSignatureCheck.Check(patch, new[] { T(target) }, warnings ?? new List<string>());
@@ -288,8 +288,13 @@ public class PatchSignatureCheckTests
     private static class RefObjectValueTypePatch { public static void Prefix(ref object lane) { } }
     private static class BoolAsBytePatch { public static void Postfix(ref byte __result) { } }
     private static class MissingFieldInjectPatch { public static void Prefix(int ___noSuchField) { } }
+    private static class WrongCaseFieldInjectPatch { public static void Prefix(string ___title) { } }
+    private static class PropertyInjectPatch { public static void Prefix(int ___Prop) { } }
+    private static class OutOfRangeIndexInjectPatch { public static void Prefix(int ___99) { } }
     private static class WrongFieldTypeInjectPatch { public static void Prefix(long ___field) { } }
     private static class StaticMethodInstanceFieldPatch { public static void Prefix(int ___field) { } }
+    private static class SmallEnumResultPatch { public static void Postfix(ref SmallLane __result) { } }
+    private static class UnrelatedResultPatch { public static void Postfix(Other __result) { } }
 
     private struct StructA { public int X { get; set; } }
     private struct StructB { public int X { get; set; } }
@@ -338,5 +343,26 @@ public class PatchSignatureCheckTests
 
         var structTargetMethod = typeof(StructTarget).GetMethod(nameof(StructTarget.M))!;
         Assert.NotNull(PatchSignatureCheck.Check(typeof(IndexerInjectPatch), new MethodBase[] { structTargetMethod }, new List<string>()));
+    }
+
+    [Fact]
+    public void ExactCaseFieldInject_RejectsWrongCasePropertyAndOutOfRangeIndex()
+    {
+        Assert.NotNull(Run(typeof(WrongCaseFieldInjectPatch), nameof(Target.Judge)));
+        Assert.NotNull(Run(typeof(PropertyInjectPatch), nameof(Target.Judge)));
+        Assert.NotNull(Run(typeof(OutOfRangeIndexInjectPatch), nameof(Target.Judge)));
+        Assert.NotNull(Run(typeof(SmallEnumResultPatch), nameof(Target.Set)));
+    }
+
+    private class RefReturnTarget
+    {
+        public Derived GetDerived() => new Derived();
+    }
+
+    [Fact]
+    public void UnrelatedReferenceResult_IsError()
+    {
+        var method = typeof(RefReturnTarget).GetMethod(nameof(RefReturnTarget.GetDerived))!;
+        Assert.NotNull(PatchSignatureCheck.Check(typeof(UnrelatedResultPatch), new MethodBase[] { method }, new List<string>()));
     }
 }

@@ -127,4 +127,16 @@ public class TrackInfoParserTests
             Directory.Delete(dir, recursive: true);
         }
     }
+
+    [Fact]
+    public void ParseLines_LevelKeysWinOverChartPrefix_AndNormalizePreservesColonDashAfterSingleLetter()
+    {
+        var info = TrackInfoParser.ParseLines(new[]
+        {
+            "Difficulty (HD): 5, 9, 13",
+            "Title: you ' re - O'Clock",
+        });
+        Assert.Equal(new[] { 5, 9, 13 }, info.Difficulties);
+        Assert.Equal("you're - O'Clock", info.Title);
+    }
 }

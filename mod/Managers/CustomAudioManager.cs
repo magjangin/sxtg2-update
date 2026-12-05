@@ -31,6 +31,7 @@ public static class CustomAudioManager
         public Sound Sound;
         public Channel Channel;
         public float LengthSeconds;
+        public uint LengthMs;
     }
 
     /// <summary>Length of the local file streaming on a channel (0 when none), e.g. the song on the Game channel.</summary>
@@ -90,7 +91,13 @@ public static class CustomAudioManager
             return;
         }
 
-        core.getMasterChannelGroup(out ChannelGroup master);
+        result = core.getMasterChannelGroup(out ChannelGroup master);
+        if (result != RESULT.OK)
+        {
+            Melon<Core>.Logger.Error($"{LOG_PREFIX} getMasterChannelGroup 실패 ({result})");
+            sound.release();
+            return;
+        }
         result = core.playSound(sound, master, true, out Channel ch);
         if (result != RESULT.OK)
         {
@@ -110,7 +117,7 @@ public static class CustomAudioManager
                 ch.setPosition((uint)(lengthMs * Math.Clamp(position, 0f, 1f)), TIMEUNIT.MS);
             ch.setPaused(false);
 
-            Streams[channel] = new LocalStream { Sound = sound, Channel = ch, LengthSeconds = lengthMs / 1000f };
+            Streams[channel] = new LocalStream { Sound = sound, Channel = ch, LengthSeconds = lengthMs / 1000f, LengthMs = lengthMs };
         }
         catch
         {
@@ -122,11 +129,11 @@ public static class CustomAudioManager
         Core.DebugLog($"{LOG_PREFIX} 스트리밍 재생: '{Path.GetFileName(filePath)}', 채널 {channel}, 볼륨 {volume:F2}");
     }
 
-    private static void ApplyVolumes(SoundModuleForFMOD module)
+    private static void ApplyVolumes(SoundModuleForFMOD? module)
     {
         // 장면 전환 페이드는 CurrectionVolume setter를 매 프레임 부른다: 커스텀 스트림이 없으면(공식 곡·메뉴)
         // 보정 볼륨 getter(IL2CPP 호출)도 부르지 않는다.
-        if (Streams.Count == 0) return;
+        if (module == null || Streams.Count == 0) return;
         float correction = GetCorrectionVolume(module);
         foreach (var pair in Streams)
             pair.Value.Channel.setVolume(module.GetVolume(pair.Key) * correction);
@@ -179,7 +186,7 @@ public static class CustomAudioManager
         public static void Prefix(float time, ISoundModule.SoundChannel channel)
         {
             if (!float.IsFinite(time) || !Streams.TryGetValue(channel, out var s)) return;
-            uint maxMs = s.LengthSeconds > 0f ? (uint)Math.Min(uint.MaxValue, Math.Floor(s.LengthSeconds * 1000.0)) : uint.MaxValue;
+            uint maxMs = s.LengthMs > 0 ? s.LengthMs - 1 : uint.MaxValue;
             uint posMs = (uint)Math.Clamp(Math.Floor(Math.Max(0.0, time) * 1000.0), 0.0, maxMs);
             s.Channel.setPosition(posMs, TIMEUNIT.MS);
             s.Channel.setPaused(false);
@@ -199,10 +206,10 @@ public static class CustomAudioManager
         public static void Postfix(SoundModuleForFMOD __instance) => ApplyVolumes(__instance);
     }
 
-    [HarmonyPatch(typeof(SoundModuleForFMOD), "ChangeVolume")]
+    [HarmonyPatch(typeof(SoundModuleForFMOD), nameof(SoundModuleForFMOD.ChangeVolume), new Type[] { typeof(string), typeof(string) })]
     public static class SoundModuleForFMOD_ChangeVolume_Patch
     {
-        public static void Postfix(SoundModuleForFMOD __instance) => ApplyVolumes(__instance);
+        public static void Postfix(SoundModuleForFMOD? __instance) => ApplyVolumes(__instance);
     }
 
     [HarmonyPatch(typeof(SoundModuleForFMOD), nameof(SoundModuleForFMOD.GetTimelinePosition))]

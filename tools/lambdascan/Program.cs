@@ -115,6 +115,11 @@ T2("mov bytes inside an immediate", new byte[] { 0xB8, 0x48, 0x8B, 0x41, 0x18, 0
 // capstone 대조: X64Decoder 길이가 실제 람다 본문의 명령 길이와 같은지(tools/lambdascan/capstone_lengths.py 출력)
 if (lengthsPath != null)
 {
+    if (!File.Exists(lengthsPath))
+    {
+        Console.Error.WriteLine($"길이 대조 파일 없음: {lengthsPath}");
+        return 2;
+    }
     int funcs = 0, insns = 0, mismatch = 0, unknownStops = 0, fullyDecoded = 0;
     foreach (var line in File.ReadLines(lengthsPath))
     {
@@ -178,12 +183,15 @@ if (lengthsPath != null)
     FP("옛 기록에 없는 항목은 비교 안 함", d4.Count == 0 && !r4);
 
     // ---- 2026-11-18: PE 링크 시각·메타데이터 헤더·실기 확인 기록 ----
-    string stamp = BuildFingerprint.PeTimestamp(dll.AsSpan(0, 0x1000));
+    string stamp = dll.Length >= 0x1000 ? BuildFingerprint.PeTimestamp(dll.AsSpan(0, 0x1000)) : "?";
     Console.WriteLine($"     GameAssembly.dll PE TimeDateStamp = {stamp}");
     FP("실제 GameAssembly.dll → PE 링크 시각 읽힘", stamp != "?" && stamp.Length == 8);
     FP("PE가 아닌 바이트 → ?", BuildFingerprint.PeTimestamp(new byte[0x200]) == "?" && BuildFingerprint.PeTimestamp(default) == "?");
-    var badPe = (byte[])dll[..0x200].Clone(); BitConverter.GetBytes(0x7FFFFFF0).CopyTo(badPe, 0x3C);
-    FP("e_lfanew가 범위 밖 → ?", BuildFingerprint.PeTimestamp(badPe) == "?");
+    if (dll.Length >= 0x200)
+    {
+        var badPe = (byte[])dll[..0x200].Clone(); BitConverter.GetBytes(0x7FFFFFF0).CopyTo(badPe, 0x3C);
+        FP("e_lfanew가 범위 밖 → ?", BuildFingerprint.PeTimestamp(badPe) == "?");
+    }
 
     var hdr = new byte[0x100];
     BitConverter.GetBytes(0xFAB11BAFu).CopyTo(hdr, 0); BitConverter.GetBytes(31).CopyTo(hdr, 4); BitConverter.GetBytes(0x100).CopyTo(hdr, 8);
@@ -194,7 +202,7 @@ if (lengthsPath != null)
     BuildFingerprint.MetadataHeader(new byte[64], out var mvBad, out var mhBad);
     FP("메타데이터 sanity 불일치 → ?", mvBad == "?" && mhBad == "?");
     // 실제 메타데이터: <게임>\*_Data\il2cpp_data\Metadata\global-metadata.dat
-    string? gameDir = Path.GetDirectoryName(Path.GetFullPath(args[0]));
+    string? gameDir = Path.GetDirectoryName(Path.GetFullPath(dllArg));
     string? realMeta = gameDir == null ? null : Directory.GetDirectories(gameDir, "*_Data")
         .Select(d => Path.Combine(d, "il2cpp_data", "Metadata", "global-metadata.dat")).FirstOrDefault(File.Exists);
     if (realMeta != null)

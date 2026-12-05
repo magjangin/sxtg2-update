@@ -108,6 +108,7 @@ public static class JudgmentBar
 
         var ranges = PlayAssist.RangeMs;
         float maxMs = ranges[3];
+        if (maxMs <= 0f) maxMs = 187f;
         float pxPerMs = (vertical ? barH / 2f : barW / 2f) / maxMs;
 
         DrawShape(shape, new Box(cx - barW / 2f, cy - barH / 2f, barW, barH), Background);
@@ -133,7 +134,9 @@ public static class JudgmentBar
             _labelDirty = false;
             float ms = MathF.Abs(_lastHitOffsetMs) < 0.05f ? 0f : _lastHitOffsetMs;
             string name = _lastHitJudge >= 0 && _lastHitJudge < JudgeNames.Length ? JudgeNames[_lastHitJudge] : "?";
-            _lastHitText = $"{(ms >= 0f ? "+" : "")}{ms:F1} ms · {name} ({(ms >= 0f ? "FAST" : "SLOW")})";
+            string sign = ms > 0f ? "+" : "";
+            string side = ms > 0f ? " (FAST)" : ms < 0f ? " (SLOW)" : "";
+            _lastHitText = $"{sign}{ms:F1} ms · {name}{side}";
         }
 
         bool labelOnLeft = vertical && right;

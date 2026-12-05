@@ -2,6 +2,31 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.6.0] - 2026-12-05
+
+> 모든 변경분은 오프라인 검증 완료 (`Release`/`Debug` 빌드 0경고·0오류, xUnit 184건, `bodycheck` `--self-test`/무인터롭/`--interop`, `sigcheck` 통과 133·오류 0·경고 0·런타임대조필요 6, `lambdascan`, `icf_check.py` 139/139, `check_update.ps1`), **실기 미확인**.
+
+### 오프라인 보존·해금·기록 보호 확장
+- `Features/OfflineBypass.cs` (`#nullable disable` 제거, 훅 66개 → 76개, 전부 `ICF=1`): Steam Cloud(`SteamRemoteStorage` `FileExists`/`FileRead`/`FileWrite`/`FileDelete`)를 로컬 `UserData\SixtarGateMod.OfflineSave\`로 리다이렉트, `SteamApps.IsDlcInstalled`·`SteamUtils.get_SteamUILanguage`·`FSForSteam.InitializeSteamWorks` 및 `BackEndChatServer` `Connect`/`ConnectLobby`/`ConnectPlay` 오프라인 우회 추가, `BackEndRankingService.GetUserLicenseLevel` `SolarLevel`/`LunarLevel` 초기화.
+- `Features/Unlock.cs` (훅 5개 → 8개, 전부 `ICF=1`): `ItemProvideModule.GetItems` Postfix(`SixtarItemData.IsOwned = true`), `TrackLoader.FindHideTracks` Prefix(숨김 곡 노출), `ContentsCheckerForSteam.IsContentOwned` Prefix(스팀 DLC/팩 보유 판정) 추가.
+- `Features/PlayAssist.cs`: Adventure 모드 기록 저장 차단 `PlayRecordModule.RecordAdventurePlayData`(`[CriticalPatch]`, `ICF=1`) 추가, `JudgeProcessor.SubscribeObserver` `_onNoteJudgedHandler`를 `EnableJudgmentBar`일 때만 생성, `Judge` null 가드 및 `IsTickLanePressed` 단락 평가.
+
+### 패치 인프라·업데이트 내성·x64 디코더 강화
+- `Managers/X64Decoder.cs`: `0F 38`/`0F 3A` SSE/BMI2 정밀 쓰기 마스크, `F3 0F 7E` / `VEX.F3.0F 7E` `pp==1` 조건, REX 없는 8비트 고바이트 레지스터(`AH`~`BH`) `MapByteReg` 보정.
+- `Managers/NativeLambdaScan.cs` / `LambdaTranslator.cs`: `DefaultScanBytes` 192 → 256 및 전방 분기(`TryGetForwardBranchTarget`) 추적 시 `i > maxBranchTarget` 경계 보정, `RtlLookupFunctionEntry` 크기 상한 활용 및 `UnverifiedCount` 추적(오프라인 안전 `LogWarning`, `HasReliableBinaryFingerprint` 선확인).
+- `Managers/PatchSignatureCheck.cs` / `PatchPreflight.cs` / `PatchResilience.cs`: `FindInjectedMemberType`을 HarmonyX 실동작과 동일하게 대소문자 정확 일치 필드 + 숫자 인덱스(`___0`)로 엄격화, `CompareResult` `IsAssignableFrom` + `ref ValueType` 차단, `ResolveSignatureTypes` 및 `InlineField` `.cctor` 추적, `PatchResilience.IsApplied` 무할당 상태 확인, `PatchManually` 전체 null 방어 및 0 포인터 경고, `_name_k__BackingField` 폴백 제거.
+- `Managers/UpdateGuard.cs` / `BuildFingerprint.cs` / `IcfScanner.cs` / `AtomicFile.cs` / `ModLog.cs`: `HasRequiredBinaryKeys` 신뢰 지문 검증 및 `PlayLoading` 구간 예외 추적, `Il2CppDataDirectory\Metadata\global-metadata.dat` 우선 탐색, `IcfScanner` `_base == IntPtr.Zero` 메모리 스캔 폴백, `AtomicFile` `ProcessId`+`Guid` 임시 파일 통일 및 `WriteAllBytes`, `ModLog` `DebugLog=0` 무할당·캡처 예외 보존.
+
+### 런타임 안정성·병목·로더/파서 개선
+- `Core.cs` / `Features/*`: Retry/FastRestart 및 `"LicenseTest"`/`"UnitySession"`/`"StaffRoll"` 복귀 시 `EndPlay` 상태 정리, `OnLateUpdate` 모듈별 독립 `try/catch` 및 `finally { Overlay.End(); }`·`ForceRecheck()`, `NoteEffects` `HeadPosition`/`NoteLength` 분리 및 동일 프레임/노트 포인터 캐시, `CustomNoteSkin` 스테이징 로드(실패 시 기존 스프라이트 보존), `RandomNoteSkin` 지연 `_getNoteRef` 바인딩 및 null 캐시 고착 방지, `CustomMarathon` 완료 배너/`catch` 정리, `CustomJackets` `PlayLoading` 중복 재적용 생략 및 `IsApplied` 전환, `CustomBga` 예외 가드, `AttendancePopup`·`PauseWatch`·`CustomMusicSelect`·`KeyViewer`·`JudgmentBar` 보강.
+- `Loaders/SxtgBmsConverter.cs` / `BmsParser.cs` / `TrackInfoParser.cs` / `PngDecoder.cs` / `TextDecoder.cs`: `#BPM0xx` 3자리 헤더 및 채널 `03` 일관 판별, sxtg2 `02`/`03`·`04`/`05` 시간순 짝 검증 및 XOR 토글, 네이티브 차트(`19`/`50..59`) `03`/`05` 키 정상 반영, `LevelKeys` 우선순위 및 `RegexContractions` `:`/`-` 뒤 공백 제거 예외, `PngDecoder` null/`tRNS > 256`/가로 초과 축소 보강.
+- `Managers/CustomTrackManager.cs` / `MediaOverrideManager.cs` / `CustomAudioManager.cs` / `ScoreMath.cs` / `ModConfig.cs` / `ModConfigParser.cs` / `HwaStamp.cs`: `demo.*` BGM 폴백 제외, `ScanHwaFolder` 원자적 스왑 및 `IsFavorite` 복제 제외, `Texture2D` 누수 `finally` 해제, `getMasterChannelGroup` 결과 확인 및 `LengthMs` 캐시, `ScoreMath` `< 1` 거부·`double` 오버로드, `ModConfig.MaxScore` `double` 정밀도·숫자 파싱 경고·대소문자 무시 마이그레이션, `HwaStamp` 루트 I/O 가드.
+
+### 도구·CI·테스트·문서
+- `tools/*` & `.github/workflows/ci.yml`: `tools/sigcheck`에 `CheckTokens` 선실행·`NoteEffects` 2개 검사·`런타임대조필요` 카운트·`LambdaTranslator.UnverifiedCount` 누수 초기화 추가, `tools/bodycheck` net6 SDK 존재 확인·메타데이터 참조 정리, `tools/lambdascan` `--self-test` 및 capstone 길이 비교 개선, `tools/release.ps1` `GameDir`·`local` 미러 푸시 검증, `tools/version_diff/*` 및 `tools/datadump/*.py` 5종 경계/순환/인자 가드 보강.
+- `tests/SixtarGateMod.Tests`: `PatchSignatureCheckTests`·`SxtgBmsConverterTests`·`SourceHygieneTests`(`'...'`/`"""..."""`/보간 중첩 인용구 파싱, `Vector2`/`Vector3`/`Color.<상수>` 금지 규칙, `DefaultTemplate` 검증)·`BmsParserTests`·`TrackInfoParserTests`·`ScoreMathTests`·`ModConfigParserTests`·`PngDecoderTests`·`BuildFingerprintTests`·`X64DecoderTests`·`NativeLambdaScanTests` 보강 (**170건 → 184건**).
+- `docs/`: `HOOK_TABLE.md`(139개, `icf_check.py` 139/139), [REVIEW_2026-12-05.md](docs/03-development/REVIEW_2026-12-05.md) 작성 및 `CODE_STRUCTURE.md`·`BUILD_AND_DEPLOY.md`·`OFFLINE_AND_UNLOCK.md`·`CURRENT_STATUS.md`·`AGENTS.md` 등 전체 문서 현행화.
+
 ## [2.5.1] - 2026-12-02
 
 ### 문서·위생 게이트·저장소 정리
