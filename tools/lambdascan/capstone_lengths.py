@@ -7,7 +7,7 @@ if len(sys.argv) < 4:
     print("사용: python -I capstone_lengths.py <GameAssembly.dll> <script.json> <출력.txt> [최대 개수]", file=sys.stderr)
     sys.exit(2)
 dll, sj, out = sys.argv[1], sys.argv[2], sys.argv[3]
-limit = int(sys.argv[4]) if len(sys.argv) > 4 else 4000
+limit = max(1, int(sys.argv[4])) if len(sys.argv) > 4 else 4000
 with open(sj, encoding="utf-8") as sf:
     d = json.load(sf)
 rvas = sorted({m["Address"] for m in d["ScriptMethod"] if "b__" in m["Name"] or "MoveNext" in m["Name"]})

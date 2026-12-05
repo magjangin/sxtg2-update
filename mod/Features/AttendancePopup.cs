@@ -22,6 +22,7 @@ public static class AttendancePopup
 {
     private static bool _logged;
     private static bool _errorLogged;
+    private static bool _stateMissedWarned;
 
     [HarmonyPatch]
     public static class AttendanceController_WaitUpdateCheck_Patch
@@ -37,14 +38,14 @@ public static class AttendancePopup
             if (moveNext == null) return null;
             if (_getState == null || _setState == null)
             {
-                Melon<Core>.Logger.Warning("[Attendance] 상태 머신 상태 필드(__1__state) 접근자를 찾지 못해 출석 팝업 생략 패치를 건너뜀");
+                LambdaTranslator.LogWarning("[Attendance] 상태 머신 상태 필드(__1__state) 접근자를 찾지 못해 출석 팝업 생략 패치를 건너뜀");
                 return null;
             }
             if (moveNext.DeclaringType is Type smType)
             {
                 _getOwner = PatchResilience.CreateGetter<AttendanceController>(smType, "__4__this", "<>4__this");
                 if (_getOwner == null)
-                    Melon<Core>.Logger.Warning($"[Attendance] {smType.Name}에서 소유자(__4__this) 접근자를 찾지 못함 — 수동 출석 팝업 열기에 영향이 있을 수 있음");
+                    LambdaTranslator.LogWarning($"[Attendance] {smType.Name}에서 소유자(__4__this) 접근자를 찾지 못함 — 수동 출석 팝업 열기에 영향이 있을 수 있음");
             }
             return moveNext;
         }
@@ -54,13 +55,19 @@ public static class AttendancePopup
             if (__instance == null || _getState == null) return true;
             try
             {
-                if (_getState(__instance) != 3) return true;
+                int state = _getState(__instance);
+                if (state != 3) return true;
                 ModConfig.ReloadIfChanged();
                 if (!ModConfig.SkipAttendancePopup) return true;
 
                 _setState?.Invoke(__instance, -1);
                 var controller = _getOwner?.Invoke(__instance);
-                if (controller != null) controller._loadingAttendanceData = null;
+                if (controller != null)
+                {
+                    controller._loadingAttendanceData = null;
+                    if (controller._attendanceReward == null)
+                        Core.DebugLog("[Attendance] _attendanceReward가 비어 있는 상태에서 출석 팝업을 생략함");
+                }
                 __result = false;
                 if (!_logged)
                 {
@@ -77,6 +84,17 @@ public static class AttendancePopup
                     Melon<Core>.Logger.Warning($"[Attendance] 출석 팝업 생략 처리 실패(원본 실행으로 폴백): {ex.Message}");
                 }
                 return true;
+            }
+        }
+
+        public static void Postfix(Il2CppObjectBase __instance, bool __result)
+        {
+            if (__result || _logged || _stateMissedWarned || !ModConfig.SkipAttendancePopup || __instance == null || _getState == null) return;
+            int state = _getState(__instance);
+            if (state == -1)
+            {
+                _stateMissedWarned = true;
+                Melon<Core>.Logger.Warning("[Attendance] WaitUpdateCheck 코루틴이 state 3을 거치지 않고 종료되었습니다 — 게임 업데이트로 상태 머신 번호가 바뀌었을 수 있음");
             }
         }
     }

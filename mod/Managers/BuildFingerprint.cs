@@ -1,6 +1,7 @@
 using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
+using System.Globalization;
 
 namespace SixtarGateMod.Managers;
 
@@ -91,6 +92,7 @@ public static class BuildFingerprint
         var d = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var raw in lines)
         {
+            if (raw == null) continue;
             string line = raw.Trim();
             if (line.Length == 0 || line[0] == '#') continue;
             int eq = line.IndexOf('=');
@@ -106,8 +108,8 @@ public static class BuildFingerprint
         var lines = new List<string> { "# 모드가 지난 실행에서 본 게임 파일 지문 (자동 생성, 지우면 다음 실행에 다시 기록)" };
         foreach (var (key, _, _) in Keys)
             if (current.TryGetValue(key, out var v)) lines.Add($"{key}={v}");
-        lines.Add($"patchesApplied={patchesApplied}");
-        lines.Add($"savedAt={savedAt:yyyy-MM-dd HH:mm:ss}");
+        lines.Add($"patchesApplied={patchesApplied.ToString(CultureInfo.InvariantCulture)}");
+        lines.Add($"savedAt={savedAt.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)}");
         if (!string.IsNullOrWhiteSpace(verifiedPlay))
             lines.Add($"{VerifiedPlayKey}={verifiedPlay!.Replace('\r', ' ').Replace('\n', ' ').Trim()}");
         return lines;
@@ -134,7 +136,7 @@ public static class BuildFingerprint
         version = "?";
         headerHash = "?";
         if (head.Length < 12 || BinaryPrimitives.ReadUInt32LittleEndian(head.Slice(0, 4)) != 0xFAB11BAF) return;
-        version = BinaryPrimitives.ReadInt32LittleEndian(head.Slice(4, 4)).ToString();
+        version = BinaryPrimitives.ReadInt32LittleEndian(head.Slice(4, 4)).ToString(CultureInfo.InvariantCulture);
         int len = BinaryPrimitives.ReadInt32LittleEndian(head.Slice(8, 4));
         if (len < 12 || len > head.Length) len = Math.Min(head.Length, 0x100);
         headerHash = Fnv1a64(head.Slice(0, len)).ToString("X16");
@@ -166,19 +168,34 @@ public enum PlayCheck
 /// </summary>
 public sealed class VerifiedPlayTracker
 {
-    private int _start = -1; // Renewal_Play 진입 때의 예외 개수, -1 = 진행 중인 커스텀 플레이 없음
+    private int _start = -1; // PlayLoading 또는 Renewal_Play 진입 때의 예외 개수, -1 = 진행 중인 커스텀 플레이 없음
+    private int _loadingStart = -1; // PlayLoading 진입 시점의 예외 개수(PlayLoading 중 예외가 Renewal_Play 진입 시 묻히지 않게 함)
 
     public PlayCheck OnScene(string sceneName, bool customTrackActive, int exceptionCount, out int exceptionsDuring)
     {
         exceptionsDuring = 0;
+        if (string.Equals(sceneName, "PlayLoading", StringComparison.OrdinalIgnoreCase))
+        {
+            _loadingStart = customTrackActive ? exceptionCount : -1;
+            return PlayCheck.None;
+        }
         if (string.Equals(sceneName, "Renewal_Play", StringComparison.OrdinalIgnoreCase))
         {
-            _start = customTrackActive ? exceptionCount : -1;
+            if (customTrackActive)
+            {
+                _start = _loadingStart >= 0 ? _loadingStart : exceptionCount;
+            }
+            else
+            {
+                _start = -1;
+            }
+            _loadingStart = -1;
             return PlayCheck.None;
         }
         if (string.Equals(sceneName, "Loading", StringComparison.OrdinalIgnoreCase)) return PlayCheck.None; // 플레이 → 결과 사이
         int start = _start;
         _start = -1;
+        _loadingStart = -1;
         if (start < 0 || !customTrackActive || !string.Equals(sceneName, "Result", StringComparison.OrdinalIgnoreCase))
             return PlayCheck.None;
         exceptionsDuring = exceptionCount - start;

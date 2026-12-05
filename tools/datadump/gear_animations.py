@@ -29,23 +29,34 @@ for gpid, t in trans.items():
 
 def go_path(gpid):
     parts = []
-    while gpid in objs:
+    seen = set()
+    while gpid in objs and gpid not in seen:
+        seen.add(gpid)
         parts.append(objs[gpid].read().m_Name)
         if gpid not in parent_of: break
         gpid = parent_of[gpid]
     return '/'.join(reversed(parts))
 
-def descendants(gpid):
+def descendants(gpid, seen=None):
+    if seen is None:
+        seen = set()
+    if gpid in seen:
+        return
+    seen.add(gpid)
     yield gpid
     t = trans.get(gpid)
     if t is None: return
     for c in t.m_Children:
         co = objs.get(c.path_id)
         if co is not None:
-            yield from descendants(co.read().m_GameObject.path_id)
+            yield from descendants(co.read().m_GameObject.path_id, seen)
 
 def rstr(raw, pos):
+    if pos < 0 or pos + 4 > len(raw):
+        raise ValueError('truncated string length')
     n = struct.unpack_from('<i', raw, pos)[0]
+    if n < 0 or pos + 4 + n > len(raw):
+        raise ValueError('invalid string length')
     s = raw[pos + 4:pos + 4 + n].decode('utf-8')
     return s, (pos + 4 + n + 3) & ~3
 

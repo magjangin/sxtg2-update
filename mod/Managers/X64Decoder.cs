@@ -49,7 +49,7 @@ public static class X64Decoder
         if ((uint)at >= (uint)code.Length) return false;
         int i = at;
         bool opSize16 = false;
-        bool hasF2F3 = false;
+        bool hasF2 = false, hasF3 = false;
         int rex = 0;
 
         // 접두사(그룹 1~4) — REX는 그 뒤, 옵코드 바로 앞
@@ -58,7 +58,8 @@ public static class X64Decoder
             if (i >= code.Length) return false;
             byte p = code[i];
             if (p == 0x66) { opSize16 = true; i++; continue; }
-            if (p == 0xF2 || p == 0xF3) { hasF2F3 = true; i++; continue; }
+            if (p == 0xF2) { hasF2 = true; i++; continue; }
+            if (p == 0xF3) { hasF3 = true; i++; continue; }
             if (p == 0xF0 || p == 0x67 ||
                 p == 0x2E || p == 0x3E || p == 0x26 || p == 0x36 || p == 0x64 || p == 0x65) { i++; continue; }
             break;
@@ -66,12 +67,14 @@ public static class X64Decoder
         if (i < code.Length && (code[i] & 0xF0) == 0x40) { rex = code[i]; i++; }
         if (i >= code.Length) return false;
 
+        bool hasRex = rex != 0;
         bool w = (rex & 8) != 0;
         int rexR = (rex >> 2) & 1, rexX = (rex >> 1) & 1, rexB = rex & 1;
         byte op = code[i++];
 
         int imm = 0;            // 즉값 바이트 수
         bool modrm = false;
+        bool isByteOp = false;
         int regWritesDst = 0;   // 1: reg 필드가 목적지, 2: r/m(mod==3)이 목적지
         int opRegLow = op & 7;
 
@@ -79,37 +82,48 @@ public static class X64Decoder
         {
             // 0F 두 바이트 옵코드
             case 0x0F:
-                return DecodeTwoByte(code, at, i, rexR, rexX, rexB, w, ref insn);
+                return DecodeTwoByte(code, at, i, rexR, rexX, rexB, w, hasRex, opSize16, hasF2, hasF3, ref insn);
             case 0xC4:
             case 0xC5:
-                if (rex != 0 || opSize16 || hasF2F3) return false;
+                if (rex != 0 || opSize16 || hasF2 || hasF3) return false;
                 return DecodeVex(code, at, i - 1, ref insn);
 
             // ALU r/m, r (목적지 r/m) / ALU r, r/m (목적지 reg)
-            case 0x00: case 0x01: case 0x08: case 0x09: case 0x10: case 0x11: case 0x18: case 0x19:
-            case 0x20: case 0x21: case 0x28: case 0x29: case 0x30: case 0x31:
-            case 0x88: case 0x89:
+            case 0x00: case 0x08: case 0x10: case 0x18:
+            case 0x20: case 0x28: case 0x30: case 0x88:
+                modrm = true; regWritesDst = 2; isByteOp = true; break;
+            case 0x01: case 0x09: case 0x11: case 0x19:
+            case 0x21: case 0x29: case 0x31: case 0x89:
                 modrm = true; regWritesDst = 2; break;
-            case 0x02: case 0x03: case 0x0A: case 0x0B: case 0x12: case 0x13: case 0x1A: case 0x1B:
-            case 0x22: case 0x23: case 0x2A: case 0x2B: case 0x32: case 0x33:
-            case 0x8A: case 0x8B: case 0x8D: case 0x63:
+            case 0x02: case 0x0A: case 0x12: case 0x1A:
+            case 0x22: case 0x2A: case 0x32: case 0x8A:
+                modrm = true; regWritesDst = 1; isByteOp = true; break;
+            case 0x03: case 0x0B: case 0x13: case 0x1B:
+            case 0x23: case 0x2B: case 0x33:
+            case 0x8B: case 0x8D: case 0x63:
                 modrm = true; regWritesDst = 1; break;
             case 0x38: case 0x39: case 0x3A: case 0x3B: case 0x84: case 0x85: // cmp/test: 쓰기 없음
                 modrm = true; break;
-            case 0x86: case 0x87: // xchg: 둘 다
+            case 0x86: // xchg r/m8, r8
+                modrm = true; regWritesDst = 3; isByteOp = true; break;
+            case 0x87: // xchg r/m, r
                 modrm = true; regWritesDst = 3; break;
             case 0x69: modrm = true; regWritesDst = 1; imm = (!w && opSize16) ? 2 : 4; break;
             case 0x6B: modrm = true; regWritesDst = 1; imm = 1; break;
-            case 0x80: case 0x82: case 0x83: case 0xC0: case 0xC1: case 0xC6:
+            case 0x80: case 0x82: case 0xC0: case 0xC6:
+                modrm = true; regWritesDst = 2; imm = 1; isByteOp = true; break;
+            case 0x83: case 0xC1:
                 modrm = true; regWritesDst = 2; imm = 1; break;
             case 0x81: case 0xC7:
                 modrm = true; regWritesDst = 2; imm = (!w && opSize16) ? 2 : 4; break;
-            case 0xD0: case 0xD1: case 0xD2: case 0xD3: case 0xFE:
+            case 0xD0: case 0xD2: case 0xFE:
+                modrm = true; regWritesDst = 2; isByteOp = true; break;
+            case 0xD1: case 0xD3:
                 modrm = true; regWritesDst = 2; break;
             case 0x8F: modrm = true; regWritesDst = 2; break; // pop r/m
             case 0xF6: case 0xF7:
             case 0xFF:
-                modrm = true; break; // /reg에 따라 아래에서 처리
+                modrm = true; isByteOp = op == 0xF6; break; // /reg에 따라 아래에서 처리
 
             // ModRM 없는 것
             case 0xC3: insn.Kind = Kind.Ret; break;
@@ -140,7 +154,7 @@ public static class X64Decoder
                 if (op >= 0x50 && op <= 0x57) break;                        // push
                 if (op >= 0x58 && op <= 0x5F) { insn.Writes = 1 << (opRegLow | (rexB << 3)); break; } // pop
                 if (op >= 0x91 && op <= 0x97) { insn.Writes = 1 | (1 << (opRegLow | (rexB << 3))); break; } // xchg eax, r
-                if (op >= 0xB0 && op <= 0xB7) { imm = 1; insn.Writes = 1 << (opRegLow | (rexB << 3)); break; }
+                if (op >= 0xB0 && op <= 0xB7) { imm = 1; insn.Writes = 1 << MapByteReg(opRegLow | (rexB << 3), hasRex); break; }
                 if (op >= 0xB8 && op <= 0xBF) { imm = w ? 8 : (opSize16 ? 2 : 4); insn.Writes = 1 << (opRegLow | (rexB << 3)); break; }
                 return false;
         }
@@ -167,8 +181,16 @@ public static class X64Decoder
                 if ((insn.Reg & 7) == 7) regWritesDst = 0;      // cmp r/m, imm
             }
 
-            if ((regWritesDst & 1) != 0) insn.Writes |= 1 << insn.Reg;
-            if ((regWritesDst & 2) != 0 && insn.Mod == 3) insn.Writes |= 1 << insn.Rm;
+            if ((regWritesDst & 1) != 0)
+            {
+                int r = isByteOp ? MapByteReg(insn.Reg, hasRex) : insn.Reg;
+                insn.Writes |= 1 << r;
+            }
+            if ((regWritesDst & 2) != 0 && insn.Mod == 3)
+            {
+                int r = isByteOp ? MapByteReg(insn.Rm, hasRex) : insn.Rm;
+                insn.Writes |= 1 << r;
+            }
 
             if (op == 0x8B && w) insn.Kind = Kind.MovLoad64;
             else if (op == 0x89 && w) insn.Kind = Kind.MovStore64;
@@ -224,12 +246,18 @@ public static class X64Decoder
         return true;
     }
 
-    private static bool DecodeTwoByte(ReadOnlySpan<byte> code, int at, int i, int rexR, int rexX, int rexB, bool w, ref Insn insn)
+    private static int MapByteReg(int reg, bool hasRex)
+        => !hasRex && reg >= 4 && reg <= 7 ? (reg & 3) : reg;
+
+    private static bool DecodeTwoByte(
+        ReadOnlySpan<byte> code, int at, int i, int rexR, int rexX, int rexB, bool w,
+        bool hasRex, bool opSize16, bool hasF2, bool hasF3, ref Insn insn)
     {
         if (i >= code.Length) return false;
         byte op = code[i++];
         int imm = 0;
         bool modrm = true;
+        bool isByteRm = false;
         int writesMask = 0; // bit0: Reg 쓰기, bit1: Rm 쓰기 (Mod==3)
 
         if (op >= 0x80 && op <= 0x8F) { modrm = false; imm = 4; }                          // jcc rel32
@@ -238,8 +266,22 @@ public static class X64Decoder
         else if (op == 0x05) { modrm = false; insn.Writes = (1 << 0) | (1 << 1) | (1 << 2) | (1 << 11); } // syscall -> rax, rcx, rdx(보수), r11
         else if (op == 0x0B) { modrm = false; }                                             // ud2
         else if (op == 0xA2 || op == 0x31) { modrm = false; insn.Writes = 0b1111; }         // cpuid / rdtsc
-        else if (op == 0x38) { if (i >= code.Length) return false; i++; writesMask = 1; }   // 0F 38 xx /r -> reg
-        else if (op == 0x3A) { if (i >= code.Length) return false; i++; imm = 1; writesMask = 2; } // 0F 3A xx /r ib (pextr* 등 reg/rm)
+        else if (op == 0x38)
+        {
+            if (i >= code.Length) return false;
+            byte ext = code[i++];
+            // 0F 38 xx: 실제 GPR에 쓰는 명령(movbe r,m / crc32 / adcx / adox)만 Reg 쓰기로 표시하고 SSE/SIMD는 제외
+            if (ext == 0xF0 || (ext == 0xF1 && hasF2) || (ext == 0xF6 && (opSize16 || hasF3)))
+                writesMask = 1;
+        }
+        else if (op == 0x3A)
+        {
+            if (i >= code.Length) return false;
+            byte ext = code[i++];
+            imm = 1;
+            if (ext >= 0x14 && ext <= 0x17) { writesMask = 2; isByteRm = ext == 0x14; } // pextrb/w/d/q
+            else if (ext == 0x61 || ext == 0x63) insn.Writes |= 1 << 1;                  // pcmpestri/pcmpistri -> ECX
+        }
         else if (op == 0x70 || op == 0x71 || op == 0x72 || op == 0x73 || op == 0xC2 || op == 0xC4 || op == 0xC5 || op == 0xC6 || op == 0xBA || op == 0xA4 || op == 0xAC)
         {
             imm = 1;
@@ -254,17 +296,27 @@ public static class X64Decoder
                  op == 0xC0 || op == 0xC1 || op == 0xD0 || (op >= 0xD1 && op <= 0xFE))
         {
             if (op == 0x2C || op == 0x2D || op == 0xD7 || op == 0x50) writesMask = 1;       // cvt*2si / pmovmskb / movmsk* -> Reg
-            else if (op == 0x7E || (op >= 0x90 && op <= 0x9F) || op == 0xAB || op == 0xB3 || op == 0xBB) writesMask = 2; // movd/q r/m, setcc r/m, bts/btr/btc r/m
-            else if (op == 0xC0 || op == 0xC1) writesMask = 3;                              // xadd
-            else if (op == 0xB0 || op == 0xB1) { writesMask = 2; insn.Writes |= 1 << 0; }   // cmpxchg -> RAX + r/m
+            else if (op == 0x7E) { if (!hasF3) writesMask = 2; }                            // 66/np 0F 7E: movd/q r/m, xmm (F3 0F 7E는 movq xmm, xmm/m64)
+            else if (op >= 0x90 && op <= 0x9F) { writesMask = 2; isByteRm = true; }         // setcc r/m8
+            else if (op == 0xAB || op == 0xB3 || op == 0xBB) writesMask = 2;                // bts/btr/btc r/m
+            else if (op == 0xC0 || op == 0xC1) { writesMask = 3; isByteRm = op == 0xC0; }   // xadd
+            else if (op == 0xB0 || op == 0xB1) { writesMask = 2; isByteRm = op == 0xB0; insn.Writes |= 1 << 0; } // cmpxchg -> RAX + r/m
         }
         else return false;
 
         if (modrm)
         {
             if (!ReadModRm(code, ref i, rexR, rexX, rexB, ref insn)) return false;
-            if ((writesMask & 1) != 0) insn.Writes |= 1 << insn.Reg;
-            if ((writesMask & 2) != 0 && insn.Mod == 3) insn.Writes |= 1 << insn.Rm;
+            if ((writesMask & 1) != 0)
+            {
+                int r = isByteRm ? MapByteReg(insn.Reg, hasRex) : insn.Reg;
+                insn.Writes |= 1 << r;
+            }
+            if ((writesMask & 2) != 0 && insn.Mod == 3)
+            {
+                int r = isByteRm ? MapByteReg(insn.Rm, hasRex) : insn.Rm;
+                insn.Writes |= 1 << r;
+            }
         }
         i += imm;
         if (i > code.Length) return false;
@@ -278,6 +330,7 @@ public static class X64Decoder
         int i = vexAt;
         byte v = code[i++];
         int map = 1;
+        int pp;
         int rexR, rexX = 0, rexB, vvvv;
         if (v == 0xC5)
         {
@@ -285,6 +338,7 @@ public static class X64Decoder
             byte b1 = code[i++];
             rexR = (~b1 >> 7) & 1; rexB = 0;
             vvvv = (~b1 >> 3) & 0xF;
+            pp = b1 & 3;
         }
         else
         {
@@ -295,6 +349,7 @@ public static class X64Decoder
             map = b1 & 0x1F;
             if (map is < 1 or > 3) return false;
             vvvv = (~b2 >> 3) & 0xF;
+            pp = b2 & 3;
         }
         if (i >= code.Length) return false;
         byte vop = code[i++]; // 옵코드
@@ -313,8 +368,8 @@ public static class X64Decoder
         {
             if (vop == 0x2C || vop == 0x2D || vop == 0x50 || vop == 0xD7 || vop == 0xC5)
                 insn.Writes |= 1 << insn.Reg;
-            else if (vop == 0x7E && insn.Mod == 3)
-                insn.Writes |= 1 << insn.Rm; // vmovd/q r/m, xmm
+            else if (vop == 0x7E && pp == 1 && insn.Mod == 3)
+                insn.Writes |= 1 << insn.Rm; // vmovd/q r/m, xmm (pp==1 = 66, pp==2 = F3는 XMM 로드)
         }
         else if (map == 2 && vop >= 0xF0)
         {

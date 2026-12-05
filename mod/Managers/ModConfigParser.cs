@@ -14,6 +14,7 @@ public static class ModConfigParser
         var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var raw in lines)
         {
+            if (raw == null) continue;
             string line = raw.Trim();
             if (line.Length == 0 || line.StartsWith("#", StringComparison.Ordinal) || line.StartsWith("//", StringComparison.Ordinal))
                 continue;
@@ -49,10 +50,67 @@ public static class ModConfigParser
     }
 
     public static int ParseInt(IReadOnlyDictionary<string, string> m, string key, int def)
-        => m.TryGetValue(key, out var v) && int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out int r) ? r : def;
+        => TryParseInt(m, key, def, out int val, out _) ? val : def;
+
+    public static bool TryParseInt(IReadOnlyDictionary<string, string> m, string key, int def, out int value, out string? unrecognizedRaw)
+    {
+        unrecognizedRaw = null;
+        if (!m.TryGetValue(key, out var v) || string.IsNullOrWhiteSpace(v))
+        {
+            value = def;
+            return true;
+        }
+        if (int.TryParse(v.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int r))
+        {
+            value = r;
+            return true;
+        }
+        unrecognizedRaw = v;
+        value = def;
+        return false;
+    }
 
     public static float ParseFloat(IReadOnlyDictionary<string, string> m, string key, float def)
-        => m.TryGetValue(key, out var v) && float.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out float r) && float.IsFinite(r) ? r : def;
+        => TryParseFloat(m, key, def, out float val, out _) ? val : def;
+
+    public static bool TryParseFloat(IReadOnlyDictionary<string, string> m, string key, float def, out float value, out string? unrecognizedRaw)
+    {
+        unrecognizedRaw = null;
+        if (!m.TryGetValue(key, out var v) || string.IsNullOrWhiteSpace(v))
+        {
+            value = def;
+            return true;
+        }
+        if (float.TryParse(v.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out float r) && float.IsFinite(r))
+        {
+            value = r;
+            return true;
+        }
+        unrecognizedRaw = v;
+        value = def;
+        return false;
+    }
+
+    public static double ParseDouble(IReadOnlyDictionary<string, string> m, string key, double def)
+        => TryParseDouble(m, key, def, out double val, out _) ? val : def;
+
+    public static bool TryParseDouble(IReadOnlyDictionary<string, string> m, string key, double def, out double value, out string? unrecognizedRaw)
+    {
+        unrecognizedRaw = null;
+        if (!m.TryGetValue(key, out var v) || string.IsNullOrWhiteSpace(v))
+        {
+            value = def;
+            return true;
+        }
+        if (double.TryParse(v.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out double r) && double.IsFinite(r))
+        {
+            value = r;
+            return true;
+        }
+        unrecognizedRaw = v;
+        value = def;
+        return false;
+    }
 
     public static bool TryParseRgba(string? raw, out (float R, float G, float B, float A) rgba)
     {
@@ -105,6 +163,7 @@ public static class ModConfigParser
 
     public static string[] BuildMigratedLines(string template, IReadOnlyDictionary<string, string> oldValues, out int kept)
     {
+        var lookup = new Dictionary<string, string>(oldValues, StringComparer.OrdinalIgnoreCase);
         var lines = template.Replace("\r", "").Split('\n');
         kept = 0;
         for (int i = 0; i < lines.Length; i++)
@@ -116,7 +175,7 @@ public static class ModConfigParser
             if (eq <= 0) continue;
             string key = t.Substring(0, eq).Trim();
             if (key.Equals("ConfigVersion", StringComparison.OrdinalIgnoreCase)) continue;
-            if (oldValues.TryGetValue(key, out var value))
+            if (lookup.TryGetValue(key, out var value))
             {
                 lines[i] = $"{key}={value}";
                 kept++;
@@ -131,6 +190,7 @@ public static class ModConfigParser
         changed = false;
         for (int i = 0; i < copy.Length; i++)
         {
+            if (copy[i] == null) continue;
             string t = copy[i].Trim();
             if (t.Length == 0 || t.StartsWith("#", StringComparison.Ordinal) || t.StartsWith("//", StringComparison.Ordinal))
                 continue;
@@ -142,10 +202,22 @@ public static class ModConfigParser
                 string key = keys[ki];
                 if (!string.Equals(k, key, StringComparison.OrdinalIgnoreCase)) continue;
                 string v = t.Substring(eq + 1).Trim();
-                if (v != "0") { copy[i] = key + "=0"; changed = true; }
+                if (!IsDisabledChallengeValue(v)) { copy[i] = key + "=0"; changed = true; }
                 break;
             }
         }
         return copy;
+    }
+
+    private static bool IsDisabledChallengeValue(string v)
+    {
+        if (v.Length == 0) return true;
+        if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out double d) && d == 0.0) return true;
+        return v.ToLowerInvariant() switch
+        {
+            "0" or "false" or "f" or "off" or "no" or "n" or "disable" or "disabled"
+            or "꺼짐" or "끄기" or "미사용" or "비활성화" or "거짓" or "폴스" => true,
+            _ => false,
+        };
     }
 }

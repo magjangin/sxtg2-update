@@ -27,8 +27,8 @@ public static class TrackInfoParser
     // English contractions ("Don't 'Give Up'") don't match, and lookahead blocks opening a multi-word quoted phrase ("M 'Hello World'").
     private static readonly Regex RegexPrefix = new($@"(?<![A-Za-z'’‘`＇′])([CcDdJjLlMmNnTtSs])\s+{Q}\s*([A-Za-z]{{2,}})\b(?!(?:\s+[A-Za-z0-9']+)*\s*{Q}(?![A-Za-z]))", RegexOptions.Compiled);
     private static readonly Regex RegexRockNRoll = new($@"\b([A-Za-z]+)\s*{Q}\s*n\s*{Q}\s*([A-Za-z]+)\b", RegexOptions.Compiled | RegexOptions.IgnoreCase);
-    // Contraction tail not followed by another quote, so quoted letters ("Mister 'T'", "the 'S' Club") stay.
-    private static readonly Regex RegexContractions = new($@"\b([A-Za-z]+)\s*{Q}\s*(re|ve|ll|t|s|d|m)\b(?!\s*{Q})", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    // Contraction tail not followed by another quote, ':' or '-', so quoted phrases ("Mister 'T'", "'Re:Zero'", "'S-Class'", "'T-Shirt'") stay.
+    private static readonly Regex RegexContractions = new($@"\b([A-Za-z]+)\s*{Q}\s*(re|ve|ll|t|s|d|m)\b(?![:\-]|\s*{Q})", RegexOptions.Compiled | RegexOptions.IgnoreCase);
     private static readonly Regex RegexMultipleSpaces = new(@"[ \t]+", RegexOptions.Compiled);
 
     // Subtitle / chart author keys are never title or artist.
@@ -96,13 +96,23 @@ public static class TrackInfoParser
         var info = new TrackInfo();
         foreach (var raw in lines)
         {
+            if (raw == null) continue;
             string line = raw.Trim();
             if (line.Length == 0 || line.StartsWith("#") || line.StartsWith("//")) continue;
             int colon = SeparatorIndex(line);
             if (colon <= 0) continue;
             string key = line.Substring(0, colon).Trim().ToLowerInvariant();
             string value = line.Substring(colon + 1).Trim();
-            if (value.Length == 0 || IgnoredKeyParts.Any(key.Contains)) continue;
+            if (value.Length == 0) continue;
+            if (key.Contains("sub", StringComparison.Ordinal) || key.Contains("副", StringComparison.Ordinal) || key.Contains("부제", StringComparison.Ordinal))
+                continue;
+            // "谱面难度", "채보 난이도", "Chart Level" 등 난이도 키는 차트 접두사 거부 전에 먼저 허용한다.
+            if (Matches(key, LevelKeys, Array.Empty<string>()))
+            {
+                if (info.Difficulties.Count == 0) info.Difficulties = ParseLevels(value);
+                continue;
+            }
+            if (IgnoredKeyParts.Any(key.Contains)) continue;
             if (OtherCreditParts.Any(key.Contains) && !ComposerParts.Any(key.Contains)) continue;
 
             if (Matches(key, TitleKeys, TitleExactKeys))
@@ -112,10 +122,6 @@ public static class TrackInfoParser
             else if (Matches(key, ArtistKeys, Array.Empty<string>()))
             {
                 if (info.Artist.Length == 0) info.Artist = NormalizeMetadataText(value);
-            }
-            else if (Matches(key, LevelKeys, Array.Empty<string>()))
-            {
-                if (info.Difficulties.Count == 0) info.Difficulties = ParseLevels(value);
             }
         }
         return info;

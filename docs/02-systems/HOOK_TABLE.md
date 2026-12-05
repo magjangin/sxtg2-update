@@ -1,9 +1,9 @@
 # 훅 전체 표
 
-`mod/` 소스의 `[HarmonyPatch]`를 읽어 만든 표입니다(2026-10-31, 2026-11-07·2026-11-14·2026-11-19·2026-11-30 갱신: 정적 패치 클래스 123개 + `NoteEffects.cs` 동적 훅 2개 = 총 125개. 11-14 중복 통합, 11-18 `Core.cs`에서 `CustomBga.cs`/`CustomJackets.cs`/`Unlock.cs` 분리, 11-30 `PauseWatch.cs` 5개 반영). 빌드 `26455233`·`26945073`에서도 RVA 동일 확인. RVA는 `il2cpp_dump/script.json` 기준입니다.
+`mod/` 소스의 `[HarmonyPatch]`를 읽어 만든 표입니다(2026-10-31, 2026-11-07·2026-11-14·2026-11-19·2026-11-30·2026-12-05 갱신: 정적 패치 클래스 137개 + `NoteEffects.cs` 동적 훅 2개 = 총 139개. 12-05 Unlock 3개·RecordAdventurePlayData 1개·OfflineBypass 10개 추가). 빌드 `26455233`·`26945073`에서도 RVA 동일 확인. RVA는 `il2cpp_dump/script.json` 기준입니다.
 `ICF×n`은 그 주소를 n개 함수가 공유한다는 뜻입니다([IL2CPP_PITFALLS.md](../03-development/IL2CPP_PITFALLS.md)).
 
-## 1. 코어·커스텀 곡·오디오·플레이 보조·오버레이 (57개 + 동적 2개)
+## 1. 코어·커스텀 곡·오디오·플레이 보조·오버레이 (61개 + 동적 2개)
 
 | 파일 | 대상 형식 | 메서드 | 종류 | RVA |
 | --- | --- | --- | --- | --- |
@@ -13,8 +13,10 @@
 | `Features/CustomBga.cs` | `BackgroundUIProcessor` | `get_IsVideoPlayable` | Postfix | `0x63D460` |
 | `Features/CustomBga.cs` | `BackgroundUIProcessor.__c__DisplayClass11_0` | `<Initialize>b__2` | Postfix | `0x654C40` |
 | `Core.cs` | `CategorySelectController` | `LoadData` | Postfix | `0x605740` |
+| `Features/Unlock.cs` | `ContentsCheckerForSteam` | `IsContentOwned` | Prefix | `0x595520` |
 | `Core.cs` | `FinishProcessor` | `Initialize` | Postfix | `0x63FE10` |
 | `Core.cs` | `FinishProcessor` | `UpdatePatternTime` | Prefix | `0x6401A0` |
+| `Features/Unlock.cs` | `ItemProvideModule` | `GetItems` | Postfix | `0x7B6C10` |
 | `Features/Unlock.cs` | `ItemProvideModule` | `IsOwned` | Prefix | `0x7B7050` |
 | `Features/Unlock.cs` | `ItemUnlockChecker` | `IsDLCUnlocked` | Prefix | `0x7A4DE0` |
 | `Features/Unlock.cs` | `ItemUnlockChecker` | `IsUnlocked` | Prefix | `0x7A4EA0` |
@@ -34,6 +36,7 @@
 | `Core.cs` | `SoundModuleForFMOD` | `Play` | Prefix | `0x7E11E0` |
 | `Features/Unlock.cs` | `TrackData` | `IsOwned` | Prefix | `0x45E650` |
 | `Features/CustomJackets.cs` | `TrackInfoViewer` | `Set` | Postfix | `0x634CB0` |
+| `Features/Unlock.cs` | `TrackLoader` | `FindHideTracks` | Prefix | `0x7F58A0` |
 | `Features/Unlock.cs` | `TrackLoader.TrackData` | `get_IsOwned` | Prefix | `0x7F56A0` |
 | `Features/CustomJackets.cs` | `TrackObject` | `SetTrack` | Postfix | `0x636620` |
 | `Features/CustomJackets.cs` | `TrackObject.__c__DisplayClass18_0` | `<LoadThumbnail>b__1` | Postfix | `0x63B4D0` |
@@ -55,6 +58,7 @@
 | `Features/PlayAssist.cs` | `JudgeProcessor` | `Judge` | Prefix | `0x6420E0` |
 | `Features/PlayAssist.cs` | `JudgeProcessor` | `OnTickEvent` | Prefix/Finalizer | `0x642370` |
 | `Features/PlayAssist.cs` | `JudgeProcessor` | `SetPressedState` | Postfix | `0x6426E0` |
+| `Features/PlayAssist.cs` | `PlayRecordModule` | `RecordAdventurePlayData` | Prefix | `0x7C1360` |
 | `Features/PlayAssist.cs` | `PlayRecordModule` | `RecordCoursePlayData` | Prefix | `0x7C1570` |
 | `Features/PlayAssist.cs` | `PlayRecordModule` | `RecordLicensePlayData` | Prefix | `0x7C1900` |
 | `Features/PlayAssist.cs` | `PlayRecordModule` | `RecordPlayData` | Prefix | `0x7C2E10` |
@@ -67,7 +71,7 @@
 | `Managers/CustomAudioManager.cs` | `SoundModuleForFMOD` | `Stop` | Prefix | `0x7E2190` |
 | `Managers/CustomAudioManager.cs` | `SoundModuleForFMOD` | `set_CurrectionVolume` | Postfix | `0x7E27B0` |
 
-## 2. 오프라인·서버 종료 우회 (`Features/OfflineBypass.cs`, 66개 — 전부 `ICF=1`)
+## 2. 오프라인·서버 종료 우회 (`Features/OfflineBypass.cs`, 76개 — 전부 `ICF=1`)
 
 | 파일 | 대상 형식 | 메서드 | 종류 | RVA |
 | --- | --- | --- | --- | --- |
@@ -106,6 +110,9 @@
 | `Features/OfflineBypass.cs` | `ServerMaintenanceNotice` | `Show` | Prefix | `0x491C10` |
 | `Features/OfflineBypass.cs` | `Session.UnitySessionLegacyConnector` | `Connect` | Prefix | `0x579BA0` |
 | `Features/OfflineBypass.cs` | `Session.UnitySessionLegacyConnector` | `ReqeustSessionPlayingCount` | Prefix | `0x57A510` |
+| `Features/OfflineBypass.cs` | `Web.BackEndChatServer` | `Connect` | Prefix | `0x55C640` |
+| `Features/OfflineBypass.cs` | `Web.BackEndChatServer` | `ConnectLobby` | Prefix | `0x55C0F0` |
+| `Features/OfflineBypass.cs` | `Web.BackEndChatServer` | `ConnectPlay` | Prefix | `0x55C370` |
 | `Features/OfflineBypass.cs` | `Web.BackEndChatServer` | `Initialize` | Prefix | `0x55C9D0` |
 | `Features/OfflineBypass.cs` | `UnitySession.UnitySessionModule` | `get_IsConnect` | Prefix | `0x601820` |
 | `Features/OfflineBypass.cs` | `UnitySession.Ingame.UnitySessionProcessor` | `InitailizeViewItem` | Prefix | `0x622780` |
@@ -137,6 +144,13 @@
 | `Features/OfflineBypass.cs` | `ItemHelper` | `CheckItemsUnlock` | Prefix | `0x5996D0` |
 | `Features/OfflineBypass.cs` | `ItemHelper` | `CheckOwnedState(string)` | Prefix | `0x599CA0` |
 | `Features/OfflineBypass.cs` | `ItemHelper` | `CheckOwnedState(ICollectable)` | Prefix | `0x599DD0` |
+| `Features/OfflineBypass.cs` | `FSForSteam` | `InitializeSteamWorks` | Prefix | `0x598A90` |
+| `Features/OfflineBypass.cs` | `Steamworks.SteamApps` | `IsDlcInstalled` | Prefix | `0x9556C0` |
+| `Features/OfflineBypass.cs` | `Steamworks.SteamRemoteStorage` | `FileExists` | Prefix | `0x95B4B0` |
+| `Features/OfflineBypass.cs` | `Steamworks.SteamRemoteStorage` | `FileRead` | Prefix | `0x95B570` |
+| `Features/OfflineBypass.cs` | `Steamworks.SteamRemoteStorage` | `FileWrite` | Prefix | `0x95B830` |
+| `Features/OfflineBypass.cs` | `Steamworks.SteamRemoteStorage` | `FileDelete` | Prefix | `0x95B3F0` |
+| `Features/OfflineBypass.cs` | `Steamworks.SteamUtils` | `get_SteamUILanguage` | Prefix | `0x95E920` |
 
 ## ICF가 있는데 패치한 곳
 

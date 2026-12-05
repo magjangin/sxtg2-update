@@ -24,8 +24,8 @@ public static class ModConfig
     public static bool AutoPlay { get; private set; }
     public static bool AllPerfect { get; private set; }
     public static bool BlockSave { get; private set; } = true;
-    public static float MaxScore { get; private set; } = 1000000f;
-    public static bool IsMaxScoreCustom => Math.Abs(MaxScore - 1000000f) > 0.5f;
+    public static double MaxScore { get; private set; } = 1000000d;
+    public static bool IsMaxScoreCustom => Math.Abs(MaxScore - 1000000d) > 0.5d;
     public static bool ScoreInvertCountdown { get; private set; } = true;
 
     // [판정바]
@@ -101,7 +101,7 @@ public static class ModConfig
         ReloadIfChanged(force: true);
     }
 
-    private const int TEMPLATE_VERSION = 6;
+    internal const int TEMPLATE_VERSION = 6;
 
     /// <summary>
     /// An existing file (e.g. one copied from the sxtg2 Mono install) is rebuilt from the current template when its
@@ -163,10 +163,10 @@ public static class ModConfig
         AutoPlay = Bool(m, "AutoPlay", false);
         AllPerfect = Bool(m, "AllPerfect", false);
         BlockSave = Bool(m, "BlockSave", true);
-        float rawMax = Float(m, "MaxScore", 1000000f);
+        double rawMax = Double(m, "MaxScore", 1000000d);
         MaxScore = ScoreMath.ClampMaxScore(rawMax, out bool maxClamped);
         if (maxClamped)
-            Melon<Core>.Logger.Warning($"{LOG_PREFIX} MaxScore={rawMax}는 쓸 수 없어 {MaxScore:0}로 맞춤 (0보다 크고 {ScoreMath.MaxScoreLimit:0} 이하)");
+            Melon<Core>.Logger.Warning($"{LOG_PREFIX} MaxScore={rawMax}는 쓸 수 없어 {MaxScore:0}로 맞춤 (1 이상 {ScoreMath.MaxScoreLimit:0} 이하)");
         ScoreInvertCountdown = Bool(m, "ScoreInvertCountdown", true);
 
         EnableJudgmentBar = Bool(m, "EnableJudgmentBar", true);
@@ -238,11 +238,26 @@ public static class ModConfig
     }
 
     private static int Int(Dictionary<string, string> m, string key, int def)
-        => ModConfigParser.ParseInt(m, key, def);
+    {
+        if (ModConfigParser.TryParseInt(m, key, def, out int value, out string? bad)) return value;
+        Melon<Core>.Logger.Warning($"{LOG_PREFIX} {key}: 정수 \"{bad}\" 값을 읽을 수 없어 기본값 {def} 유지");
+        return def;
+    }
 
     // NaN/Infinity("nan", "∞")도 float.TryParse는 받아 주는데, Math.Clamp는 NaN을 그대로 돌려줘 노트 투명도 등이 NaN이 됨
     private static float Float(Dictionary<string, string> m, string key, float def)
-        => ModConfigParser.ParseFloat(m, key, def);
+    {
+        if (ModConfigParser.TryParseFloat(m, key, def, out float value, out string? bad)) return value;
+        Melon<Core>.Logger.Warning($"{LOG_PREFIX} {key}: 실수 \"{bad}\" 값을 읽을 수 없어 기본값 {def} 유지");
+        return def;
+    }
+
+    private static double Double(Dictionary<string, string> m, string key, double def)
+    {
+        if (ModConfigParser.TryParseDouble(m, key, def, out double value, out string? bad)) return value;
+        Melon<Core>.Logger.Warning($"{LOG_PREFIX} {key}: 숫자 \"{bad}\" 값을 읽을 수 없어 기본값 {def} 유지");
+        return def;
+    }
 
     private static Color ColorValue(Dictionary<string, string> m, string key, Color def)
     {
@@ -254,7 +269,7 @@ public static class ModConfig
         return def;
     }
 
-    private const string DefaultTemplate =
+    internal const string DefaultTemplate =
 @"# SixtarGateMod 설정 파일 (SaveCustomKey/config.txt) - sxtg2 형식과 같습니다.
 # 저장하면 다음 곡(플레이 씬에 들어갈 때)부터 적용됩니다. 게임을 다시 켤 필요는 없습니다.
 # 켜기/끄기 값: 1/0, true/false, 켜짐/꺼짐, on/off 모두 됩니다. # 또는 // 로 시작하는 줄은 주석입니다.

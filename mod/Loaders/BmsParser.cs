@@ -48,6 +48,7 @@ public static class BmsParser
     {
         float baseBpm = 0f;
         int width = 2;
+        bool isNativeChart = false;
         string title = "";
         string artist = "";
         Dictionary<string, float>? extBpms = null;
@@ -59,6 +60,12 @@ public static class BmsParser
             var line = (nl < 0 ? content.Slice(pos) : content.Slice(pos, nl)).Trim();
             if (line.Length > 1 && line[0] == '#')
             {
+                if (IsDataLine(line))
+                {
+                    var hdrCh = line.Slice(4, 2);
+                    if (IsNativeNoteChannel(hdrCh) || hdrCh.Equals("50", StringComparison.Ordinal))
+                        isNativeChart = true;
+                }
                 if (baseBpm <= 0f && TryParseBpm(line, out float parsedBpm))
                     baseBpm = parsedBpm;
                 else if (TryParseExtendedBpm(line, out string extKey, out float extVal))
@@ -129,7 +136,12 @@ public static class BmsParser
             bool isExtBpm = ch.Equals("08", StringComparison.Ordinal);
             if (isHexBpm || isExtBpm)
             {
-                int bpmWidth = width == 3 && (data.Length == 2 || (data.Length % 3 != 0 && data.Length % 2 == 0)) ? 2 : width;
+                int bpmWidth = width == 3
+                    && (data.Length == 2
+                        || (data.Length % 3 != 0 && data.Length % 2 == 0)
+                        || (isHexBpm && data.Length % 2 == 0 && !AllThreeCharTokensStartWithZero(data)))
+                    ? 2
+                    : width;
                 int count = data.Length / bpmWidth;
                 for (int i = 0; i < count; i++)
                 {
@@ -186,7 +198,9 @@ public static class BmsParser
                     continue;
                 }
 
-                int type = data[o] == '0' && data[o + 1] >= '1' && data[o + 1] <= '5' ? (data[o + 1] - '0') : 0;
+                int type = isNativeChart
+                    ? 1
+                    : (data[o] == '0' && data[o + 1] >= '1' && data[o + 1] <= '5' ? (data[o + 1] - '0') : 0);
                 int laneIdx;
                 if (type >= 4)
                 {
@@ -357,8 +371,16 @@ public static class BmsParser
         };
     }
 
+    private static bool AllThreeCharTokensStartWithZero(ReadOnlySpan<char> data)
+    {
+        if (data.Length < 3 || data.Length % 3 != 0) return false;
+        for (int i = 0; i < data.Length; i += 3)
+            if (data[i] != '0') return false;
+        return true;
+    }
+
     private static bool IsNativeNoteChannel(ReadOnlySpan<char> ch)
-        => ch.Length == 2 && ((ch[0] == '1' && ch[1] == '9') || (ch[0] == '5' && ch[1] >= '1' && ch[1] <= '9'));
+        => ch.Length == 2 && ((ch[0] == '1' && ch[1] == '9') || (ch[0] == '5' && ch[1] >= '0' && ch[1] <= '9'));
 
     private static int FirstTokenLength(ReadOnlySpan<char> line)
     {
@@ -380,14 +402,28 @@ public static class BmsParser
     {
         key = "";
         bpm = 0f;
-        // #BPM01 180.5 형태 (길이가 #BPMxx + 공백 + 값 이상)
+        // #BPM01 180.5 또는 3자리 #BPM001 180.5 형태 모두 지원
         if (line.Length < 8 || !line.StartsWith("#BPM", StringComparison.OrdinalIgnoreCase))
             return false;
-        if (!IsAlphaNum(line[4]) || !IsAlphaNum(line[5]) || (line[6] != ' ' && line[6] != '\t'))
+        int valStart;
+        ReadOnlySpan<char> rawKey;
+        if (IsAlphaNum(line[4]) && IsAlphaNum(line[5]) && (line[6] == ' ' || line[6] == '\t'))
+        {
+            rawKey = line.Slice(4, 2);
+            valStart = 7;
+        }
+        else if (line.Length >= 9 && IsAlphaNum(line[4]) && IsAlphaNum(line[5]) && IsAlphaNum(line[6]) && (line[7] == ' ' || line[7] == '\t'))
+        {
+            rawKey = line[4] == '0' ? line.Slice(5, 2) : line.Slice(4, 3);
+            valStart = 8;
+        }
+        else
+        {
             return false;
-        if (!float.TryParse(line.Slice(7).Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out bpm) || !float.IsFinite(bpm) || bpm <= 0f)
+        }
+        if (!float.TryParse(line.Slice(valStart).Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out bpm) || !float.IsFinite(bpm) || bpm <= 0f)
             return false;
-        key = line.Slice(4, 2).ToString();
+        key = rawKey.ToString();
         return true;
     }
 }

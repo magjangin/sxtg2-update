@@ -1,10 +1,11 @@
-#nullable disable
 using System;
+using System.IO;
 using System.Reflection;
 using HarmonyLib;
 using MelonLoader;
 using Il2Cpp;
 using Il2CppInventory;
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using Il2CppRhythmGame;
 using Il2CppRhythmGame.LicenseTest;
 using Il2CppRhythmGame.ModeSelect;
@@ -14,17 +15,20 @@ using Il2CppSixtarGate.ModeSelect;
 using Il2CppSixtarGate.Play;
 using Il2CppSixtarGate.Session;
 using Il2CppSixtarGate.Web;
+using Il2CppSteamworks;
 using SixtarGateMod.Managers;
 
 namespace SixtarGateMod.Features;
 
 /// <summary>
-/// Full offline / server-shutdown bypass for Sixtar Gate: STARTRAIL (Build 26218612, RVAs unchanged in 26455233).
+/// Full offline / server-shutdown bypass for Sixtar Gate: STARTRAIL (Build 26218612, RVAs unchanged in 26455233/26945073).
 ///
 /// Covers both:
 /// 1. The active Renewal + BACKND pipeline (SixtarGate.Web.BackEnd*, TableLoader, TrackLoader,
 ///    ItemProvideModule, ClientDataProvider, UpdateCheckController, ArkkRewardModule, UnitySession).
-/// 2. The legacy HTTP & data pipeline ported from sxtg2 saver test (ManagerWebRequest, UpdateChecker,
+/// 2. Steam-absent offline preservation (SteamRemoteStorage local file redirection, SteamUtils language,
+///    SteamApps DLC guard, FSForSteam init quit bypass).
+/// 3. The legacy HTTP &amp; data pipeline ported from sxtg2 saver test (ManagerWebRequest, UpdateChecker,
 ///    UserAccountModule, ItemHelper, ManagerPopup).
 ///
 /// Every target method below has been verified in il2cpp_dump/script.json to have a unique
@@ -36,8 +40,25 @@ public static class OfflineBypass
     private const int DefaultOfflineArkk = 999999;
     private const int DefaultLicenseLevel = 10;
 
+    internal static string OfflineSaveDir =>
+        Path.Combine(MelonLoader.Utils.MelonEnvironment.GameRootDirectory, "OfflineSave");
+
+    internal static string? GetOfflineSavePath(string? filename)
+    {
+        if (string.IsNullOrWhiteSpace(filename)) return null;
+        string normalized = filename.Trim().Replace('\\', '/');
+        if (normalized.Contains("..", StringComparison.Ordinal)) return null;
+        string flat = normalized.TrimStart('/').Replace('/', '_');
+        if (string.IsNullOrWhiteSpace(flat) || flat == ".") return null;
+        foreach (char bad in Path.GetInvalidFileNameChars())
+            flat = flat.Replace(bad, '_');
+        return Path.Combine(OfflineSaveDir, flat);
+    }
+
     private static Users EnsureOfflineUsers(BackEndWebRequest instance)
     {
+        if (instance == null)
+            throw new ArgumentNullException(nameof(instance));
         var user = instance._userData;
         if (user == null)
         {
@@ -220,7 +241,7 @@ public static class OfflineBypass
     [HarmonyPatch(typeof(BackEndRequestService), nameof(BackEndRequestService.FetchServer))]
     public static class BackEndRequestService_FetchServer_Patch
     {
-        public static bool Prefix(Il2CppSystem.Action<IRequestService.ISixtarServerURL> getServerURL)
+        public static bool Prefix(Il2CppSystem.Action<IRequestService.ISixtarServerURL?> getServerURL)
         {
             if (!Core.BlockServerUpload) return true;
             getServerURL?.Invoke(null);
@@ -232,7 +253,7 @@ public static class OfflineBypass
     [HarmonyPatch(typeof(BackEndRequestService), nameof(BackEndRequestService.GetAttendanceEventTable))]
     public static class BackEndRequestService_GetAttendanceEventTable_Patch
     {
-        public static bool Prefix(Il2CppSystem.Action<IRequestService.IAttendanceTable> getAttendanceTable)
+        public static bool Prefix(Il2CppSystem.Action<IRequestService.IAttendanceTable?> getAttendanceTable)
         {
             if (!Core.BlockServerUpload) return true;
             getAttendanceTable?.Invoke(null);
@@ -244,7 +265,7 @@ public static class OfflineBypass
     [HarmonyPatch(typeof(BackEndRequestService), nameof(BackEndRequestService.Login))]
     public static class BackEndRequestService_Login_Patch
     {
-        public static bool Prefix(string accountID, Il2CppSystem.Action<IRequestService.ISixtarUserData, long> callback)
+        public static bool Prefix(string accountID, Il2CppSystem.Action<IRequestService.ISixtarUserData?, long> callback)
         {
             if (!Core.BlockServerUpload) return true;
             Core.DebugLog($"[OfflineBypass] 로그인('{accountID}') -> 오프라인 성공 처리");
@@ -310,7 +331,7 @@ public static class OfflineBypass
     [HarmonyPatch(typeof(BackEndUserDataService), nameof(BackEndUserDataService.GetAttendanceReward))]
     public static class BackEndUserDataService_GetAttendanceReward_Patch
     {
-        public static bool Prefix(Il2CppSystem.Action<IUserDataService.IAttendanceReward> getReward)
+        public static bool Prefix(Il2CppSystem.Action<IUserDataService.IAttendanceReward?> getReward)
         {
             if (!Core.BlockServerUpload) return true;
             getReward?.Invoke(null);
@@ -328,11 +349,11 @@ public static class OfflineBypass
     public static class BackEndUserDataService_RequestTravelModeArkkRewards_Patch
     {
         public static bool Prefix(
-            IPatternPlayer.IResultArgs resultArgs,
+            IPatternPlayer.IResultArgs? resultArgs,
             Il2CppSystem.Action<Il2CppSystem.Collections.Generic.List<IUserDataService.IArkkReward>> rewards)
         {
             if (!Core.BlockServerUpload) return true;
-            Il2CppSystem.Collections.Generic.List<IUserDataService.IArkkReward> list = null;
+            Il2CppSystem.Collections.Generic.List<IUserDataService.IArkkReward>? list = null;
             try
             {
                 if (resultArgs != null)
@@ -478,7 +499,11 @@ public static class OfflineBypass
         public static bool Prefix(Il2CppSystem.Action<IRankingService.ILicenseLevel> callback)
         {
             if (!Core.BlockServerUpload) return true;
-            var level = new BackEndRankingService.LicenseLevel();
+            var level = new BackEndRankingService.LicenseLevel
+            {
+                SolarLevel = DefaultLicenseLevel,
+                LunarLevel = DefaultLicenseLevel,
+            };
             callback?.Invoke(level.Cast<IRankingService.ILicenseLevel>());
             return false;
         }
@@ -567,7 +592,7 @@ public static class OfflineBypass
     [HarmonyPatch]
     public static class UnitySessionLegacyConnector_ReqeustSessionPlayingCount_Patch
     {
-        public static MethodBase TargetMethod()
+        public static MethodBase? TargetMethod()
             => PatchResilience.ResolveMethod(typeof(UnitySessionLegacyConnector), new[] { typeof(Il2CppSystem.Action<int>) }, "ReqeustSessionPlayingCount", "RequestSessionPlayingCount");
 
         public static bool Prefix(Il2CppSystem.Action<int> callback)
@@ -607,6 +632,44 @@ public static class OfflineBypass
         }
     }
 
+    // UnitySession 로비/플레이 입장 시 _client가 null이면 BackEndChatServer.Connect*가 NRE를 일으키므로 차단한다.
+
+    // RVA 0x55C640, ICF=1
+    [HarmonyPatch(typeof(BackEndChatServer), nameof(BackEndChatServer.Connect))]
+    public static class BackEndChatServer_Connect_Patch
+    {
+        public static bool Prefix(BackEndChatServer? __instance)
+        {
+            if (!Core.BlockServerUpload || (__instance != null && __instance._client != null)) return true;
+            Core.DebugLog("[OfflineBypass] BackEndChatServer._client 없음 — Connect 건너뜀");
+            return false;
+        }
+    }
+
+    // RVA 0x55C0F0, ICF=1
+    [HarmonyPatch(typeof(BackEndChatServer), nameof(BackEndChatServer.ConnectLobby))]
+    public static class BackEndChatServer_ConnectLobby_Patch
+    {
+        public static bool Prefix(BackEndChatServer? __instance)
+        {
+            if (!Core.BlockServerUpload || (__instance != null && __instance._client != null)) return true;
+            Core.DebugLog("[OfflineBypass] BackEndChatServer._client 없음 — ConnectLobby 건너뜀");
+            return false;
+        }
+    }
+
+    // RVA 0x55C370, ICF=1
+    [HarmonyPatch(typeof(BackEndChatServer), nameof(BackEndChatServer.ConnectPlay))]
+    public static class BackEndChatServer_ConnectPlay_Patch
+    {
+        public static bool Prefix(BackEndChatServer? __instance)
+        {
+            if (!Core.BlockServerUpload || (__instance != null && __instance._client != null)) return true;
+            Core.DebugLog("[OfflineBypass] BackEndChatServer._client 없음 — ConnectPlay 건너뜀");
+            return false;
+        }
+    }
+
     // 아래 두 훅은 위 훅이 있으면 커넥터가 항상 있어 원본을 그대로 실행한다(안전망).
 
     /// <summary>
@@ -635,7 +698,7 @@ public static class OfflineBypass
     [HarmonyPatch]
     public static class UnitySessionProcessor_InitailizeViewItem_Patch
     {
-        public static MethodBase TargetMethod()
+        public static MethodBase? TargetMethod()
             => PatchResilience.ResolveMethod(typeof(Il2CppSixtarGate.UnitySession.Ingame.UnitySessionProcessor), new[] { typeof(Il2CppSixtarGate.UnitySession.UnitySessionModule) }, "InitailizeViewItem", "InitializeViewItem");
 
         public static bool Prefix(Il2CppSixtarGate.UnitySession.Ingame.UnitySessionProcessor __instance, Il2CppSixtarGate.UnitySession.UnitySessionModule module)
@@ -658,7 +721,7 @@ public static class OfflineBypass
     [CriticalPatch("Steam 미실행 시 오프라인 기본 프로필 폴백으로 부팅 정지 방지")]
     public static class ClientDataProvider_InitializeModule_Patch
     {
-        public static Exception Finalizer(ClientDataProvider __instance, Exception __exception)
+        public static Exception? Finalizer(ClientDataProvider? __instance, Exception? __exception)
         {
             if (__exception == null) return null;
             if (__instance == null) return null;
@@ -676,11 +739,147 @@ public static class OfflineBypass
         }
     }
 
+    // Steam 미실행(SteamClient.IsValid == false) 시 Steamworks 클라우드/언어/DLC/종료 요청 방어
+    // PlayRecordModule, OptionFileSystem, FlagFileSystem, TableFileSystem 등이 SteamRemoteStorage.Internal null 역참조로
+    // 크래시하지 않도록 {GameDir}\OfflineSave\ 로컬 파일로 리디렉션한다.
+
+    // RVA 0x95B4B0, ICF=1
+    [HarmonyPatch(typeof(SteamRemoteStorage), nameof(SteamRemoteStorage.FileExists), new Type[] { typeof(string) })]
+    public static class SteamRemoteStorage_FileExists_Patch
+    {
+        public static bool Prefix(string filename, ref bool __result)
+        {
+            if (SteamClient.IsValid) return true;
+            string? path = GetOfflineSavePath(filename);
+            __result = path != null && File.Exists(path);
+            return false;
+        }
+    }
+
+    // RVA 0x95B570, ICF=1
+    [HarmonyPatch(typeof(SteamRemoteStorage), nameof(SteamRemoteStorage.FileRead), new Type[] { typeof(string) })]
+    public static class SteamRemoteStorage_FileRead_Patch
+    {
+        public static bool Prefix(string filename, ref Il2CppStructArray<byte>? __result)
+        {
+            if (SteamClient.IsValid) return true;
+            string? path = GetOfflineSavePath(filename);
+            if (path != null && File.Exists(path))
+            {
+                try
+                {
+                    __result = new Il2CppStructArray<byte>(File.ReadAllBytes(path));
+                    return false;
+                }
+                catch (Exception ex)
+                {
+                    Melon<Core>.Logger.Warning($"[OfflineBypass] 로컬 오프라인 세이브 읽기 실패 ({filename}): {ex.Message}");
+                }
+            }
+            __result = null;
+            return false;
+        }
+    }
+
+    // RVA 0x95B830, ICF=1
+    [HarmonyPatch(typeof(SteamRemoteStorage), nameof(SteamRemoteStorage.FileWrite), new Type[] { typeof(string), typeof(Il2CppStructArray<byte>) })]
+    public static class SteamRemoteStorage_FileWrite_Patch
+    {
+        public static bool Prefix(string filename, Il2CppStructArray<byte>? data, ref bool __result)
+        {
+            if (SteamClient.IsValid) return true;
+            string? path = GetOfflineSavePath(filename);
+            if (path == null) { __result = false; return false; }
+            try
+            {
+                byte[] bytes;
+                if (data == null || data.Length == 0)
+                    bytes = Array.Empty<byte>();
+                else
+                {
+                    bytes = new byte[data.Length];
+                    for (int i = 0; i < data.Length; i++) bytes[i] = data[i];
+                }
+                AtomicFile.WriteAllBytes(path, bytes);
+                __result = true;
+            }
+            catch (Exception ex)
+            {
+                Melon<Core>.Logger.Warning($"[OfflineBypass] 로컬 오프라인 세이브 쓰기 실패 ({filename}): {ex.Message}");
+                __result = false;
+            }
+            return false;
+        }
+    }
+
+    // RVA 0x95B3F0, ICF=1
+    [HarmonyPatch(typeof(SteamRemoteStorage), nameof(SteamRemoteStorage.FileDelete), new Type[] { typeof(string) })]
+    public static class SteamRemoteStorage_FileDelete_Patch
+    {
+        public static bool Prefix(string filename, ref bool __result)
+        {
+            if (SteamClient.IsValid) return true;
+            string? path = GetOfflineSavePath(filename);
+            if (path != null && File.Exists(path))
+            {
+                try
+                {
+                    File.Delete(path);
+                    __result = true;
+                    return false;
+                }
+                catch (Exception ex)
+                {
+                    Melon<Core>.Logger.Warning($"[OfflineBypass] 로컬 오프라인 세이브 삭제 실패 ({filename}): {ex.Message}");
+                }
+            }
+            __result = false;
+            return false;
+        }
+    }
+
+    // RVA 0x95E920, ICF=1
+    [HarmonyPatch(typeof(SteamUtils), nameof(SteamUtils.SteamUILanguage), MethodType.Getter)]
+    public static class SteamUtils_SteamUILanguage_Patch
+    {
+        public static bool Prefix(ref string __result)
+        {
+            if (SteamClient.IsValid) return true;
+            __result = "english";
+            return false;
+        }
+    }
+
+    // RVA 0x9556C0, ICF=1
+    [HarmonyPatch(typeof(SteamApps), nameof(SteamApps.IsDlcInstalled), new Type[] { typeof(AppId) })]
+    public static class SteamApps_IsDlcInstalled_Patch
+    {
+        public static bool Prefix(ref bool __result)
+        {
+            if (Core.UnlockAllTracks) { __result = true; return false; }
+            if (!SteamClient.IsValid) { __result = false; return false; }
+            return true;
+        }
+    }
+
+    // RVA 0x598A90, ICF=1 — Steam 미초기화 시 FSForSteam이 Util.RequestApplicationQuit()를 부르는 것을 방지
+    [HarmonyPatch(typeof(FSForSteam), nameof(FSForSteam.InitializeSteamWorks))]
+    public static class FSForSteam_InitializeSteamWorks_Patch
+    {
+        public static bool Prefix(FSForSteam? __instance)
+        {
+            if (!Core.BlockServerUpload || SteamClient.IsValid) return true;
+            if (__instance != null) __instance.isInitialized = true;
+            Core.DebugLog("[OfflineBypass] Steam 미실행 — FSForSteam.InitializeSteamWorks 건너뜀");
+            return false;
+        }
+    }
+
     // RVA 0x7995A0, ICF=1 — swallow Steamworks exceptions when Steam is closed
     [HarmonyPatch(typeof(AchievementModule), nameof(AchievementModule.InitializeModule))]
     public static class AchievementModule_InitializeModule_Patch
     {
-        public static Exception Finalizer(AchievementModule __instance, Exception __exception)
+        public static Exception? Finalizer(AchievementModule? __instance, Exception? __exception)
         {
             if (__exception == null) return null;
             if (__instance != null) __instance.HasInitialized = true;
@@ -692,7 +891,7 @@ public static class OfflineBypass
     [HarmonyPatch(typeof(AchievementModule), nameof(AchievementModule.ContainsAchievement))]
     public static class AchievementModule_ContainsAchievement_Patch
     {
-        public static Exception Finalizer(Exception __exception, ref bool __result)
+        public static Exception? Finalizer(Exception? __exception, ref bool __result)
         {
             if (__exception == null) return null;
             __result = false;
@@ -704,10 +903,10 @@ public static class OfflineBypass
     [HarmonyPatch]
     public static class AchievementModule_UnlockReqeustAchievement_Patch
     {
-        public static MethodBase TargetMethod()
+        public static MethodBase? TargetMethod()
             => PatchResilience.ResolveMethod(typeof(AchievementModule), new[] { typeof(string) }, "UnlockReqeustAchievement", "UnlockRequestAchievement");
 
-        public static Exception Finalizer(Exception __exception) => null;
+        public static Exception? Finalizer(Exception? __exception) => null;
     }
 
     // =========================================================================
@@ -972,7 +1171,7 @@ public static class OfflineBypass
     [HarmonyPatch(typeof(UserAccountModule), nameof(UserAccountModule.LoadFavorites))]
     public static class UserAccountModule_LoadFavorites_Patch
     {
-        public static Exception Finalizer(Exception __exception, ref SXGT_Favorites __result)
+        public static Exception? Finalizer(Exception? __exception, ref SXGT_Favorites __result)
         {
             if (__exception == null && __result != null) return null;
             __result = new SXGT_Favorites();

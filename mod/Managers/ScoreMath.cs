@@ -14,30 +14,38 @@ public static class ScoreMath
     /// <summary>MaxScore 상한. 게임 UI 자릿수와 int 범위(약 21억)를 함께 고려해 10억.</summary>
     public const float MaxScoreLimit = 1_000_000_000f;
 
-    /// <summary>설정값을 쓸 수 있는 범위로: 0 이하·NaN·무한대는 게임 기본(1,000,000), 상한 초과는 상한.</summary>
-    public static float ClampMaxScore(float value, out bool clamped)
+    /// <summary>설정값을 쓸 수 있는 범위로: 0 이하·1 미만·NaN·무한대는 게임 기본(1,000,000), 상한 초과는 상한.</summary>
+    public static double ClampMaxScore(double value, out bool clamped)
     {
         clamped = false;
-        if (!float.IsFinite(value) || value <= 0f) { clamped = !float.IsFinite(value) || value < 0f; return GameMaxScore; }
+        if (!double.IsFinite(value) || value <= 0.0) { clamped = !double.IsFinite(value) || value < 0.0; return GameMaxScore; }
+        if (value < 1.0) { clamped = true; return GameMaxScore; }
         if (value > MaxScoreLimit) { clamped = true; return MaxScoreLimit; }
         return value;
     }
 
+    public static float ClampMaxScore(float value, out bool clamped)
+        => (float)ClampMaxScore((double)value, out clamped);
+
     /// <summary>만점 기준(게임 1,000,000) 점수를 MaxScore 기준으로. 결과는 0..MaxScore(int 범위 안).</summary>
-    public static int Scale(int gameScore, float maxScore)
+    public static int Scale(int gameScore, double maxScore)
     {
-        if (!float.IsFinite(maxScore) || maxScore <= 0f || gameScore <= 0) return 0;
-        double v = Math.Floor(gameScore * (double)maxScore / GameMaxScore);
+        if (!double.IsFinite(maxScore) || maxScore <= 0.0 || gameScore <= 0) return 0;
+        double v = Math.Floor(gameScore * maxScore / GameMaxScore);
         if (!double.IsFinite(v) || v <= 0.0) return 0;
         return (int)Math.Clamp(v, 0.0, int.MaxValue);
     }
 
+    public static int Scale(int gameScore, float maxScore) => Scale(gameScore, (double)maxScore);
+
     /// <summary>만점(BLUESTAR 풀콤보) 점수.</summary>
-    public static int Total(float maxScore)
+    public static int Total(double maxScore)
     {
-        if (!float.IsFinite(maxScore) || maxScore <= 0f) return 0;
-        double v = Math.Floor((double)maxScore);
+        if (!double.IsFinite(maxScore) || maxScore <= 0.0) return 0;
+        double v = Math.Floor(maxScore);
         if (!double.IsFinite(v) || v <= 0.0) return 0;
         return (int)Math.Clamp(v, 0.0, int.MaxValue);
     }
+
+    public static int Total(float maxScore) => Total((double)maxScore);
 }

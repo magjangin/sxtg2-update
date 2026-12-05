@@ -65,11 +65,14 @@ public static class UpdateGuard
         }
     }
 
+    /// <summary>핵심 바이너리 식별 키가 모두 읽혀 신뢰할 수 있는 지문인지.</summary>
+    public static bool HasReliableBinaryFingerprint => BuildFingerprint.HasRequiredBinaryKeys(_current);
+
     /// <summary>소스의 검증 목록에 있는 빌드인지(지문 변경과 무관).</summary>
     private static bool ListVerified => CurrentBuildId != null && VerifiedBuilds.Contains(CurrentBuildId);
 
-    /// <summary>검증 목록에 있고 지문이 그대로이거나, 지난 실행과 지문이 완전히 같고 그 지문에 실기 확인 기록이 있음.</summary>
-    private static bool IsVerified => (ListVerified && !_fingerprintChanged) || _locallyVerified != null;
+    /// <summary>바이너리 지문이 신뢰 가능하고(핵심 키 존재), 검증 목록 일치 또는 이 PC 실기 확인 기록이 있음.</summary>
+    private static bool IsVerified => HasReliableBinaryFingerprint && ((ListVerified && !_fingerprintChanged) || _locallyVerified != null);
 
     public static void Initialize(string gameRoot)
     {
@@ -137,14 +140,22 @@ public static class UpdateGuard
             ["gameAssemblySize"] = gaSize,
             ["unityPlayerSize"] = SizeOf(Path.Combine(gameRoot, "UnityPlayer.dll")),
         };
-        // 메타데이터는 {게임}_Data\il2cpp_data\Metadata\global-metadata.dat. 폴더 이름이 실행 파일 이름에서 오므로 *_Data를 훑는다.
+        // 메타데이터는 {게임}_Data\il2cpp_data\Metadata\global-metadata.dat. MelonEnvironment를 우선 확인하고 없으면 *_Data를 훑는다.
         string? meta = null;
         try
         {
-            foreach (var dataDir in Directory.GetDirectories(gameRoot, "*_Data"))
+            string il2cppMeta = Path.Combine(MelonLoader.Utils.MelonEnvironment.Il2CppDataDirectory, "Metadata", "global-metadata.dat");
+            if (File.Exists(il2cppMeta))
             {
-                string f = Path.Combine(dataDir, "il2cpp_data", "Metadata", "global-metadata.dat");
-                if (File.Exists(f)) { meta = f; break; }
+                meta = il2cppMeta;
+            }
+            else
+            {
+                foreach (var dataDir in Directory.GetDirectories(gameRoot, "*_Data"))
+                {
+                    string f = Path.Combine(dataDir, "il2cpp_data", "Metadata", "global-metadata.dat");
+                    if (File.Exists(f)) { meta = f; break; }
+                }
             }
         }
         catch (Exception ex) { Core.DebugLog($"[UpdateGuard] global-metadata.dat 위치 검색 실패: {ex.Message}"); }
@@ -198,11 +209,14 @@ public static class UpdateGuard
     /// 패치 적용이 끝난 뒤 판정 한 줄을 찍고 이번 지문을 저장한다(PatchResilience.ApplyAllPatches 끝에서 호출).
     /// 지문은 패치가 모두 붙었을 때만 새로 기록한다: 일부가 빠진 상태를 기준으로 삼으면 다음 부팅에서 경고가 사라진다.
     /// </summary>
-    public static void ReportPatchSummary(int applied, int skippedIcf, int skippedPreflight, int failed, int criticalMissing, int fallbackResolved = 0)
+    public static void ReportPatchSummary(
+        int applied, int skippedIcf, int skippedPreflight, int failed, int criticalMissing,
+        int fallbackResolved = 0, int unverifiedLambdas = 0)
     {
         try
         {
             bool allApplied = skippedIcf == 0 && skippedPreflight == 0 && failed == 0;
+            bool reliableFp = HasReliableBinaryFingerprint;
             bool verified = IsVerified;
             string verdict;
             if (criticalMissing > 0)
@@ -212,6 +226,11 @@ public static class UpdateGuard
             else if (fallbackResolved > 0)
                 verdict = $"패치는 전부 붙었지만 {fallbackResolved}개는 업데이트로 바뀐 대상을 대체 해석으로 찾았습니다([Harmony/Resolve] 경고): " +
                           "커스텀 곡 1곡을 결과 화면까지 플레이해 확인하고 해당 [HarmonyPatch]를 새 시그니처로 고치세요";
+            else if (unverifiedLambdas > 0)
+                verdict = $"패치는 전부 붙었지만 람다 {unverifiedLambdas}개는 기계어로 확인하지 못했습니다([LambdaTranslator] 경고): " +
+                          "해당 화면/기능을 실기로 확인하고 필요하면 tools/version_diff/dis.py로 본문을 점검하세요";
+            else if (!reliableFp)
+                verdict = "패치는 전부 붙었지만 게임 바이너리 지문을 충분히 읽지 못했습니다: global-metadata.dat·GameAssembly.dll 접근 권한을 확인하세요";
             else if (ListVerified && !_fingerprintChanged)
                 verdict = "정상 (검증된 빌드, 패치 전부 적용" + (_locallyVerified != null ? $", 이 PC 실기 확인: {_locallyVerified})" : ")");
             else if (_locallyVerified != null)
@@ -220,14 +239,14 @@ public static class UpdateGuard
                 verdict = "패치는 전부 붙었지만 이 빌드의 동작은 검증되지 않았습니다: 커스텀 곡 1곡을 결과 화면까지 플레이해 확인하세요" +
                           (_fingerprintChanged ? $" (달라진 것: {_fingerprintChangeNote})" : "");
 
-            if (criticalMissing > 0 || !allApplied || fallbackResolved > 0 || !verified)
+            if (criticalMissing > 0 || !allApplied || fallbackResolved > 0 || unverifiedLambdas > 0 || !verified)
                 Melon<Core>.Logger.Warning($"{LOG_PREFIX} 업데이트 점검 결과: {verdict}");
             else
                 Melon<Core>.Logger.Msg($"{LOG_PREFIX} 업데이트 점검 결과: {verdict}");
 
             _appliedPatches = applied;
             _canRecordVerifiedPlay = _gameRoot != null && criticalMissing == 0 && allApplied && fallbackResolved == 0
-                && BuildFingerprint.HasRequiredBinaryKeys(_current);
+                && unverifiedLambdas == 0 && reliableFp;
             // ListVerified 빌드에서 메타데이터/로더 등이 바뀌었을 때(_fingerprintChanged)는 실기 플레이 통과 전까지
             // BuildState.txt를 덮어쓰지 않는다. 바로 덮어쓰면 다음 부팅에서 _fingerprintChanged==false가 되어
             // 실기 확인 없이 "검증된 빌드"로 통과해 버린다.
@@ -312,13 +331,15 @@ public static class UpdateGuard
 
     private static void LogBuildVerdict(string gaInfo)
     {
-        if (ListVerified && !_fingerprintChanged)
+        bool reliableFp = HasReliableBinaryFingerprint;
+        if (reliableFp && ListVerified && !_fingerprintChanged)
             Melon<Core>.Logger.Msg($"{LOG_PREFIX} 게임 빌드 {CurrentBuildId} (실기 검증된 빌드, {gaInfo})");
-        else if (_locallyVerified != null)
+        else if (reliableFp && _locallyVerified != null)
             Melon<Core>.Logger.Msg($"{LOG_PREFIX} 게임 빌드 {CurrentBuildId ?? "?"} ({gaInfo}): 검증 목록에는 없지만 이 PC에서 실기 플레이로 확인된 지문 ({_locallyVerified})");
         else
             Melon<Core>.Logger.Warning(
-                $"{LOG_PREFIX} 검증되지 않은 게임 빌드 {CurrentBuildId ?? "?"} ({gaInfo}). " +
+                $"{LOG_PREFIX} 검증되지 않은 게임 빌드 {CurrentBuildId ?? "?"} ({gaInfo}" +
+                (!reliableFp ? ", 바이너리 지문 불완전" : "") + "). " +
                 $"검증된 빌드: {string.Join(", ", VerifiedBuilds)}. " +
                 "커스텀 곡 1곡을 결과 화면까지 플레이하면(게임 내부 예외 없이) 이 PC에 확인으로 기록됩니다. 개발 중이면 tools/version_diff/check_update.ps1로 변경점을 확인하세요.");
     }

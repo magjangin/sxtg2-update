@@ -79,33 +79,40 @@ public static class CustomBga
         public static bool Prefix(BackgroundUIProcessor __instance)
         {
             if (!IsCustomBgaPlayable(__instance)) return true;
-
-            // Same as the original body minus the clip == null early return.
-            __instance._isPlayStarted = true;
-            if (__instance._isReservedPause)
+            try
             {
-                __instance._isReservedPause = false;
-                __instance._reservedDelayTime = Time.time - __instance._reservedPauseTime;
+                // Same as the original body minus the clip == null early return.
+                __instance._isPlayStarted = true;
+                if (__instance._isReservedPause)
+                {
+                    __instance._isReservedPause = false;
+                    __instance._reservedDelayTime = Time.time - __instance._reservedPauseTime;
+                    return false;
+                }
+
+                if (__instance.jacket != null)
+                    __instance.jacket.gameObject.SetActive(false);
+
+                float delay = __instance._reservedDelayTime;
+                var player = __instance.bgaPlayer;
+                int seq = ++_playSeq;
+                if (delay > 0f)
+                {
+                    __instance._reservedDelayTime = 0f;
+                    MelonCoroutines.Start(PlayAfter(player, delay, seq));
+                }
+                else
+                {
+                    player.Play();
+                }
+                Core.DebugLog($"[MediaOverride] 커스텀 BGA 재생: 준비됨={player.isPrepared}, 지연={delay:F2}초");
                 return false;
             }
-
-            if (__instance.jacket != null)
-                __instance.jacket.gameObject.SetActive(false);
-
-            float delay = __instance._reservedDelayTime;
-            var player = __instance.bgaPlayer;
-            int seq = ++_playSeq;
-            if (delay > 0f)
+            catch (Exception ex)
             {
-                __instance._reservedDelayTime = 0f;
-                MelonCoroutines.Start(PlayAfter(player, delay, seq));
+                Melon<Core>.Logger.Warning($"[MediaOverride] 커스텀 BGA 재생 실패(원본 실행으로 폴백): {ex.Message}");
+                return true;
             }
-            else
-            {
-                player.Play();
-            }
-            Core.DebugLog($"[MediaOverride] 커스텀 BGA 재생: 준비됨={player.isPrepared}, 지연={delay:F2}초");
-            return false;
         }
 
         private static System.Collections.IEnumerator PlayAfter(VideoPlayer player, float delay, int seq)
@@ -122,16 +129,23 @@ public static class CustomBga
         public static bool Prefix(BackgroundUIProcessor __instance)
         {
             if (!IsCustomBgaPlayable(__instance)) return true;
-
-            _playSeq++;
-            if (!__instance._isPlayStarted)
+            try
             {
-                __instance._isReservedPause = true;
-                __instance._reservedPauseTime = Time.time;
+                _playSeq++;
+                if (!__instance._isPlayStarted)
+                {
+                    __instance._isReservedPause = true;
+                    __instance._reservedPauseTime = Time.time;
+                    return false;
+                }
+                __instance.bgaPlayer.Pause();
                 return false;
             }
-            __instance.bgaPlayer.Pause();
-            return false;
+            catch (Exception ex)
+            {
+                Melon<Core>.Logger.Warning($"[MediaOverride] 커스텀 BGA 일시정지 실패(원본 실행으로 폴백): {ex.Message}");
+                return true;
+            }
         }
     }
 }

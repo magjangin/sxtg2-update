@@ -1,8 +1,8 @@
 using System;
+using System.Runtime.CompilerServices;
 using MelonLoader;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using Il2Cpp;
 using SixtarGateMod.Managers;
 
 namespace SixtarGateMod.Features;
@@ -22,7 +22,13 @@ public static class KeyViewer
     private static readonly string[] Labels = new string[7];
     private static bool _bound;
 
-    public static void ResetBindings() { _bound = false; _bindAttempts = 0; _frame = 0; }
+    public static void ResetBindings()
+    {
+        _bound = false;
+        _bindAttempts = 0;
+        _frame = 0;
+        Array.Clear(Labels, 0, Labels.Length);
+    }
 
     private static bool _bindingsLogged;
 
@@ -61,21 +67,13 @@ public static class KeyViewer
     {
         try
         {
-            // Renewal play scene: the global InputListenerForUnityNewInputSystem module owns one SixtarInputAction
-            // whose PlayAction map holds the lane bindings for both Solar and Lunar.
-            var renewal = UnityEngine.Object.FindObjectOfType<Il2CppSixtarGate.InputListenerForUnityNewInputSystem>()?._sixtarInputAction;
+            // Renewal play scene: SixtarGlobal.InputListener를 먼저 확인해 씬 전체 FindObjectOfType 비용을 줄인다.
+            var listener = Il2CppSixtarGate.SixtarGlobal.InputListener?.TryCast<Il2CppSixtarGate.InputListenerForUnityNewInputSystem>()
+                        ?? UnityEngine.Object.FindObjectOfType<Il2CppSixtarGate.InputListenerForUnityNewInputSystem>();
+            var renewal = listener?._sixtarInputAction;
             if (renewal != null)
             {
-                InputAction?[] actions =
-                {
-                    renewal.m_PlayAction_LaneLL,
-                    renewal.m_PlayAction_LaneL,
-                    renewal.m_PlayAction_LaneR,
-                    renewal.m_PlayAction_LaneRR,
-                    renewal.m_PlayAction_LaneGate,
-                    renewal.m_PlayAction_LaneLT,
-                    renewal.m_PlayAction_LaneRT,
-                };
+                InputAction?[] actions = ReadSixtarInputActions(renewal);
                 for (int i = 0; i < actions.Length; i++) Labels[i] = Label(actions[i]);
                 _bound = true;
                 Melon<Core>.Logger.Msg($"[KeyViewer] 키 이름: {string.Join(" ", Labels)} (SixtarInputAction)");
@@ -95,6 +93,19 @@ public static class KeyViewer
             _bound = true;
         }
     }
+
+    // NoInlining: 게임 업데이트로 SixtarInputAction의 필드명이 바뀌더라도 TryBindLabels의 catch가 MissingFieldException을 잡도록 격리한다.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static InputAction?[] ReadSixtarInputActions(Il2Cpp.SixtarInputAction renewal) => new InputAction?[]
+    {
+        renewal.m_PlayAction_LaneLL,
+        renewal.m_PlayAction_LaneL,
+        renewal.m_PlayAction_LaneR,
+        renewal.m_PlayAction_LaneRR,
+        renewal.m_PlayAction_LaneGate,
+        renewal.m_PlayAction_LaneLT,
+        renewal.m_PlayAction_LaneRT,
+    };
 
     // 키뷰어는 첫 바인딩만 보여 주므로, 레인마다 걸린 바인딩 전체(" | "로 구분)를 게임 실행당 한 번 남긴다.
     private static void LogBindingsOnce(InputAction?[] actions)

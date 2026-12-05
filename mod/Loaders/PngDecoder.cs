@@ -26,7 +26,7 @@ public static class PngDecoder
     {
         width = height = 0;
         rgba = Array.Empty<byte>();
-        if (file.Length < 33) return false;
+        if (file == null || file.Length < 33) return false;
         for (int i = 0; i < 8; i++) if (file[i] != Signature[i]) return false;
 
         int w = 0, h = 0, colorType = 0;
@@ -72,6 +72,7 @@ public static class PngDecoder
                     Buffer.BlockCopy(file, data, palette, 0, len);
                     break;
                 case ChunkTrns:
+                    if (len > 256) return false;
                     paletteAlpha = new byte[len];
                     Buffer.BlockCopy(file, data, paletteAlpha, 0, len);
                     break;
@@ -199,7 +200,7 @@ public static class PngDecoder
         }
 
         // Halve with a 2x2 box filter until it fits; the largest on-screen jacket is far smaller than 1080p sources.
-        while (maxWidth > 0 && w > maxWidth && w >= 2 && h >= 2)
+        while (maxWidth > 0 && (w > maxWidth || h > maxWidth) && w >= 2 && h >= 2)
         {
             int nw = w / 2, nh = h / 2;
             var half = new byte[nw * nh * 4];

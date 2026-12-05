@@ -28,7 +28,10 @@ public static class CustomMusicSelect
                 var track = __instance.SelectedTrack;
                 if (track == null) return;
                 string? id = track.TrackID;
-                LastCustomTrackId = !string.IsNullOrEmpty(id) && CustomTrackManager.AlbumsByTrackId.ContainsKey(id) ? id : null;
+                bool isCustom = !string.IsNullOrEmpty(id)
+                    && (id.StartsWith("CUSTOM_", StringComparison.OrdinalIgnoreCase)
+                        || CustomTrackManager.AlbumsByTrackId.ContainsKey(id));
+                LastCustomTrackId = isCustom ? id : null;
             }
             catch (Exception ex)
             {
@@ -60,6 +63,7 @@ public static class CustomMusicSelect
                     Core.DebugLog($"[MusicSelect] 마지막 커스텀 곡 위치 복원: '{t.DisplayName}'");
                     return;
                 }
+                LastCustomTrackId = null;
             }
             catch (Exception ex)
             {

@@ -1,7 +1,7 @@
 // 사용: dotnet run --project tools/sigcheck -- [SixtarGateMod.dll] [게임 폴더]
 // 종료 코드: 0 = 시그니처 오류 없음, 1 = 오류(부팅 시 그 패치는 건너뛰어짐), 2 = 실행 실패.
-// TargetMethod가 LambdaTranslator(네이티브 기계어 대조)를 쓰는 클로저 패치는 IL2CPP 런타임 없이 대상을 못 구해
-// "대상 미확인"으로 센다(부팅 시에는 검사됨).
+// LambdaTranslator(네이티브 기계어 대조)로 대상을 고르는 클로저 패치는 CheckTokens·시그니처 대조를 모두 수행하되
+// 네이티브 오프셋/본문 대조는 IL2CPP 런타임에서만 확정되므로 "런타임대조필요"로 별도 표시한다.
 using System.Reflection;
 using HarmonyLib;
 
@@ -34,22 +34,52 @@ var pickChanged = check.DeclaringType!.GetMethod("PickChangedSignature");
 var sameName = check.DeclaringType!.GetMethod("SameNameMethods");
 var checkTokens = asm.GetType("SixtarGateMod.Managers.PatchPreflight")?.GetMethod("CheckTokens");
 var fallbackProp = asm.GetType("SixtarGateMod.Managers.PatchResilience")?.GetProperty("FallbackResolved");
+var unverifiedProp = asm.GetType("SixtarGateMod.Managers.LambdaTranslator")?.GetProperty("UnverifiedCount");
 
 Type[] types;
+bool typeLoadFailed = false;
 try { types = asm.GetTypes(); }
-catch (ReflectionTypeLoadException ex) { types = ex.Types.Where(t => t != null).ToArray()!; }
+catch (ReflectionTypeLoadException ex)
+{
+    typeLoadFailed = true;
+    foreach (var le in ex.LoaderExceptions)
+        if (le != null) Console.Error.WriteLine($"  오류        어셈블리 형식 로드 실패: {le.GetType().Name}: {le.Message}");
+    types = ex.Types.Where(t => t != null).ToArray()!;
+}
 
 const BindingFlags Flags = BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
-int ok = 0, errors = 0, warnings = 0, unresolved = 0, overloaded = 0, changed = 0, resolveFallbacks = 0;
+int ok = 0, errors = typeLoadFailed ? 1 : 0, warnings = 0, runtimeNeeded = 0, overloaded = 0, changed = 0, resolveFallbacks = 0;
 foreach (var t in types.OrderBy(t => t.FullName, StringComparer.Ordinal))
 {
     if (t.GetCustomAttributes(typeof(HarmonyPatch), false).Length == 0) continue;
+    if (checkTokens != null)
+    {
+        try
+        {
+            if (checkTokens.Invoke(null, new object[] { t }) is string tokenErr)
+            {
+                Console.WriteLine($"  오류        {t.Name}: 토큰/멤버 검사 실패 {tokenErr}");
+                errors++;
+                continue;
+            }
+        }
+        catch (Exception ex)
+        {
+            var inner = ex is TargetInvocationException { InnerException: { } ie } ? ie : ex;
+            Console.WriteLine($"  오류        {t.Name}: 토큰/멤버 검사 예외 {inner.GetType().Name}: {inner.Message}");
+            errors++;
+            continue;
+        }
+    }
+
     var targets = new List<MethodBase>();
+    bool needsRuntimeVerify = false;
     var tm = t.GetMethod("TargetMethod", Flags, null, Type.EmptyTypes, null);
     var tms = tm == null ? t.GetMethod("TargetMethods", Flags, null, Type.EmptyTypes, null) : null;
     if (tm != null || tms != null)
     {
         int fbBefore = fallbackProp?.GetValue(null) is int f0 ? f0 : 0;
+        int uvBefore = unverifiedProp?.GetValue(null) is int u0 ? u0 : 0;
         try
         {
             if (tm != null)
@@ -66,8 +96,8 @@ foreach (var t in types.OrderBy(t => t.FullName, StringComparer.Ordinal))
         catch (Exception ex)
         {
             var inner = ex is TargetInvocationException { InnerException: { } ie } ? ie : ex;
-            Console.WriteLine($"  대상 미확인  {t.Name}: {inner.GetType().Name}");
-            unresolved++;
+            Console.WriteLine($"  오류        {t.Name}: TargetMethod 예외 {inner.GetType().Name}: {inner.Message}");
+            errors++;
             continue;
         }
         int fbAfter = fallbackProp?.GetValue(null) is int f1 ? f1 : 0;
@@ -76,6 +106,9 @@ foreach (var t in types.OrderBy(t => t.FullName, StringComparer.Ordinal))
             resolveFallbacks += fbAfter - fbBefore;
             Console.WriteLine($"  대체해석     {t.Name}: ResolveMethod 이름·개수 대체 사용 (+{fbAfter - fbBefore})");
         }
+        int uvAfter = unverifiedProp?.GetValue(null) is int u1 ? u1 : 0;
+        if (uvAfter > uvBefore)
+            needsRuntimeVerify = true;
     }
     else
     {
@@ -85,6 +118,7 @@ foreach (var t in types.OrderBy(t => t.FullName, StringComparer.Ordinal))
             foreach (HarmonyPatch a in t.GetCustomAttributes(typeof(HarmonyPatch), false))
             {
                 var i = a.info;
+                if (i == null) continue;
                 if (i.declaringType != null) decl = i.declaringType;
                 if (!string.IsNullOrEmpty(i.methodName)) name = i.methodName;
                 if (i.methodType.HasValue) kind = i.methodType.Value;
@@ -154,29 +188,49 @@ foreach (var t in types.OrderBy(t => t.FullName, StringComparer.Ordinal))
     }
     foreach (var w in warn) { Console.WriteLine($"  경고        {t.Name}: {w}"); warnings++; }
     if (result != null) { Console.WriteLine($"  오류        {t.Name}: {result}"); errors++; continue; }
-    if (checkTokens != null)
+    if (needsRuntimeVerify)
     {
-        try
-        {
-            if (checkTokens.Invoke(null, new object[] { t }) is string tokenErr)
-            {
-                Console.WriteLine($"  오류        {t.Name}: 토큰/멤버 검사 실패 {tokenErr}");
-                errors++;
-                continue;
-            }
-        }
-        catch (Exception ex)
-        {
-            var inner = ex is TargetInvocationException { InnerException: { } ie } ? ie : ex;
-            Console.WriteLine($"  오류        {t.Name}: 토큰/멤버 검사 예외 {inner.GetType().Name}: {inner.Message}");
-            errors++;
-            continue;
-        }
+        Console.WriteLine($"  런타임대조  {t.Name}: 시그니처·토큰 통과 (네이티브 본문 대조는 IL2CPP 런타임 필요)");
+        runtimeNeeded++;
     }
+    else
+    {
+        ok++;
+    }
+}
+
+// NoteEffects 동적 패치(실행 중 부착/해제)도 동일하게 시그니처·IL 토큰을 검증한다.
+var ac = asm.GetReferencedAssemblies().Select(an => Assembly.Load(an))
+    .FirstOrDefault(a => string.Equals(a.GetName().Name, "Assembly-CSharp", StringComparison.Ordinal));
+var noteObjType = ac?.GetType("Il2CppSixtarGate.Play.NoteObject");
+foreach (var (nestedName, propName) in new[]
+{
+    ("SixtarGateMod.Features.NoteEffects+NoteObject_SetHeadPosition_Patch", "HeadPosition"),
+    ("SixtarGateMod.Features.NoteEffects+NoteObject_SetNoteLength_Patch", "NoteLength"),
+})
+{
+    var pt = asm.GetType(nestedName);
+    var setter = noteObjType != null ? AccessTools.PropertySetter(noteObjType, propName) : null;
+    if (pt == null || setter == null)
+    {
+        Console.WriteLine($"  오류        {nestedName}: 동적 패치 형식 또는 {propName} setter 없음");
+        errors++;
+        continue;
+    }
+    if (checkTokens?.Invoke(null, new object[] { pt }) is string tokErr)
+    {
+        Console.WriteLine($"  오류        {pt.Name}: 토큰/멤버 검사 실패 {tokErr}");
+        errors++;
+        continue;
+    }
+    var dynWarn = new List<string>();
+    var dynRes = (string?)check.Invoke(null, new object[] { pt, new MethodBase[] { setter }, dynWarn });
+    foreach (var w in dynWarn) { Console.WriteLine($"  경고        {pt.Name}: {w}"); warnings++; }
+    if (dynRes != null) { Console.WriteLine($"  오류        {pt.Name}: {dynRes}"); errors++; continue; }
     ok++;
 }
 
-Console.WriteLine($"패치 시그니처 대조: 통과 {ok}, 오류 {errors}, 경고 {warnings}, 대상 미확인(클로저·런타임 필요) {unresolved}, 오버로드로 고름 {overloaded}, 바뀐 시그니처로 고름 {changed}, 이름대체 {resolveFallbacks}");
+Console.WriteLine($"패치 시그니처 대조: 통과 {ok}, 오류 {errors}, 경고 {warnings}, 런타임대조필요 {runtimeNeeded}, 오버로드로 고름 {overloaded}, 바뀐 시그니처로 고름 {changed}, 이름대체 {resolveFallbacks}");
 return errors > 0 ? 1 : 0;
 
 static string FindRepoRoot()

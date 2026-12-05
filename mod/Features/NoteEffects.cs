@@ -29,19 +29,24 @@ public static class NoteEffects
     private static readonly Dictionary<IntPtr, int> NoteLane = new();
     private static readonly Dictionary<IntPtr, Cover> Covers = new();
     private static float _laneScale; // _scrollSpeed * _noteDistanceInterval, refreshed once per frame
+    private static IntPtr _lastNotePtr;
+    private static float _lastNoteFactor = 1f;
     private static System.Random _random = new();
 
     [HarmonyPatch(typeof(StartrailPatternRenderer), nameof(StartrailPatternRenderer.Register))]
     public static class StartrailPatternRenderer_Register_Patch
     {
-        public static void Postfix(StartrailPatternRenderer __instance)
+        public static void Postfix(StartrailPatternRenderer? __instance)
         {
+            if (__instance == null) return;
             ModConfig.ReloadIfChanged();
             // 플레이 준비 시점(노트가 나오기 전)을 함께 쓴다: 커스텀 노트 스프라이트를 이때 올림
             CustomNoteSkin.PrepareForPlay();
             NoteFactor.Clear();
             LaneFactor.Clear();
             NoteLane.Clear();
+            _lastNotePtr = IntPtr.Zero;
+            _lastNoteFactor = 1f;
             RestoreAndClearCovers();
             _random = new System.Random();
 
@@ -87,6 +92,8 @@ public static class NoteEffects
         NoteFactor.Clear();
         LaneFactor.Clear();
         NoteLane.Clear();
+        _lastNotePtr = IntPtr.Zero;
+        _lastNoteFactor = 1f;
         RestoreAndClearCovers();
         _renderer = null;
     }
@@ -130,7 +137,9 @@ public static class NoteEffects
     private static float Factor(NoteObject note, IntPtr notePtr)
     {
         if (!ModConfig.NoteSpeedChaos) return 1f;
+        if (notePtr == _lastNotePtr) return _lastNoteFactor;
         float min = ModConfig.NoteSpeedChaosMin, max = ModConfig.NoteSpeedChaosMax;
+        float result;
 
         if (ModConfig.NoteSpeedChaosPerLane)
         {
@@ -142,14 +151,19 @@ public static class NoteEffects
                 NoteLane[notePtr] = key = parent is not null ? parent.GetInstanceID() : 0;
             }
             if (!LaneFactor.TryGetValue(key, out float f)) LaneFactor[key] = f = Lerp(min, max);
-            return f;
+            result = f;
         }
-
-        // Pooled NoteObjects are reused for other notes: key by the note's tick, not by the object.
-        IntPtr tick = TickPointer(note, notePtr);
-        IntPtr id = tick != IntPtr.Zero ? tick : notePtr;
-        if (!NoteFactor.TryGetValue(id, out float g)) NoteFactor[id] = g = Lerp(min, max);
-        return g;
+        else
+        {
+            // Pooled NoteObjects are reused for other notes: key by the note's tick, not by the object.
+            IntPtr tick = TickPointer(note, notePtr);
+            IntPtr id = tick != IntPtr.Zero ? tick : notePtr;
+            if (!NoteFactor.TryGetValue(id, out float g)) NoteFactor[id] = g = Lerp(min, max);
+            result = g;
+        }
+        _lastNotePtr = notePtr;
+        _lastNoteFactor = result;
+        return result;
     }
 
     // The two NoteObject setter hooks run for every visible note every frame. Each IL2CPP Harmony detour costs a
@@ -192,66 +206,49 @@ public static class NoteEffects
 
         bool attachHead = needHead && !_headPatchActive;
         bool attachLength = needLength && !_lengthPatchActive;
-        if (attachHead || attachLength)
-        {
-            var toCheck = new List<(MethodBase? Target, Type PatchType, string MethodName)>(2);
-            if (attachHead) toCheck.Add((head, typeof(NoteObject_SetHeadPosition_Patch), nameof(NoteObject_SetHeadPosition_Patch.Prefix)));
-            if (attachLength) toCheck.Add((length, typeof(NoteObject_SetNoteLength_Patch), nameof(NoteObject_SetNoteLength_Patch.Prefix)));
-
-            foreach (var (m, _, _) in toCheck)
-            {
-                string reason = "대상 없음";
-                if (m != null && PatchResilience.IsSafeToPatchNow(m, out reason)) continue;
-                if (!_unsafeWarned)
-                {
-                    _unsafeWarned = true;
-                    Melon<Core>.Logger.Warning($"[NoteEffects] 노트 위치 훅을 붙일 수 없어 속도 카오스/히든/페이드를 끔: {reason}");
-                }
-                return;
-            }
-            string? broken = null;
-            foreach (var (m, patchType, _) in toCheck)
-            {
-                broken = PatchPreflight.Check(patchType);
-                if (broken != null) break;
-                var sigWarnings = new List<string>();
-                broken = PatchSignatureCheck.Check(patchType, new MethodBase[] { m! }, sigWarnings);
-                foreach (var w in sigWarnings)
-                    Melon<Core>.Logger.Warning($"[NoteEffects] 시그니처 경고: {w}");
-                if (broken != null) break;
-            }
-            if (broken != null)
-            {
-                if (!_unsafeWarned)
-                {
-                    _unsafeWarned = true;
-                    Melon<Core>.Logger.Error($"[NoteEffects] 사전 검사(JIT·시그니처) 실패로 속도 카오스/히든/페이드를 끔: {broken}");
-                }
-                return;
-            }
-
-            var attachedThisCall = new List<MethodBase>(2);
-            try
-            {
-                foreach (var (m, patchType, methodName) in toCheck)
-                {
-                    harmony.Patch(m, prefix: new HarmonyMethod(patchType, methodName));
-                    attachedThisCall.Add(m!);
-                }
-            }
-            catch
-            {
-                foreach (var m in attachedThisCall)
-                {
-                    try { harmony.Unpatch(m, HarmonyPatchType.Prefix, harmony.Id); }
-                    catch (Exception ex) { Core.DebugLog($"[NoteEffects] 위치 훅 롤백 해제 실패(무시): {ex.Message}"); }
-                }
-                throw;
-            }
-            if (attachHead) _headPatchActive = true;
-            if (attachLength) _lengthPatchActive = true;
-        }
+        if (attachHead)
+            _headPatchActive = TryAttachNotePatch(harmony, head, typeof(NoteObject_SetHeadPosition_Patch), nameof(NoteObject_SetHeadPosition_Patch.Prefix), "HeadPosition");
+        if (attachLength)
+            _lengthPatchActive = TryAttachNotePatch(harmony, length, typeof(NoteObject_SetNoteLength_Patch), nameof(NoteObject_SetNoteLength_Patch.Prefix), "NoteLength");
         Core.DebugLog($"[NoteEffects] NoteObject 위치 훅 상태: Head={_headPatchActive}, Length={_lengthPatchActive}");
+    }
+
+    private static bool TryAttachNotePatch(HarmonyLib.Harmony harmony, MethodBase? target, Type patchType, string methodName, string label)
+    {
+        string reason = "대상 없음";
+        if (target == null || !PatchResilience.IsSafeToPatchNow(target, out reason))
+        {
+            WarnUnsafeOnce($"[NoteEffects] {label} 훅을 붙일 수 없음: {reason}");
+            return false;
+        }
+
+        string? broken = PatchPreflight.Check(patchType);
+        if (broken == null)
+        {
+            var sigWarnings = new List<string>();
+            broken = PatchSignatureCheck.Check(patchType, new MethodBase[] { target }, sigWarnings);
+            foreach (var w in sigWarnings)
+                Melon<Core>.Logger.Warning($"[NoteEffects] 시그니처 경고: {w}");
+        }
+        if (broken != null)
+        {
+            if (!_unsafeWarned)
+            {
+                _unsafeWarned = true;
+                Melon<Core>.Logger.Error($"[NoteEffects] {label} 사전 검사(JIT·시그니처) 실패: {broken}");
+            }
+            return false;
+        }
+
+        harmony.Patch(target, prefix: new HarmonyMethod(patchType, methodName));
+        return true;
+    }
+
+    private static void WarnUnsafeOnce(string msg)
+    {
+        if (_unsafeWarned) return;
+        _unsafeWarned = true;
+        Melon<Core>.Logger.Warning(msg);
     }
 
     public static class NoteObject_SetHeadPosition_Patch

@@ -40,3 +40,8 @@ jobs:
         run: |
           dotnet build tools/version_diff/dumpdiff.csproj --configuration Release -nologo
           dotnet build tools/lambdascan/lambdascan.csproj --configuration Release -nologo
+      - name: Check Python tool syntax
+        shell: bash
+        run: |
+          shopt -s globstar
+          python3 -m py_compile tools/**/*.py

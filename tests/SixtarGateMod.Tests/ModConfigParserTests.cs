@@ -137,4 +137,32 @@ public class ModConfigParserTests
         Assert.Equal("FadeOut=0", reset[4]);
         Assert.Equal("AutoPlay=1", reset[5]);
     }
+
+    [Fact]
+    public void TryParseNumericAndChallengeResetAliases_WorkCorrectly()
+    {
+        var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["BadInt"] = "abc",
+            ["BadDbl"] = "Infinity",
+            ["GoodDbl"] = "123456789",
+            ["autoplay"] = "1",
+        };
+        Assert.False(ModConfigParser.TryParseInt(map, "BadInt", 5, out int iv, out string? iBad));
+        Assert.Equal(5, iv);
+        Assert.Equal("abc", iBad);
+        Assert.False(ModConfigParser.TryParseDouble(map, "BadDbl", 10d, out double dv, out _));
+        Assert.Equal(10d, dv);
+        Assert.True(ModConfigParser.TryParseDouble(map, "GoodDbl", 0d, out double dvOk, out _));
+        Assert.Equal(123456789d, dvOk);
+
+        var reset = ModConfigParser.ResetChallengeLines(new[] { "FadeIn=false", "Hidden=끄기", "FadeOut=off" },
+            new[] { "Hidden", "FadeIn", "FadeOut" }, out bool chg);
+        Assert.False(chg);
+        Assert.Equal(3, reset.Length);
+
+        var migrated = ModConfigParser.BuildMigratedLines("ConfigVersion=6\nAutoPlay=0\n", map, out int kept);
+        Assert.Equal(1, kept);
+        Assert.Contains("AutoPlay=1", migrated);
+    }
 }

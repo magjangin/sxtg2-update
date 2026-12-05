@@ -20,7 +20,11 @@ print('scenes:', ', '.join(f'{i}:{n}' for i, n in names.items()))
 TARGETS = {'ModeItemController', 'MusicSelectItemController', 'PlayStyleSelectItemController', 'StandbyController'}
 
 def rd_str(raw, i):
+    if i < 0 or i + 4 > len(raw):
+        raise ValueError('truncated string length')
     l = struct.unpack_from('<i', raw, i)[0]
+    if l < 0 or i + 4 + l > len(raw):
+        raise ValueError('invalid string length')
     s = raw[i + 4:i + 4 + l].decode('utf-8', 'replace')
     return s, (i + 4 + l + 3) & ~3
 
@@ -46,15 +50,17 @@ for i, s in names.items():
         try:
             p = 28
             _, p = rd_str(raw, p)                       # m_Name
+            if p + 4 > len(raw): continue
             cnt = struct.unpack_from('<i', raw, p)[0]   # ModeSelectViewers list
             if cnt < 0 or cnt > 1000: continue
             p += 4 + 12 * cnt
+            if p > len(raw): continue
             mode, p = rd_str(raw, p)
             target, p = rd_str(raw, p)
             if p >= len(raw): continue
             dev = raw[p]
             fid, gpid = struct.unpack_from('<iq', raw, 0)
-        except struct.error:
+        except (struct.error, ValueError):
             continue
         go = objs.get(gpid) if fid == 0 else None
         gname = go.read().m_Name if go else '?'

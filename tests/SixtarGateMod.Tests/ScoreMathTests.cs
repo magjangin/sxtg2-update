@@ -51,4 +51,12 @@ public class ScoreMathTests
         Assert.Equal(0, ScoreMath.Total(float.NaN));
         Assert.Equal(0, ScoreMath.Total(float.PositiveInfinity));
     }
+
+    [Fact]
+    public void ClampAndScaleDouble_RejectsSubOneAndKeepsLargeTargetPrecision()
+    {
+        Assert.Equal(1_000_000d, ScoreMath.ClampMaxScore(0.5d, out bool clamped));
+        Assert.True(clamped);
+        Assert.Equal(1_000_000_000, ScoreMath.Scale(1_000_000, 1_000_000_000d));
+    }
 }

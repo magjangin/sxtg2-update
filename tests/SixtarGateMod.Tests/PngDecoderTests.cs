@@ -281,4 +281,19 @@ public class PngDecoderTests
         Assert.Equal(10, rgba[0]);
         Assert.Equal(25, rgba[4]);
     }
+
+    [Fact]
+    public void NullInputOversizedTrnsAndWidthDownscale_WorkAsExpected()
+    {
+        Assert.False(PngDecoder.TryDecode(null!, 0, out _, out _, out _));
+
+        var plte = new byte[3 * 2];
+        var bigTrns = new byte[257];
+        Assert.False(PngDecoder.TryDecode(Png(1, 1, 3, new byte[] { 0, 0 }, plte: plte, trns: bigTrns), 0, out _, out _, out _));
+
+        // 4x2 grayscale: width > maxWidth(2) alone triggers downscale to 2x1
+        var raw = new byte[] { 0, 10, 10, 20, 20, 0, 10, 10, 20, 20 };
+        Assert.True(PngDecoder.TryDecode(Png(4, 2, 0, raw), 2, out int w, out int h, out _));
+        Assert.Equal((2, 1), (w, h));
+    }
 }

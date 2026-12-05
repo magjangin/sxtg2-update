@@ -32,9 +32,10 @@ public static class NativeLambdaScan
     }
 
     /// <summary>
-    /// 기본 스캔 길이. 자켓 람다는 0x30바이트, BGA 람다의 대상 필드 로드는 0x39바이트 지점. 첫 int3(0xCC, 함수 끝 패딩)에서 멈춘다.
+    /// 기본 스캔 길이. 자켓 람다는 0x30바이트, BGA 람다(b2=231B)까지 여유 있게 다 담는 256바이트.
+    /// 첫 int3(0xCC) 또는 전방 분기 밖 ret/무조건 jmp에서 멈춘다.
     /// </summary>
-    public const int DefaultScanBytes = 192;
+    public const int DefaultScanBytes = 256;
 
     private const int Rcx = 1;
 
@@ -65,11 +66,18 @@ public static class NativeLambdaScan
         if (ownerPtrOffset > 0) { closure = 1 << Rcx; sawOwner = false; }
         else { owner = 1 << Rcx; sawOwner = true; }
 
+        int maxBranchTarget = 0;
         for (int i = 0; i < code.Length;)
         {
             if (code[i] == 0xCC) break; // 함수 끝 int3 패딩(1바이트 패딩에서도 다음 함수로 넘어가지 않음)
             if (!X64Decoder.TryDecode(code, i, out var ins) || ins.Length <= 0) break;  // 모르는 명령: 추측하지 않음
-            i += ins.Length;
+            int next = i + ins.Length;
+
+            // 전방 분기(jcc rel8/rel32, jmp rel8/rel32) 목적지를 추적해 분기 뒤쪽 ret를 조기 종료로 오판하지 않는다.
+            if (TryGetForwardBranchTarget(code, i, next, out int target) && target > maxBranchTarget)
+                maxBranchTarget = target;
+
+            i = next;
 
             if ((ins.Kind == X64Decoder.Kind.MovLoad64 || ins.Kind == X64Decoder.Kind.MovStore64) && ins.Mod == 3)
             {
@@ -93,6 +101,9 @@ public static class NativeLambdaScan
                 continue;
             }
 
+            if (i > maxBranchTarget && (ins.Kind == X64Decoder.Kind.Ret || ins.Kind == X64Decoder.Kind.Jmp))
+                break;
+
             int clobbered = ins.Writes;
             if (ins.Kind == X64Decoder.Kind.Call) clobbered |= X64Decoder.VolatileRegs;
             closure &= ~clobbered;
@@ -101,23 +112,56 @@ public static class NativeLambdaScan
         return sawOwner ? Result.OwnerOnly : Result.Inconclusive;
     }
 
+    private static bool TryGetForwardBranchTarget(ReadOnlySpan<byte> code, int start, int next, out int target)
+    {
+        target = 0;
+        int len = next - start;
+        if (len == 2 && ((code[start] >= 0x70 && code[start] <= 0x7F) || code[start] == 0xEB))
+        {
+            int rel = (sbyte)code[start + 1];
+            target = next + rel;
+            return rel > 0;
+        }
+        if (len == 5 && code[start] == 0xE9)
+        {
+            int rel = code[start + 1] | (code[start + 2] << 8) | (code[start + 3] << 16) | (code[start + 4] << 24);
+            target = next + rel;
+            return rel > 0;
+        }
+        if (len == 6 && code[start] == 0x0F && code[start + 1] >= 0x80 && code[start + 1] <= 0x8F)
+        {
+            int rel = code[start + 2] | (code[start + 3] << 8) | (code[start + 4] << 16) | (code[start + 5] << 24);
+            target = next + rel;
+            return rel > 0;
+        }
+        return false;
+    }
+
     /// <summary>2026-11-09 ~ 11-11의 방식: 변위가 ownerPtrOffset → targetFieldOffset 순서로 나오면 맞음(레지스터는 안 봄).</summary>
     private static Result ScanLoose(ReadOnlySpan<byte> code, int ownerPtrOffset, int targetFieldOffset)
     {
         bool sawOwner = ownerPtrOffset <= 0;
-        for (int i = 0; i + 3 < code.Length; i++)
+        for (int i = 0; i + 3 < code.Length;)
         {
             byte b = code[i];
             if (b == 0xCC) break;
-            if ((b & 0xF8) != 0x48 || code[i + 1] != 0x8B) continue;
-            byte modRm = code[i + 2];
-            int mod = modRm >> 6;
-            if (mod != 1 && mod != 2) continue;
-            int dispAt = i + 3 + ((modRm & 7) == 4 ? 1 : 0);
-            if (!TryReadDisp(code, dispAt, mod, out int disp)) continue;
 
-            if (!sawOwner && disp == ownerPtrOffset) sawOwner = true;
-            else if (sawOwner && disp == targetFieldOffset) return Result.Hit;
+            int step = X64Decoder.TryDecode(code, i, out var ins) && ins.Length > 0 ? ins.Length : 1;
+            if ((b & 0xF8) == 0x48 && code[i + 1] == 0x8B)
+            {
+                byte modRm = code[i + 2];
+                int mod = modRm >> 6;
+                if (mod == 1 || mod == 2)
+                {
+                    int dispAt = i + 3 + ((modRm & 7) == 4 ? 1 : 0);
+                    if (TryReadDisp(code, dispAt, mod, out int disp))
+                    {
+                        if (!sawOwner && disp == ownerPtrOffset) sawOwner = true;
+                        else if (sawOwner && disp == targetFieldOffset) return Result.Hit;
+                    }
+                }
+            }
+            i += step;
         }
         return sawOwner ? Result.OwnerOnly : Result.Inconclusive;
     }

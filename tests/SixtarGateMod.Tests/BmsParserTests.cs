@@ -267,4 +267,26 @@ public class BmsParserTests
         Assert.Null(BmsParser.ParseBmsFile(missing));
         Assert.Contains(SixtarGateMod.Managers.ModLog.RecordedErrors, m => m.Contains(missing));
     }
+
+    [Fact]
+    public void Parse_NativeChartWithWav03_AndBpm3CharHeader_ComputeExactMaxTime()
+    {
+        var native = BmsParser.Parse(new[]
+        {
+            "#BPM 240",
+            "#00119:0100", // 네이티브 채널 19 -> sxtg2 아님
+            "#00211:0300", // 네이티브에서는 03도 일반 WAV 키이므로 무시되지 않고 MaxTime=2.0에 반영
+        });
+        Assert.Equal(2.0f, native.MaxTime, 3);
+
+        var bpm3 = BmsParser.Parse(new[]
+        {
+            "#WAV001 hit.wav",
+            "#BPM 120",
+            "#BPM00A 240",
+            "#00008:00000A",
+            "#00116:001000", // 전반 1.0s + 후반 0.5s = 1.5s
+        });
+        Assert.Equal(1.5f, bpm3.MaxTime, 3);
+    }
 }

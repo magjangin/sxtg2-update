@@ -50,7 +50,10 @@ public static class RandomNoteSkin
     private static bool _warned;
 
     // Typo-tolerant fallback if GetNoteReferance is renamed to GetNoteReference in a future game update.
-    private static readonly Func<IngameUIRenderer, LaneIndex, NoteObject?> GetNoteRef = BindGetNoteReference();
+    // 정적 생성자 대신 처음 쓸 때 지연 바인딩해 오프라인·부팅 경로 비용을 피한다.
+    private static Func<IngameUIRenderer, LaneIndex, NoteObject?>? _getNoteRef;
+
+    private static Func<IngameUIRenderer, LaneIndex, NoteObject?> GetNoteRef => _getNoteRef ??= BindGetNoteReference();
 
     private static Func<IngameUIRenderer, LaneIndex, NoteObject?> BindGetNoteReference()
     {
@@ -128,7 +131,6 @@ public static class RandomNoteSkin
         InstanceParts.Clear();
         LaneSuffix.Clear();
 
-        _rendererPtr = uiPtr;
         var prefabs = ui.notePackage?.noteObjects;
         if (prefabs == null)
         {
@@ -150,7 +152,11 @@ public static class RandomNoteSkin
             list.Add(SkinOf(prefab));
             names.Add(name);
         }
-        Melon<Core>.Logger.Msg($"{LOG_PREFIX} 노트 프리팹 {names.Count}개: {string.Join(", ", names)}");
+        if (SkinsBySuffix.Count > 0)
+        {
+            _rendererPtr = uiPtr;
+            Melon<Core>.Logger.Msg($"{LOG_PREFIX} 노트 프리팹 {names.Count}개: {string.Join(", ", names)}");
+        }
     }
 
     /// <summary>
@@ -199,11 +205,13 @@ public static class RandomNoteSkin
             // 렌더러·UI 렌더러는 플레이마다 하나: 노트마다 UIRenderer 속성(IL2CPP 호출)을 읽지 않게 렌더러 포인터로 기억
             // Pointer는 GC 핸들 조회(네이티브 호출): 스폰마다 한 번씩만 읽는다
             IntPtr rendererPtr = renderer.Pointer;
-            bool rendererChanged = rendererPtr != _spawnRendererPtr;
+            bool rendererChanged = rendererPtr != _spawnRendererPtr || _ui is null;
             if (rendererChanged)
             {
+                var nextUi = renderer.UIRenderer;
+                if (nextUi is null) return;
                 _spawnRendererPtr = rendererPtr;
-                _ui = renderer.UIRenderer;
+                _ui = nextUi;
             }
             var ui = _ui;
             if (ui is null) return; // 관리 코드 비교(노트마다 IL2CPP 호출 없음): _ui는 플레이마다 새로 읽고 EndPlay에서 비움

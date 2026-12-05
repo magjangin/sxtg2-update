@@ -90,14 +90,20 @@ while ($ni -lt $new.Length) { $diff.Add("=> $($new[$ni])"); $ni++ }
 Write-Host ""
 Write-Host "[1] 메타데이터 비교: 차이 $($diff.Count)줄 (<= 이전에만, => 새 빌드에만)"
 
-# 모드가 훅하는 형식 이름 수집 (typeof(X) / typeof(A.B.X) → 마지막 이름)
+# 모드가 훅하는 형식 이름 수집 (typeof(X) / typeof(A.B.X) → 마지막 이름, 공용 기본형·모드 내부명 제외)
+$ignoreLeaves = [System.Collections.Generic.HashSet[string]]::new([string[]]@(
+    'Core', 'PlayAssist', 'NoteEffects', 'CustomNoteSkin', 'CustomJackets', 'CustomBga',
+    'Action', 'Func', 'Type', 'Object', 'String', 'Boolean', 'Byte', 'Int32', 'Int64',
+    'Single', 'Double', 'IntPtr', 'Exception', 'Delegate', 'Il2CppObjectBase'
+), [System.StringComparer]::Ordinal)
 $hooked = New-Object System.Collections.Generic.HashSet[string]
 $modCsFiles = Get-ChildItem (Join-Path $Repo "mod") -Recurse -Filter *.cs | Where-Object { $_.FullName -notmatch '\\(bin|obj)\\' }
 $newestSrcUtc = [datetime]::MinValue
 foreach ($csf in $modCsFiles) {
     if ($csf.LastWriteTimeUtc -gt $newestSrcUtc) { $newestSrcUtc = $csf.LastWriteTimeUtc }
     foreach ($mm in [regex]::Matches((Get-Content $csf.FullName -Raw), 'typeof\(([\w\.]+)\)')) {
-        [void]$hooked.Add(($mm.Groups[1].Value -split '\.')[-1])
+        $leafName = ($mm.Groups[1].Value -split '\.')[-1]
+        if (-not $ignoreLeaves.Contains($leafName)) { [void]$hooked.Add($leafName) }
     }
 }
 $hits = [System.Collections.Generic.List[string]]::new()
@@ -152,18 +158,29 @@ if (Test-Path $modDll) {
     Write-Host "[5] 패치 인자 ↔ 새 인터롭 시그니처 대조 (tools/sigcheck):"
     $dotnet = (Get-Command dotnet -ErrorAction SilentlyContinue).Source
     if (-not $dotnet) { $dotnet = "C:\Program Files\dotnet\dotnet.EXE" }
+    $sigProj = Join-Path $Repo "tools\sigcheck\sigcheck.csproj"
     $prevEap = $ErrorActionPreference; $ErrorActionPreference = "Continue"
-    try { & $dotnet run --project (Join-Path $Repo "tools\sigcheck\sigcheck.csproj") -c Release -v q "-p:GameDir=$Game" -- $modDll $Game }
-    finally { $ErrorActionPreference = $prevEap }
-    if ($LASTEXITCODE -eq 1) {
-        $stepWarn += "시그니처 불일치(sigcheck 종료 1)"
-        Write-Host "    시그니처가 바뀐 훅이 있습니다. 그 패치는 부팅 시 [Harmony/Signature]로 건너뛰어집니다. 패치 인자를 새 시그니처에 맞추세요."
-    } elseif ($LASTEXITCODE -ne 0) {
-        $stepWarn += "sigcheck 실행 실패($LASTEXITCODE)"
-        Write-Host "    sigcheck 실행 실패(종료 코드 $LASTEXITCODE)."
+    try {
+        $sigBuildOut = & $dotnet build $sigProj -c Release "-p:GameDir=$Game" -nologo 2>&1
+        if ($LASTEXITCODE -ne 0) {
+            $sigBuildOut | ForEach-Object { Write-Host $_ }
+            $stepWarn += "sigcheck 빌드 실패($LASTEXITCODE)"
+            Write-Host "    sigcheck 빌드 실패(종료 코드 $LASTEXITCODE)."
+        } else {
+            & $dotnet run --project $sigProj -c Release --no-build "-p:GameDir=$Game" -- $modDll $Game
+            if ($LASTEXITCODE -eq 1) {
+                $stepWarn += "시그니처 불일치(sigcheck 종료 1)"
+                Write-Host "    시그니처가 바뀐 훅이 있습니다. 그 패치는 부팅 시 [Harmony/Signature]로 건너뛰어집니다. 패치 인자를 새 시그니처에 맞추세요."
+            } elseif ($LASTEXITCODE -ne 0) {
+                $stepWarn += "sigcheck 실행 실패($LASTEXITCODE)"
+                Write-Host "    sigcheck 실행 실패(종료 코드 $LASTEXITCODE)."
+            }
+        }
     }
+    finally { $ErrorActionPreference = $prevEap }
 } else {
     Write-Host "[5] 시그니처 대조 생략: 먼저 dotnet build mod/SixtarGateMod.csproj -c Release"
+    if ($UpdateBaseline) { Write-Warning "Release DLL이 없어 sigcheck를 건너뛰었습니다 — 기준 교체 전 빌드를 확인하세요." }
 }
 
 Write-Host ""
@@ -179,10 +196,17 @@ if ($UpdateBaseline) {
         $oldBak = "$baseline.old"
         Remove-Item $staging, $oldBak -Recurse -Force -ErrorAction SilentlyContinue
         Copy-Item $current $staging -Recurse -Force
-        if (Test-Path $baseline) { Move-Item $baseline $oldBak -Force }
-        Move-Item $staging $baseline -Force
-        Remove-Item $oldBak -Recurse -Force -ErrorAction SilentlyContinue
-        Write-Host "기준 cpp2il_out을 새 출력으로 교체했습니다."
+        try {
+            if (Test-Path $baseline) { Move-Item $baseline $oldBak -Force }
+            Move-Item $staging $baseline -Force
+            Remove-Item $oldBak -Recurse -Force -ErrorAction SilentlyContinue
+            Write-Host "기준 cpp2il_out을 새 출력으로 교체했습니다."
+        } catch {
+            if ((Test-Path $oldBak) -and -not (Test-Path $baseline)) {
+                Move-Item $oldBak $baseline -Force -ErrorAction SilentlyContinue
+            }
+            throw
+        }
     }
 }
 if ($stepWarn.Count -gt 0) { exit 1 }

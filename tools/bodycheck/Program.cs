@@ -77,6 +77,8 @@ internal static class Program
             else if (repo == null) repo = args[i];
             else throw new ArgumentException("예상치 못한 인자: " + args[i]);
         }
+        if (selfTest && interop != null)
+            throw new ArgumentException("--interop와 --self-test는 함께 쓸 수 없습니다.");
         repo ??= FindRepoRoot();
         string modDir = Path.Combine(repo, "mod");
         if (!Directory.Exists(modDir)) throw new DirectoryNotFoundException("mod 폴더 없음: " + modDir);
@@ -176,7 +178,7 @@ internal static class Program
         for (int v = 5; v <= major; v++) symbols.Add($"NET{v}_0_OR_GREATER");
         symbols.Add("NETCOREAPP3_1_OR_GREATER");
 
-        var parse = new CSharpParseOptions(LanguageVersion.Latest, preprocessorSymbols: symbols);
+        var parse = new CSharpParseOptions(LanguageVersion.CSharp12, preprocessorSymbols: symbols);
         var trees = sources.Select(s => CSharpSyntaxTree.ParseText(s.Text, parse, s.Path)).ToList();
         var refs = refPack.Concat(thirdParty).Select(p => (MetadataReference)MetadataReference.CreateFromFile(p)).ToList();
         var options = new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary,

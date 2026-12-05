@@ -53,7 +53,13 @@ public static class HwaStamp
     {
         var root = new DirectoryInfo(hwaFolder);
         var dirs = SortedSubDirs(root);
-        long acc = Begin(FoldFiles(root.EnumerateFiles()), dirs.Length);
+        long rootFold;
+        try { rootFold = FoldFiles(root.EnumerateFiles()); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            rootFold = FoldFiles(Array.Empty<FileInfo>());
+        }
+        long acc = Begin(rootFold, dirs.Length);
         foreach (var dir in dirs)
         {
             long fold;

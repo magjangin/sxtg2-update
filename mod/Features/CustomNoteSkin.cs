@@ -23,12 +23,17 @@ namespace SixtarGateMod.Features;
 public static class CustomNoteSkin
 {
     private const string LOG_PREFIX = "[CustomNoteSkin]";
+    private sealed record ColorSprites(Sprite? Head, Sprite? Tail, Sprite? Hold);
+
     private static readonly Dictionary<string, Sprite> Sprites = new(StringComparer.OrdinalIgnoreCase);
     private static readonly HashSet<IntPtr> Skinned = new();
+    private static ColorSprites _blueSprites = new(null, null, null);
+    private static ColorSprites _redSprites = new(null, null, null);
+    private static ColorSprites _gateSprites = new(null, null, null);
     public static string FolderPath { get; private set; } = "";
 
     /// <summary>작업 스레드에서 해독한 PNG(실패하면 Rgba null → 메인 스레드에서 LoadImage로 다시).</summary>
-    private sealed record Decoded(string Name, string Path, int Width, int Height, byte[]? Rgba);
+    private sealed record Decoded(string Name, string Path, int Width, int Height, byte[]? Rgba, bool IoError);
     private static System.Threading.Tasks.Task<List<Decoded>>? _decode;
     private static bool _loaded;
 
@@ -74,15 +79,17 @@ public static class CustomNoteSkin
         {
             byte[]? rgba = null;
             int w = 0, h = 0;
+            bool ioError = false;
             try
             {
                 if (PngDecoder.TryDecode(File.ReadAllBytes(file), 0, out w, out h, out var pixels)) rgba = pixels;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
+                ioError = true;
                 // 작업 스레드라 여기서 로그를 남기지 않는다: Rgba가 null이면 메인 스레드가 LoadImage로 다시 읽고, 거기서도 실패하면 보고한다.
             }
-            list.Add(new Decoded(Path.GetFileNameWithoutExtension(file), file, w, h, rgba));
+            list.Add(new Decoded(Path.GetFileNameWithoutExtension(file), file, w, h, rgba, ioError));
         }
         return list;
     }
@@ -115,16 +122,22 @@ public static class CustomNoteSkin
         }
     }
 
-    private static void ClearLoadedSprites()
+    private static void DestroySpriteDict(Dictionary<string, Sprite> dict)
     {
-        foreach (var s in Sprites.Values)
+        foreach (var s in dict.Values)
         {
             if (s == null) continue;
             var t = s.texture;
             UnityEngine.Object.Destroy(s);
             if (t != null) UnityEngine.Object.Destroy(t);
         }
-        Sprites.Clear();
+        dict.Clear();
+    }
+
+    private static void ClearLoadedSprites()
+    {
+        DestroySpriteDict(Sprites);
+        _blueSprites = _redSprites = _gateSprites = new ColorSprites(null, null, null);
     }
 
     private static bool EnsureLoaded() => EnsureLoadedCore(forceReload: false, out _);
@@ -166,8 +179,9 @@ public static class CustomNoteSkin
             ioSucceeded = false;
             return Sprites.Count > 0;
         }
-        _loaded = true;
-        if (forceReload) ClearLoadedSprites();
+
+        var nextSprites = new Dictionary<string, Sprite>(StringComparer.OrdinalIgnoreCase);
+        bool anyFailed = false;
         try
         {
             foreach (var d in items)
@@ -180,14 +194,33 @@ public static class CustomNoteSkin
                     if (sprite == null) UnityEngine.Object.Destroy(tex);
                 }
                 sprite ??= MediaOverrideManager.LoadSpriteFromFile(d.Path);
-                if (sprite != null) Sprites[d.Name] = sprite;
+                if (sprite != null) nextSprites[d.Name] = sprite;
+                else if (d.IoError) anyFailed = true;
             }
-            Melon<Core>.Logger.Msg($"{LOG_PREFIX} {FolderPath}에서 스프라이트 {Sprites.Count}개 로드: {string.Join(", ", Sprites.Keys)}");
         }
         catch (Exception ex)
         {
+            DestroySpriteDict(nextSprites);
+            ioSucceeded = false;
             Melon<Core>.Logger.Error($"{LOG_PREFIX} CustomNotes 로드 실패: {ex.GetBaseException().Message}");
+            return Sprites.Count > 0;
         }
+
+        // 일시적인 파일 읽기 실패로 기존 정상 스킨이 날아가거나 스탬프가 앞서 나가지 않게 한다.
+        if (anyFailed && Sprites.Count > 0)
+        {
+            DestroySpriteDict(nextSprites);
+            ioSucceeded = false;
+            Melon<Core>.Logger.Warning($"{LOG_PREFIX} CustomNotes 파일 일부 읽기 실패 — 기존 스킨을 유지합니다.");
+            return true;
+        }
+
+        if (forceReload || Sprites.Count > 0) ClearLoadedSprites();
+        foreach (var kv in nextSprites) Sprites[kv.Key] = kv.Value;
+        RebuildColorGroups();
+        _loaded = true;
+        ioSucceeded = !anyFailed;
+        Melon<Core>.Logger.Msg($"{LOG_PREFIX} {FolderPath}에서 스프라이트 {Sprites.Count}개 로드: {string.Join(", ", Sprites.Keys)}");
         return Sprites.Count > 0;
     }
 
@@ -195,11 +228,20 @@ public static class CustomNoteSkin
 
     private static Sprite? Get(string name) => Sprites.TryGetValue(name, out var s) ? s : null;
 
-    // LaneIndex: LL 0, L 1, R 2, RR 3, Gate 4, LT 5, RT 6.
-    private static string ColorOf(int lane) => lane switch { 5 or 6 => "Red", 4 => "Gate", _ => "Blue" };
+    private static ColorSprites ResolveColorGroup(string color) => new(
+        Get(color) ?? (color == "Gate" ? Get("Blue") : null),
+        Get(color + "Tail") ?? Get("Tail" + color) ?? Get("Tail"),
+        Get(color + "Hold") ?? Get("Hold" + color) ?? Get("Hold"));
 
-    private static Sprite? HeadSprite(string color) => Get(color) ?? (color == "Gate" ? Get("Blue") : null);
-    private static Sprite? PartSprite(string color, string part) => Get(color + part) ?? Get(part + color) ?? Get(part);
+    private static void RebuildColorGroups()
+    {
+        _blueSprites = ResolveColorGroup("Blue");
+        _redSprites = ResolveColorGroup("Red");
+        _gateSprites = ResolveColorGroup("Gate");
+    }
+
+    // LaneIndex: LL 0, L 1, R 2, RR 3, Gate 4, LT 5, RT 6.
+    private static ColorSprites GroupOf(int lane) => lane switch { 5 or 6 => _redSprites, 4 => _gateSprites, _ => _blueSprites };
 
     /// <summary>
     /// 노트 스폰 훅 하나로 커스텀 PNG 스킨과 랜덤 스킨을 함께 처리한다. 전에는 두 기능이 같은 대상
@@ -229,12 +271,11 @@ public static class CustomNoteSkin
 
         try
         {
-            string color = ColorOf((int)index);
-            Apply(note.headImage, HeadSprite(color));
-            Apply(note.tailImage, PartSprite(color, "Tail"));
-            var hold = PartSprite(color, "Hold");
-            Apply(note.bodyImage, hold);
-            Apply(note.holdImage, hold);
+            var sprites = GroupOf((int)index);
+            Apply(note.headImage, sprites.Head);
+            Apply(note.tailImage, sprites.Tail);
+            Apply(note.bodyImage, sprites.Hold);
+            Apply(note.holdImage, sprites.Hold);
             if (Skinned.Count == 1)
                 Melon<Core>.Logger.Msg($"{LOG_PREFIX} 노트에 커스텀 스프라이트 적용 시작 (첫 노트: 레인 {index}, '{note.gameObject.name}')");
         }

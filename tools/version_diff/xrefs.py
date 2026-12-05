@@ -83,7 +83,11 @@ for sec in ex:
     for p, dst in zip(cand[hit2], dst2[hit2]):
         users.setdefault(meta[int(dst)], set()).add(owner(int(p) + t0))
 
-own = lambda n: cls_match(n) or meta_match(n)
+def owner_type_match(n):
+    cls_part = n.split("$$", 1)[0]
+    return any(cls_part == c or cls_part.endswith("." + c) or cls_part.startswith(c + ".") for c in classes)
+
+own = lambda n: cls_match(n) or owner_type_match(n)
 print("== 직접 호출 (대상 메서드 <- 호출자, 같은 클래스 안 호출 제외)")
 for t in sorted(callers):
     ext = sorted(x for x in callers[t] if not own(x))

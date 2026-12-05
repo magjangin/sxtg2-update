@@ -112,4 +112,17 @@ public class NativeLambdaScanTests
         Assert.Equal(NativeLambdaScan.Result.Hit, NativeLambdaScan.Scan(strictCode, 0x120, 0x240, trackRegisters: true));
         Assert.Equal(NativeLambdaScan.Result.Hit, NativeLambdaScan.Scan(strictCode, 0x120, 0x240, trackRegisters: false));
     }
+
+    [Fact]
+    public void Scan_ForwardBranchContinuesPastEarlyRet_ToFindTarget()
+    {
+        // jz +5 (74 05) -> mov [rcx+0x18] (after ret):
+        // 0: 74 05 (jz +5 -> offset 7)
+        // 2: 48 8B 49 18 (mov rcx, [rcx+0x18])
+        // 6: C3 (ret) -- inside forward branch span [0..7], so ScanStrict continues!
+        // 7: 48 8B 49 30 (mov rcx, [rcx+0x30])
+        // 11: C3
+        byte[] code = { 0x74, 0x05, 0x48, 0x8B, 0x49, 0x18, 0xC3, 0x48, 0x8B, 0x49, 0x30, 0xC3 };
+        Assert.Equal(NativeLambdaScan.Result.Hit, NativeLambdaScan.Scan(code, 0x18, 0x30, trackRegisters: true));
+    }
 }

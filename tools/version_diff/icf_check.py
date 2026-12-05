@@ -55,6 +55,10 @@ def main() -> int:
             if m:
                 rows.append((m.group(1), m.group(2), int(m.group(3), 16), int(m.group(4) or 1)))
 
+    if not rows:
+        print("훅 표 행을 찾지 못함", file=sys.stderr)
+        return 2
+
     worse = missing = regular_missing = moved = 0
     for type_name, method, old_rva, expected_icf in rows:
         bare = il2cpp_method_name(re.sub(r"\(.*\)$", "", method))  # 오버로드 표기 제거 + 람다명 변환

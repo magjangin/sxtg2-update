@@ -2,6 +2,7 @@ using System;
 using HarmonyLib;
 using Il2Cpp;
 using Il2CppSixtarGate;
+using Il2CppSteamworks;
 
 namespace SixtarGateMod.Features;
 
@@ -25,6 +26,48 @@ public static class Unlock
 
     [HarmonyPatch(typeof(ItemProvideModule), nameof(ItemProvideModule.IsOwned), new Type[] { typeof(string) })]
     public static class ItemProvideModule_IsOwned_Patch { public static bool Prefix(ref bool __result) => Unlocked(ref __result); }
+
+    // OfflineBypass가 빈 해금 목록을 주므로 "U" 외 CollectableType 아이템도 Owned 상태로 보정한다.
+    // (SixtarItemData.get_IsOwned는 ICF=6이므로 패치 금지 — GetItems Postfix에서 직접 IsOwned 설정)
+    // RVA 0x7B6C10, ICF=1
+    [HarmonyPatch(typeof(ItemProvideModule), nameof(ItemProvideModule.GetItems), new Type[] { typeof(string) })]
+    public static class ItemProvideModule_GetItems_Patch
+    {
+        public static void Postfix(Il2CppSystem.Collections.Generic.List<ISixtarItem>? __result)
+        {
+            if (!Core.UnlockAllTracks || __result == null) return;
+            for (int i = 0; i < __result.Count; i++)
+            {
+                var data = __result[i]?.TryCast<ItemProvideModule.SixtarItemData>();
+                if (data != null && !data.IsOwned)
+                    data.IsOwned = true;
+            }
+        }
+    }
+
+    // RVA 0x7F58A0, ICF=1 — OfflineBypass 빈 해금 목록으로 숨김 곡이 전부 가려지는 것을 방지
+    [HarmonyPatch(typeof(TrackLoader), nameof(TrackLoader.FindHideTracks), new Type[] { typeof(Il2CppSystem.Collections.Generic.List<string>) })]
+    public static class TrackLoader_FindHideTracks_Patch
+    {
+        public static bool Prefix(TrackLoader? __instance)
+        {
+            if (!Core.UnlockAllTracks) return true;
+            __instance?.HideTracks?.Clear();
+            return false;
+        }
+    }
+
+    // RVA 0x595520, ICF=1 — Steam 미초기화 시 Util.RequestApplicationQuit() 호출 및 SteamApps 우회 방지
+    [HarmonyPatch(typeof(ContentsCheckerForSteam), nameof(ContentsCheckerForSteam.IsContentOwned), new Type[] { typeof(int) })]
+    public static class ContentsCheckerForSteam_IsContentOwned_Patch
+    {
+        public static bool Prefix(ref bool __result)
+        {
+            if (Core.UnlockAllTracks) { __result = true; return false; }
+            if (!SteamClient.IsValid) { __result = false; return false; }
+            return true;
+        }
+    }
 
     [HarmonyPatch(typeof(Il2Cpp.TrackData), nameof(Il2Cpp.TrackData.IsOwned))]
     public static class Global_TrackData_IsOwned_Patch { public static bool Prefix(ref bool __result) => Unlocked(ref __result); }

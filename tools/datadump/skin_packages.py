@@ -11,23 +11,31 @@ if len(sys.argv) < 2:
 env = UnityPy.load(sys.argv[1])
 objs = {o.path_id: o for o in env.objects}
 
-def go_name(pid):
+def go_name(pid, seen=None):
+    if seen is None:
+        seen = set()
+    if pid in seen:
+        return None
+    seen.add(pid)
     o = objs.get(pid)
     if o is None: return None
     if o.type.name == 'GameObject':
         return o.read().m_Name
     if o.type.name == 'MonoBehaviour':
         raw = o.get_raw_data()
+        if len(raw) < 12: return None
         fid, gpid = struct.unpack_from('<iq', raw, 0)  # m_GameObject PPtr
-        return go_name(gpid)
+        return go_name(gpid, seen) if fid == 0 else None
     return None
 
 for o in env.objects:
     if o.type.name != 'MonoBehaviour': continue
     raw = o.get_raw_data()
+    if len(raw) < 32: continue
     # MonoBehaviour: m_GameObject(12) m_Enabled(1+3 pad) m_Script(12) m_Name(string)
     try:
         n = struct.unpack_from('<i', raw, 28)[0]
+        if n < 0 or 32 + n > len(raw): continue
         name = raw[32:32 + n].decode('utf-8')
     except Exception:
         continue

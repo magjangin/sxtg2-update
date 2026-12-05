@@ -15,7 +15,7 @@ using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using SixtarGateMod.Managers;
 using SixtarGateMod.Features;
 
-[assembly: MelonInfo(typeof(SixtarGateMod.Core), "SixtarGateMod", "2.5.1", "화영왕 (Hwa-young-wang)")]
+[assembly: MelonInfo(typeof(SixtarGateMod.Core), "SixtarGateMod", "2.6.0", "화영왕 (Hwa-young-wang)")]
 [assembly: MelonGame("Lyrebird Studio", "Sixtar Gate STARTRAIL")]
 // OnInitializeMelon calls PatchAll itself; without this MelonLoader auto-patches too and every hook runs twice.
 [assembly: HarmonyDontPatchAll]
@@ -135,7 +135,12 @@ public class Core : MelonMod
 
     // sxtg2 overlays (judgment bar, key viewer). IMGUI drawing is stripped from this game build
     // ("Method unstripping failed"), so they draw on a pooled uGUI canvas once per frame instead of OnGUI.
-    private bool _overlayErrorLogged;
+    private bool _noteEffectsErrorLogged;
+    private bool _marathonUpdateErrorLogged;
+    private bool _keyViewerErrorLogged;
+    private bool _judgmentBarErrorLogged;
+    private bool _marathonDrawErrorLogged;
+    private bool _overlaySetupErrorLogged;
     private bool _inRenewalPlay;
     private bool _overlayIdle;
 
@@ -152,7 +157,10 @@ public class Core : MelonMod
             bool leavingCustomFlow = leavingToMenu
                 || sName.IndexOf("MusicSelect", StringComparison.OrdinalIgnoreCase) >= 0
                 || sName.IndexOf("OuterSpace", StringComparison.OrdinalIgnoreCase) >= 0
-                || sName.IndexOf("Adventure", StringComparison.OrdinalIgnoreCase) >= 0;
+                || sName.IndexOf("Adventure", StringComparison.OrdinalIgnoreCase) >= 0
+                || sName.IndexOf("LicenseTest", StringComparison.OrdinalIgnoreCase) >= 0
+                || sName.IndexOf("UnitySession", StringComparison.OrdinalIgnoreCase) >= 0
+                || sName.IndexOf("StaffRoll", StringComparison.OrdinalIgnoreCase) >= 0;
             bool definiteBoundary = leavingCustomFlow
                 || string.Equals(sName, "Result", StringComparison.OrdinalIgnoreCase)
                 || sName.IndexOf("PlayLoading", StringComparison.OrdinalIgnoreCase) >= 0;
@@ -163,9 +171,10 @@ public class Core : MelonMod
                 CustomTrackManager.CurrentSelectedAlbum = null;
             }
         }
-        else if (PlayAssist.IsPlaying)
+        else
         {
-            // 같은 Renewal_Play를 바로 재로드한 경우 이전 판정 세션 잔여 상태를 정리한다.
+            // Retry/FastRestart(Renewal_Play -> Loading -> Renewal_Play)는 Loading에서 CurrentJudge=null이라
+            // PlayAssist.IsPlaying==false라도 _currentJudgePtr가 남아 있어 Boehm GC 주소 재사용 시 EnsureSession을 건너뛸 수 있다.
             PlayAssist.EndPlay(resetSessionPointer: true);
         }
         if (sName.IndexOf("MusicSelect", StringComparison.OrdinalIgnoreCase) < 0)
@@ -181,42 +190,82 @@ public class Core : MelonMod
     {
         // Also check PlayAssist.IsPlaying so overlays keep working if a future update renames the play scene.
         if (!_inRenewalPlay && !PlayAssist.IsPlaying && !CustomMarathon.IsShowingResultBanner) return;
-        try
+
+        try { NoteEffects.OnFrame(); }
+        catch (Exception ex) { LogOnce(ref _noteEffectsErrorLogged, "[NoteEffects] 프레임 처리 오류", ex); }
+
+        bool showingBanner = CustomMarathon.IsShowingResultBanner;
+        bool playOverlay = PlayAssist.IsPlaying && !PauseWatch.IsPaused
+            && (ModConfig.EnableJudgmentBar || ModConfig.EnableKeyViewer);
+        float now = (showingBanner || (playOverlay && ModConfig.EnableJudgmentBar)) ? Time.time : 0f;
+
+        // 마라톤 Esc 중단·자동 진행은 오버레이 캔버스 성공 여부와 무관하게 동작해야 하며,
+        // 자동 진행 시 GotoMusicSelect()가 Overlay.Begin()~End() 중간에 끼어들지 않도록 먼저 실행한다.
+        if (showingBanner)
         {
-            NoteEffects.OnFrame();
-            bool showingBanner = CustomMarathon.IsShowingResultBanner;
-            bool playOverlay = PlayAssist.IsPlaying && !PauseWatch.IsPaused
-                && (ModConfig.EnableJudgmentBar || ModConfig.EnableKeyViewer);
-            float now = (showingBanner || (playOverlay && ModConfig.EnableJudgmentBar)) ? Time.time : 0f;
-            // 마라톤 Esc 중단·자동 진행은 오버레이 캔버스 성공 여부와 무관하게 동작해야 하며,
-            // 자동 진행 시 GotoMusicSelect()가 Overlay.Begin()~End() 중간에 끼어들지 않도록 먼저 실행한다.
-            if (showingBanner)
+            try
             {
                 CustomMarathon.Update(now);
                 showingBanner = CustomMarathon.IsShowingResultBanner;
             }
-            // 판정바·키뷰어를 둘 다 끄고 마라톤 배너도 없으면 그릴 것이 없다: 캔버스 생성과 매 프레임
-            // 화면 크기·배율 조회(IL2CPP 호출 3번)를 건너뛰고, 전에 그린 것만 한 번 숨긴다.
-            // 일시정지 메뉴가 열려 있으면 판정바·키뷰어를 숨긴다(메뉴를 가림).
-            if (!playOverlay && !showingBanner)
+            catch (Exception ex) { LogOnce(ref _marathonUpdateErrorLogged, "[CustomMarathon] 업데이트 오류", ex); }
+        }
+
+        // 판정바·키뷰어를 둘 다 끄고 마라톤 배너도 없으면 그릴 것이 없다: 캔버스 생성과 매 프레임
+        // 화면 크기·배율 조회(IL2CPP 호출 3번)를 건너뛰고, 전에 그린 것만 한 번 숨긴다.
+        // 일시정지 메뉴가 열려 있으면 판정바·키뷰어를 숨긴다(메뉴를 가림).
+        if (!playOverlay && !showingBanner)
+        {
+            if (!_overlayIdle)
             {
-                if (!_overlayIdle) { Overlay.HideAll(); _overlayIdle = true; }
-                return;
+                try { Overlay.HideAll(); }
+                catch (Exception ex) { LogOnce(ref _overlaySetupErrorLogged, "[Overlay] 숨기기 오류", ex); }
+                _overlayIdle = true;
             }
-            _overlayIdle = false;
-            if (!Overlay.Begin()) return;
+            return;
+        }
+        _overlayIdle = false;
+
+        bool begun = false;
+        try
+        {
+            begun = Overlay.Begin();
+            if (!begun) return;
+
             // KeyViewer(고정 35 Image 풀)를 먼저 그려 JudgmentBar 틱 추가/만료가 풀 인덱스를 밀어 캐시를 무효화하지 않게 한다.
-            KeyViewer.Draw();
-            JudgmentBar.Draw(now);
-            CustomMarathon.Draw(now);
-            Overlay.End();
+            try { KeyViewer.Draw(); }
+            catch (Exception ex) { LogOnce(ref _keyViewerErrorLogged, "[KeyViewer] 그리기 오류", ex); }
+
+            try { JudgmentBar.Draw(now); }
+            catch (Exception ex) { LogOnce(ref _judgmentBarErrorLogged, "[JudgmentBar] 그리기 오류", ex); }
+
+            try { CustomMarathon.Draw(now); }
+            catch (Exception ex) { LogOnce(ref _marathonDrawErrorLogged, "[CustomMarathon] 배너 그리기 오류", ex); }
         }
         catch (Exception ex)
         {
-            if (_overlayErrorLogged) return;
-            _overlayErrorLogged = true;
-            LoggerInstance.Warning($"[Overlay] 그리기 오류 (이후 같은 오류는 생략): {ex}");
+            Overlay.ForceRecheck();
+            LogOnce(ref _overlaySetupErrorLogged, "[Overlay] 그리기 오류", ex);
         }
+        finally
+        {
+            if (begun)
+            {
+                try { Overlay.End(); }
+                catch (Exception ex)
+                {
+                    Overlay.ForceRecheck();
+                    LogOnce(ref _overlaySetupErrorLogged, "[Overlay] End 오류", ex);
+                }
+            }
+        }
+    }
+
+    private void LogOnce(ref bool logged, string label, Exception ex)
+    {
+        if (logged) return;
+        logged = true;
+        LoggerInstance.Warning($"{label} (이후 같은 오류는 생략): {ex}");
     }
 
     #region --- Dedicated CUSTOM Category & Custom 1-Note Chart Injection ---
@@ -602,9 +651,9 @@ public class Core : MelonMod
 
         // Runs every frame of every play: bail out before touching the IL2CPP properties when not a custom song
         // or once the current FinishProcessor instance has already been verified for this song length.
-        public static void Prefix(FinishProcessor __instance)
+        public static void Prefix(FinishProcessor? __instance)
         {
-            if (!IsCustomTrackActive) return;
+            if (__instance == null || !IsCustomTrackActive) return;
             float length = CustomSongLength();
             if (length <= 0f) return;
 

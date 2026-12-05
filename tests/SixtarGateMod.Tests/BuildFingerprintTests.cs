@@ -185,4 +185,15 @@ public class BuildFingerprintTests
         Assert.False(BuildFingerprint.HasRequiredBinaryKeys(missingKey));
         Assert.False(BuildFingerprint.HasRequiredBinaryKeys(null));
     }
+
+    [Fact]
+    public void VerifiedPlayTracker_CountsExceptionsDuringPlayLoading()
+    {
+        var tracker = new VerifiedPlayTracker();
+        Assert.Equal(PlayCheck.None, tracker.OnScene("PlayLoading", true, 1, out _));
+        Assert.Equal(PlayCheck.None, tracker.OnScene("Renewal_Play", true, 2, out _));
+        var res = tracker.OnScene("Result", true, 2, out int during);
+        Assert.Equal(PlayCheck.ExceptionsDuring, res);
+        Assert.Equal(1, during);
+    }
 }

@@ -58,7 +58,14 @@ public static class SxtgBmsConverter
                 output.Append(key[0] == '0' ? key.Slice(1) : key);
                 output.Append(line.Slice(7)).Append('\n');
             }
-            else if (!TryParseDataSpan(line, out int ch, out var data, out _) || ch == 2 || data.Length < 3 || data.Length % 3 != 0)
+            else if (TryParseExtendedBpm3(line, out var bpmKey, out int headerRestAt))
+            {
+                output.Append("#BPM");
+                output.Append(bpmKey[0] == '0' ? bpmKey.Slice(1) : bpmKey);
+                output.Append(line.Slice(headerRestAt)).Append('\n');
+            }
+            else if (!TryParseDataSpan(line, out int ch, out var data, out _) || ch == 2 || data.Length < 3 || data.Length % 3 != 0
+                || (ch == 3 && !AllThreeCharTokensStartWithZero(data)))
             {
                 output.Append(raw).Append('\n');
             }
@@ -78,6 +85,25 @@ public static class SxtgBmsConverter
             if (!hasMore) break;
         }
         return output.ToString();
+    }
+
+    private static bool TryParseExtendedBpm3(ReadOnlySpan<char> line, out ReadOnlySpan<char> key, out int restAt)
+    {
+        key = ReadOnlySpan<char>.Empty;
+        restAt = 0;
+        if (line.Length < 8 || !line.StartsWith("#BPM", StringComparison.OrdinalIgnoreCase)) return false;
+        if (!IsAsciiAlphaNum(line[4]) || !IsAsciiAlphaNum(line[5]) || !IsAsciiAlphaNum(line[6])) return false;
+        if (!char.IsWhiteSpace(line[7])) return false;
+        key = line.Slice(4, 3);
+        restAt = 7;
+        return true;
+    }
+
+    private static bool AllThreeCharTokensStartWithZero(ReadOnlySpan<char> data)
+    {
+        for (int i = 0; i + 3 <= data.Length; i += 3)
+            if (data[i] != '0') return false;
+        return data.Length >= 3;
     }
 
     private static bool HasThreeCharWavHeader(string content)
@@ -130,7 +156,7 @@ public static class SxtgBmsConverter
                 if (ch == 19 || (ch >= 50 && ch <= 59))
                     return false; // game-native channels present
                 if (ch == 16) usesSxtgOnly = true;
-                if (ch >= 11 && ch <= 18)
+                if (ChannelMap.ContainsKey(ch))
                 {
                     for (int i = 0; i + 1 < data.Length; i += 2)
                     {
@@ -168,6 +194,9 @@ public static class SxtgBmsConverter
         var output = new StringBuilder(content.Length);
         // (measure, channel) -> list of (index, length) marker positions
         var groups = new SortedDictionary<(int measure, int channel), List<(int index, int length)>>();
+        // 롱노트(02/03) 및 OPEN(04/05)은 채널별 시간순으로 짝지어야 고립된 끝·중복 시작·미닫힘 시작으로 토글 패리티가 뒤집히지 않는다.
+        var longEvents = new Dictionary<int, List<(int Measure, double Frac, int Seq, int Index, int Length, bool IsEnd)>>();
+        int seq = 0;
 
         int pos = 0;
         while (true)
@@ -184,22 +213,56 @@ public static class SxtgBmsConverter
                 for (int i = 0; i < length; i++)
                 {
                     int o = i * 2;
-                    int target = data[o] == '0' ? data[o + 1] switch
+                    if (data[o] != '0') continue;
+                    char code = data[o + 1];
+                    if (code == '1')
                     {
-                        '1' => shortCh,
-                        '2' or '3' => shortCh + 40,
-                        '4' or '5' => OPEN_CHANNEL,
-                        _ => -1,
-                    } : -1;
-                    if (target < 0) continue;
-
-                    if (!groups.TryGetValue((measure, target), out var list))
-                        groups[(measure, target)] = list = new List<(int, int)>();
-                    list.Add((i, length));
-                    convertedNotes++;
+                        AddMarker(groups, measure, shortCh, i, length);
+                        convertedNotes++;
+                    }
+                    else if (code is '2' or '3' or '4' or '5')
+                    {
+                        int target = code <= '3' ? shortCh + 40 : OPEN_CHANNEL;
+                        bool isEnd = code == '3' || code == '5';
+                        if (!longEvents.TryGetValue(target, out var evList))
+                            longEvents[target] = evList = new List<(int, double, int, int, int, bool)>();
+                        evList.Add((measure, (double)i / length, seq++, i, length, isEnd));
+                    }
                 }
             }
             if (!hasMore) break;
+        }
+
+        foreach (var (targetCh, evList) in longEvents)
+        {
+            evList.Sort(static (a, b) =>
+            {
+                int c = a.Measure.CompareTo(b.Measure);
+                if (c != 0) return c;
+                c = a.Frac.CompareTo(b.Frac);
+                return c != 0 ? c : a.Seq.CompareTo(b.Seq);
+            });
+
+            bool open = false;
+            (int Measure, int Index, int Length) startEv = default;
+            foreach (var ev in evList)
+            {
+                if (!ev.IsEnd)
+                {
+                    if (!open)
+                    {
+                        open = true;
+                        startEv = (ev.Measure, ev.Index, ev.Length);
+                    }
+                }
+                else if (open)
+                {
+                    open = false;
+                    AddMarker(groups, startEv.Measure, targetCh, startEv.Index, startEv.Length);
+                    AddMarker(groups, ev.Measure, targetCh, ev.Index, ev.Length);
+                    convertedNotes += 2;
+                }
+            }
         }
 
         foreach (var ((measure, channel), markers) in groups)
@@ -209,17 +272,30 @@ public static class SxtgBmsConverter
             if (resolution > MaxResolution) resolution = MaxResolution;
             char[] slots = new char[resolution * 2];
             Array.Fill(slots, '0');
+            bool isToggleChannel = channel >= 50;
             foreach (var (index, length) in markers)
             {
                 int slot = (resolution % length == 0)
                     ? index * (resolution / length)
                     : Math.Clamp((int)Math.Round((double)index * resolution / length), 0, resolution - 1);
-                slots[slot * 2 + 1] = '1';
+                if (isToggleChannel)
+                    slots[slot * 2 + 1] = slots[slot * 2 + 1] == '1' ? '0' : '1';
+                else
+                    slots[slot * 2 + 1] = '1';
             }
             output.Append('#').Append(measure.ToString("D3")).Append(channel.ToString("D2")).Append(':').Append(slots).Append('\n');
         }
 
         return output.ToString();
+    }
+
+    private static void AddMarker(
+        SortedDictionary<(int measure, int channel), List<(int index, int length)>> groups,
+        int measure, int channel, int index, int length)
+    {
+        if (!groups.TryGetValue((measure, channel), out var list))
+            groups[(measure, channel)] = list = new List<(int, int)>();
+        list.Add((index, length));
     }
 
     private static int Lcm(int a, int b)

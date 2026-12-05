@@ -18,13 +18,18 @@ public static class TextDecoder
     /// <summary>Shift-JIS first (BMS convention), then the system ANSI code page. For BMS charts.</summary>
     public static readonly int[] BmsFallback = { 932, 0, 949, 936 };
 
-    private static bool _providerRegistered;
+    private static volatile bool _providerRegistered;
     private static readonly UTF8Encoding StrictUtf8 = new(false, true);
     private static readonly UTF32Encoding Utf32Be = new(true, false);
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<int, Encoding> CachedEncodings = new();
 
     public static string ReadAllText(string path, int[] fallbackCodePages)
-        => Decode(File.ReadAllBytes(path), fallbackCodePages, out _);
+    {
+        using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var ms = new MemoryStream();
+        fs.CopyTo(ms);
+        return Decode(ms.ToArray(), fallbackCodePages, out _);
+    }
 
     public static string Decode(byte[] bytes, int[] fallbackCodePages, out string encodingName)
     {

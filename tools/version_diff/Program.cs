@@ -13,6 +13,11 @@ if (args.Length < 2)
 }
 var dir = args[0];
 var outPath = args[1];
+if (!Directory.Exists(dir))
+{
+    Console.Error.WriteLine($"폴더 없음: {dir}");
+    return 1;
+}
 var lines = new List<string>();
 foreach (var file in Directory.GetFiles(dir, "*.dll"))
 {
@@ -30,6 +35,7 @@ foreach (var file in Directory.GetFiles(dir, "*.dll"))
         var ifaces = new List<string>();
         foreach (var ih in td.GetInterfaceImplementations())
             ifaces.Add(HandleTypeName(md, prov, md.GetInterfaceImplementation(ih).Interface));
+        ifaces.Sort(StringComparer.Ordinal);
         if (!string.IsNullOrEmpty(baseName) || ifaces.Count > 0)
             lines.Add($"T {asm}|{tname} : {(string.IsNullOrEmpty(baseName) ? "-" : baseName)}{(ifaces.Count > 0 ? " [" + string.Join(", ", ifaces) + "]" : "")}");
         foreach (var fh in td.GetFields())
