@@ -36,6 +36,25 @@ public class SourceHygieneTests
 
     private static readonly Regex VoidHook = new(@"public static void (?:Postfix|Prefix)\([^)]*\)\s*(?<rest>=>[^;]*;|\{\s*(?<first>\w+))", RegexOptions.Compiled);
 
+    // MelonLoader .NET은 세계화 고정 모드라 현재 문화권이 늘 고정 문화권("")이다(v2.7.7 언어 버그). OS 언어·지역은
+    // Windows API(GetUserDefaultUILanguage·GetACP)로 읽고, 문화권은 그 API를 못 부를 때의 보조 값으로만 쓴다(v2.7.8).
+    private static readonly string[] CurrentCultureAllowed = { "TextDecoder.cs", "OfflineBypass.cs" };
+
+    [Fact]
+    public void CurrentCultureIsOnlyAFallback()
+    {
+        var offenders = new List<string>();
+        foreach (string path in ModSources())
+        {
+            if (CurrentCultureAllowed.Contains(Path.GetFileName(path))) continue;
+            string[] lines = File.ReadAllLines(path);
+            for (int i = 0; i < lines.Length; i++)
+                if (Regex.IsMatch(lines[i], @"\bCultureInfo\.Current(?:UI)?Culture\b") && !lines[i].TrimStart().StartsWith("//", StringComparison.Ordinal))
+                    offenders.Add($"{Path.GetFileName(path)}:{i + 1}");
+        }
+        Assert.True(offenders.Count == 0, "게임 안에서는 늘 고정 문화권(\"\")인 CultureInfo.Current*Culture를 쓰는 곳: " + string.Join(", ", offenders));
+    }
+
     [Fact]
     public void MediaHooksAreGuarded()
     {

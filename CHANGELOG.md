@@ -2,6 +2,18 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.7.8] - 2026-12-06
+
+> 2차 10회 연속 감사 8회차(18차, 업데이트 감시·테스트 런타임 일치). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 426건, `bodycheck`, `sigcheck`), **실기 미확인**. 상세는 [REVIEW_2026-12-06_2.md](docs/03-development/REVIEW_2026-12-06_2.md) 18장.
+
+### 테스트 신뢰성 (`tests/SixtarGateMod.Tests`)
+- 단위 테스트를 MelonLoader .NET 런타임과 같은 **세계화 고정 모드**(`InvariantGlobalization`·`PredefinedCulturesOnly`)로 실행. 17차 언어 버그는 테스트가 일반 런타임(문화권 있음)에서 돌아 드러나지 않았음. 기존 422건은 고정 모드에서도 모두 통과.
+- `RuntimeParityTests` 3건: 설정이 빠지면 실패, 고정 모드의 문화권 보조 값 기본값, CP949·Shift_JIS 해독.
+- `SourceHygieneTests.CurrentCultureIsOnlyAFallback`: `CultureInfo.CurrentCulture`/`CurrentUICulture`는 OS API를 못 부를 때의 보조 값(`TextDecoder`·`OfflineBypass`)으로만 (**422건 → 426건**).
+
+### 문서
+- [BUILD_AND_DEPLOY.md](docs/03-development/BUILD_AND_DEPLOY.md) 테스트 절에 고정 모드 설명, REVIEW 18장.
+
 ## [2.7.7] - 2026-12-06
 
 > 2차 10회 연속 감사 7회차(17차, 오프라인 세이브·해금). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 422건, `bodycheck`, `sigcheck`), **실기 미확인**. 상세는 [REVIEW_2026-12-06_2.md](docs/03-development/REVIEW_2026-12-06_2.md) 17장.
