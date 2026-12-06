@@ -26,6 +26,8 @@ dotnet build mod/SixtarGateMod.csproj
 dotnet test tests/SixtarGateMod.Tests/SixtarGateMod.Tests.csproj
 ```
 
+테스트는 MelonLoader .NET 런타임(`MelonLoader\net6\MelonLoader.runtimeconfig.json`)과 같은 **세계화 고정 모드**(`InvariantGlobalization`·`PredefinedCulturesOnly`)로 돕니다(v2.7.8). 게임 안에서 `CultureInfo.CurrentCulture`/`CurrentUICulture`는 늘 고정 문화권(이름 `""`)이라, 일반 런타임에서만 통과하는 문화권 의존 코드를 테스트가 잡게 하려는 것입니다(v2.7.7 언어 버그는 이 차이로 놓쳤음). `RuntimeParityTests`가 이 설정이 빠지면 실패하고, `SourceHygieneTests.CurrentCultureIsOnlyAFallback`이 문화권을 OS API의 보조 값 밖에서 쓰지 못하게 막습니다.
+
 ## 모드 본체 컴파일 검사 (게임 DLL 불필요, 2026-11-23)
 
 ```powershell

@@ -6,6 +6,10 @@
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
     <LangVersion>latest</LangVersion>
+    <!-- MelonLoader .NET 런타임(MelonLoader/net6/MelonLoader.runtimeconfig.json)과 같은 세계화 고정 모드로 테스트한다(v2.7.8).
+         문화권은 늘 고정 문화권("")이라, 일반 런타임에서만 통과하는 문화권 의존 코드를 테스트가 잡게 한다(v2.7.7 언어 버그). -->
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <PredefinedCulturesOnly>true</PredefinedCulturesOnly>
   </PropertyGroup>
 
   <ItemGroup>
