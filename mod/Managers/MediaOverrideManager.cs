@@ -99,12 +99,26 @@ public static class MediaOverrideManager
     /// <summary>Clears failed jacket records so newly fixed image files can be retried after a folder refresh.</summary>
     public static void ClearFailed() => Failed.Clear();
 
+    // 미리 읽기 도중 hwa 재스캔으로 다시 불리면 새 목록을 여기 두었다가 지금 것이 끝난 뒤 이어서 읽는다(v2.6.4).
+    // 전에는 그냥 버려 재스캔으로 추가·변경된 자켓은 목록에서 처음 보일 때 해독을 기다렸다.
+    private static List<CustomAlbumInfo>? _preloadQueued;
+
     /// <summary>Decodes every custom jacket in the background, one request at a time, so browsing never waits.</summary>
     public static void PreloadAll(IEnumerable<CustomAlbumInfo> albums)
     {
-        if (_preloading) return;
+        var list = new List<CustomAlbumInfo>(albums);
+        if (_preloading)
+        {
+            _preloadQueued = list;
+            return;
+        }
+        StartPreload(list);
+    }
+
+    private static void StartPreload(List<CustomAlbumInfo> albums)
+    {
         _preloading = true;
-        try { MelonCoroutines.Start(PreloadRoutine(new List<CustomAlbumInfo>(albums))); }
+        try { MelonCoroutines.Start(PreloadRoutine(albums)); }
         catch
         {
             _preloading = false;
@@ -134,6 +148,13 @@ public static class MediaOverrideManager
         finally
         {
             _preloading = false;
+            var next = _preloadQueued;
+            _preloadQueued = null;
+            if (next != null)
+            {
+                try { StartPreload(next); }
+                catch (Exception ex) { Melon<Core>.Logger.Warning($"{LOG_PREFIX} 재스캔 뒤 자켓 미리 읽기 시작 실패: {ex.Message}"); }
+            }
         }
     }
 
@@ -201,7 +222,9 @@ public static class MediaOverrideManager
                 var decode = System.Threading.Tasks.Task.Run(() =>
                 {
                     byte[] file;
-                    try { file = File.ReadAllBytes(path); }
+                    // 이미지 편집기가 열어 둔 자켓도 읽는다(공유 읽기, v2.6.4). 전엔 File.ReadAllBytes라 실패가 Failed에 남아
+                    // 다음 hwa 재스캔 전까지 이 곡은 기본 자켓이었다.
+                    try { file = TextDecoder.ReadAllBytesShared(path); }
                     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                     {
                         return (ioFailed: true, ok: false, w: 0, h: 0, rgba: Array.Empty<byte>(), raw: (byte[]?)null, err: (string?)ex.Message);
@@ -299,7 +322,7 @@ public static class MediaOverrideManager
 
         try
         {
-            return LoadSpriteFromBytes(File.ReadAllBytes(filePath), filePath);
+            return LoadSpriteFromBytes(TextDecoder.ReadAllBytesShared(filePath), filePath);
         }
         catch (Exception ex)
         {

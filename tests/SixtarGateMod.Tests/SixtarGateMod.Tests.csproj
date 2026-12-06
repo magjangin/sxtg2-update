@@ -27,6 +27,7 @@
     <Compile Include="..\..\mod\Managers\PatchSignatureCheck.cs" Link="Managers\PatchSignatureCheck.cs" />
     <Compile Include="..\..\mod\Managers\X64Decoder.cs" Link="Managers\X64Decoder.cs" />
     <Compile Include="..\..\mod\Managers\ScoreMath.cs" Link="Managers\ScoreMath.cs" />
+    <Compile Include="..\..\mod\Managers\AudioMath.cs" Link="Managers\AudioMath.cs" />
     <Compile Include="..\..\mod\Managers\HwaStamp.cs" Link="Managers\HwaStamp.cs" />
     <Compile Include="..\..\mod\Managers\OfflineSaveStore.cs" Link="Managers\OfflineSaveStore.cs" />
   </ItemGroup>

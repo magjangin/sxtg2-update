@@ -17,15 +17,19 @@
 
 ```text
 module.Stop(channel)                                    이전 스트림 정리
-RuntimeManager.CoreSystem.createStream(path, CREATESTREAM | LOOP_OFF)
+RuntimeManager.CoreSystem.createStream(path, CREATESTREAM | (프리뷰 ? LOOP_NORMAL : LOOP_OFF))
 core.playSound(sound, masterGroup, paused: true)
 channel.setVolume(module.GetVolume(ch) * CurrectionVolume(동적 getter))
-position > 0 이면 setPosition
+position(곡 길이 비율) > 0 이면 setPosition(AudioMath.StartMs: 길이 × position, 끝 1ms 앞까지)
+프리뷰면 channel.setLoopCount(-1)
 channel.setPaused(false)
 return false
 ```
 
 프리뷰 파일: `demo.*` → `music.*` → 첫 오디오 파일. 경로는 `Path.GetFullPath`.
+
+- `position`은 초가 아니라 곡 길이에 대한 비율입니다. 원본도 `EventDescription.getLength × position`을 `setTimelinePosition`에 넣습니다(2026-12-06 역어셈블 확인).
+- **프리뷰는 반복합니다(v2.6.4, 실기 미확인).** 곡 선택 `SoundController`는 `Play` 한 번 뒤 위치를 보지 않고 FMOD 이벤트에 재생을 맡깁니다. 전에는 프리뷰도 `LOOP_OFF`라 `demo.*`(보통 15~30초)가 끝나면 곡을 다시 고를 때까지 무음이었습니다. 본곡(`Game` 채널)은 곡 길이·종료 판정(`GetStreamLength`) 때문에 반복하지 않습니다.
 
 ## 같이 구동하는 함수
 
@@ -37,9 +41,11 @@ return false
 | `Play` (공식 곡) | Prefix: 기존 커스텀 스트림이 돌고 있으면 누수/혼선 방지를 위해 즉시 `StopLocal(channel)` 호출 |
 | `Pause(channel)` | Prefix: `setPaused(true)` |
 | `Resume(channel)` | Prefix: `setPaused(false)` |
-| `Resume(time, channel)` | Prefix: finite·길이 클램프 후 `setPosition(time*1000)` 및 재개 |
+| `Resume(time, channel)` | Prefix: `AudioMath.TrySeekMs`(유한성·음수 0·길이 1ms 앞까지) 후 `setPosition` 및 재개 |
 | `GetTimelinePosition(channel)` | Postfix: 스트림 위치 반환 (재생 완료 시 `LengthSeconds` 유지, v2.4.6) |
 | `GetGamePlayAudioLength` | Postfix: 곡 길이 반환 ([PLAY_PIPELINE.md](PLAY_PIPELINE.md)) |
+
+따로 훅하지 않는 것(2026-12-06 기계어 확인): `StopAll()`은 채널 열거값마다 `Stop(channel)`을 직접 불러 위 `Stop` 훅을 지나갑니다. `SetTemporaryVolume(channel, volume)`은 이벤트 볼륨을 직접 덮어쓰지만 호출자가 어드벤처 대사 모듈(`Adventure.Module.SoundModule`·`Dialogue.PlayBGM`) 5곳뿐이라 커스텀 곡과 무관합니다. `PlayPreviewSound`·`SetPreviewVolume`·`StopPreviewSound`는 옵션 화면 볼륨 슬라이더 전용입니다.
 
 ## 볼륨 따라가기 & 종료 처리
 
