@@ -10,6 +10,11 @@ namespace SixtarGateMod.Loaders;
 /// UTF-8 (BOM or strict decode) first; if the bytes are not valid UTF-8, the given legacy code pages are tried in order
 /// with strict decoding, and the first that decodes without error wins. 0 means the system ANSI code page
 /// (what Notepad's "ANSI" saved on this PC: CP949 on Korean Windows, GBK on Chinese Windows).
+/// <para>
+/// CP949 한글 중 바이트가 모두 0xA1~0xDF인 짧은 글(예: "봄날")은 Shift-JIS로도 오류 없이 풀려 반각 가타카나("ｺｽｳｯ")가 된다.
+/// 그래서 결과에 반각 가타카나만 있고 전각 가나·한자가 하나도 없으면 그 결과는 보류하고, 뒤 후보 중 한글이 대부분인 결과가
+/// 나오면 그것을 쓴다(없으면 보류한 결과 그대로). v2.6.3.
+/// </para>
 /// </summary>
 public static class TextDecoder
 {
@@ -25,10 +30,33 @@ public static class TextDecoder
 
     public static string ReadAllText(string path, int[] fallbackCodePages)
     {
+        return Decode(ReadAllBytesShared(path), fallbackCodePages, out _);
+    }
+
+    /// <summary>
+    /// 다른 프로그램(차트 편집기·메모장)이 열어 둔 파일도 읽는다. 크기만큼 한 번에 잡아 읽어 MemoryStream 경유 이중 복사를 없앴다(v2.6.3).
+    /// </summary>
+    public static byte[] ReadAllBytesShared(string path)
+    {
         using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-        using var ms = new MemoryStream();
-        fs.CopyTo(ms);
-        return Decode(ms.ToArray(), fallbackCodePages, out _);
+        long length = fs.Length;
+        if (length <= 0 || length > int.MaxValue)
+        {
+            // 길이를 모르는 특수 파일·비정상 크기: 예전처럼 끝까지 복사
+            using var ms = new MemoryStream();
+            fs.CopyTo(ms);
+            return ms.ToArray();
+        }
+        var buffer = new byte[length];
+        int read = 0;
+        while (read < buffer.Length)
+        {
+            int n = fs.Read(buffer, read, buffer.Length - read);
+            if (n <= 0) break;
+            read += n;
+        }
+        if (read < buffer.Length) Array.Resize(ref buffer, read); // 읽는 사이 줄어든 파일
+        return buffer;
     }
 
     public static string Decode(byte[] bytes, int[] fallbackCodePages, out string encodingName)
@@ -69,6 +97,8 @@ public static class TextDecoder
         EnsureProvider();
         int ansi = AnsiCodePage();
         bool ansiTried = false;
+        string? heldText = null;
+        string heldName = "";
         foreach (int cp in fallbackCodePages)
         {
             int codePage = cp == 0 ? ansi : cp;
@@ -86,6 +116,13 @@ public static class TextDecoder
                     CachedEncodings[codePage] = enc;
                 }
                 string text = enc.GetString(bytes);
+                if (heldText == null && IsHalfWidthKanaOnly(text))
+                {
+                    heldText = text; // CP949 한글을 Shift-JIS로 잘못 푼 것일 수 있음: 뒤 후보를 더 본다
+                    heldName = enc.WebName;
+                    continue;
+                }
+                if (heldText != null && !IsMostlyHangul(text)) continue;
                 encodingName = enc.WebName;
                 return text;
             }
@@ -95,8 +132,40 @@ public static class TextDecoder
             }
         }
 
+        if (heldText != null)
+        {
+            encodingName = heldName;
+            return heldText;
+        }
+
         encodingName = "utf-8 (lossy)";
         return Encoding.UTF8.GetString(bytes);
+    }
+
+    /// <summary>반각 가타카나(U+FF61~FF9F)가 있고 전각 가나·한자는 하나도 없음 = 짧은 CP949 한글을 Shift-JIS로 푼 모양.</summary>
+    internal static bool IsHalfWidthKanaOnly(string text)
+    {
+        bool halfWidth = false;
+        foreach (char c in text)
+        {
+            if (c < 0x3040) continue;
+            if (c >= 0xFF61 && c <= 0xFF9F) halfWidth = true;
+            else if (c <= 0x30FF || (c >= 0x3400 && c <= 0x4DBF) || (c >= 0x4E00 && c <= 0x9FFF)) return false;
+        }
+        return halfWidth;
+    }
+
+    /// <summary>한글 음절·자모가 하나 이상이고 ASCII·공백이 아닌 글자의 2/3 이상이 한글.</summary>
+    internal static bool IsMostlyHangul(string text)
+    {
+        int hangul = 0, other = 0;
+        foreach (char c in text)
+        {
+            if (c < 0x80 || char.IsWhiteSpace(c)) continue;
+            if ((c >= 0xAC00 && c <= 0xD7A3) || (c >= 0x3130 && c <= 0x318F) || (c >= 0x1100 && c <= 0x11FF)) hangul++;
+            else other++;
+        }
+        return hangul > 0 && hangul * 3 >= (hangul + other) * 2;
     }
 
     private static int AnsiCodePage()
