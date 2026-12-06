@@ -2,6 +2,22 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.7.2] - 2026-12-06
+
+> 2차 10회 연속 감사 2회차(12차, 패치 인프라). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 390건, `bodycheck`, `sigcheck`), **실기 미확인**. 상세는 [REVIEW_2026-12-06_2.md](docs/03-development/REVIEW_2026-12-06_2.md) 12장.
+
+### 업데이트 내성 (`Managers/IcfCacheFile.cs` 신규, `Managers/IcfScanner.cs`)
+- 주소 공유(ICF) 검사 결과 캐시(`UserData\SixtarGateMod.IcfCounts.txt`) 읽기·쓰기를 순수 모듈 `IcfCacheFile`로 옮겨 단위 테스트로 고정. 업데이트 뒤 새 빌드에서 처음 부팅할 때 이 캐시가 "다시 훑을지"를 정한다.
+- 개수 `0`·`-2` 이하처럼 기록될 수 없는 값(손상된 줄)을 "공유 없음"으로 믿던 것을 버리고, 그 주소가 훅 대상이면 다시 훑음. 이름 안의 줄바꿈은 공백으로 써서 다음 줄이 깨지지 않게.
+- 파일 앞 BOM·CRLF(편집기로 열어 저장한 경우)도 같은 지문으로 인정.
+
+### 패치 사전 검사 (`Managers/PatchPreflight.cs`)
+- IL `switch` 분기 개수가 음수이거나 IL 끝을 넘으면 읽기 위치가 뒤로 가 같은 IL을 끝없이 돌 수 있던 것을, 끝까지 건너뛰도록.
+
+### 테스트·문서
+- `IcfCacheFileTests` 14건 신규 (**376건 → 390건**).
+- [REVIEW_2026-12-06_2.md](docs/03-development/REVIEW_2026-12-06_2.md) 12장, `CODE_STRUCTURE.md`·`AGENTS.md`·`CURRENT_STATUS.md` 현행화.
+
 ## [2.7.1] - 2026-12-06
 
 > 2차 10회 연속 감사 1회차(11차, 람다 번역 이름 규칙·번역 사전). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 376건, `bodycheck`, `sigcheck`), **실기 미확인**. 상세는 [REVIEW_2026-12-06_2.md](docs/03-development/REVIEW_2026-12-06_2.md) 11장.
