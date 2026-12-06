@@ -2,6 +2,23 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.6.5] - 2026-12-06
+
+> 10회 연속 감사 5회차(오버레이·판정바·키뷰어·노트 효과·노트 스킨). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 281건, `bodycheck`, `sigcheck`), **실기 미확인**.
+
+### 노트 효과 (`Features/NoteEffects.cs`)
+- **버그 수정:** 노트별 속도 카오스(`PerLane=0`)에서 머리·길이 setter 연속 호출용 "직전 값" 캐시를 풀 객체 포인터로 비교해, 노트가 드문 구간에서 방금 판정된 노트의 풀 객체가 다음 노트로 다시 나오면(그 사이 다른 노트가 없으면) 이전 노트의 속도를 그대로 쓰던 문제. 노트별 모드는 노트 틱으로 비교(레인별 모드는 풀 객체가 레인을 바꾸지 않아 그대로 포인터).
+
+### 키뷰어 (`Features/KeyViewer.cs`, 신규 `Features/KeyLabel.cs`)
+- **개선:** 키 이름 축약을 순수 모듈 `KeyLabel`로 분리. 넘패드 키가 모두 `NUMP`로 잘려 구분되지 않던 것을 `N4`·`NENT`·`N/`로, `Enter` → `ENT`, `Page Down` → `PGDN`, `Caps Lock` → `CAPS`, 마우스 `LMB`/`RMB`/`MMB`. `GetBindingDisplayString` 옵션 0이 돌려주는 짧은 표시 이름(`LShift`·`RCtrl`·`PgUp`·`Num 4`)도 같은 결과. 4글자 자르기는 문자 요소 단위(서로게이트 쌍을 반으로 자르지 않음).
+
+### 노트 스킨 (`Features/CustomNoteSkin.cs`)
+- `CustomNotes\*.png`를 공유 모드로 읽어 이미지 편집기가 열어 둔 파일도 읽음(4회차 자켓과 같은 처리).
+
+### 테스트·문서
+- `KeyLabelTests` 30건 (**251건 → 281건**).
+- [PLAY_OVERLAY.md](docs/02-systems/PLAY_OVERLAY.md) 키 이름 축약, [NOTE_EFFECTS_AND_SKINS.md](docs/02-systems/NOTE_EFFECTS_AND_SKINS.md) 직전 값 비교·공유 읽기, [REVIEW_2026-12-06.md](docs/03-development/REVIEW_2026-12-06.md) 5장, `CODE_STRUCTURE.md`·`AGENTS.md`·`CURRENT_STATUS.md` 현행화.
+
 ## [2.6.4] - 2026-12-06
 
 > 10회 연속 감사 4회차(오디오·BGA·자켓 미디어 계층). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 251건, `bodycheck`, `sigcheck`), **실기 미확인**.
