@@ -2,6 +2,22 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.6.2] - 2026-12-06
+
+> 10회 연속 감사 2회차(오프라인 보존 계층). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 217건, `bodycheck`, `sigcheck`), **실기 미확인**.
+
+### Steam 미실행 오프라인 저장 (`Features/OfflineBypass.cs`, 신규 `Managers/OfflineSaveStore.cs`)
+- **저장 위치 버그 수정:** 문서·인수인계에는 `{게임}\UserData\SixtarGateMod.OfflineSave\`로 적혀 있었으나 v2.6.0 코드는 `{게임}\OfflineSave\`에 썼음. 문서대로 `UserData\SixtarGateMod.OfflineSave\`에 쓰고, 옛 폴더는 읽기·존재 확인·삭제에서만 보조로 봄(새 위치 우선, 비파괴). 처음 로컬로 돌릴 때 위치를 로그 한 줄로 알림.
+- **Steam UI 언어 대체값 수정:** v2.6.0은 Steam이 없으면 늘 `"english"`를 돌려 한국어 PC의 첫 부팅 언어가 영어로 잡혔음. 게임(`DefaultBootLoader.GetSystemLanguage`·`SetFirstUserOption`, `ManagerBoot.Start`)이 `"koreana"`/`"japanese"`와만 비교함을 기계어로 확인하고, OS UI 언어에 따라 `"koreana"`/`"japanese"`/`"english"`를 돌려줌.
+- **이름 규칙 강화:** `..`가 들어간 정상 이름(`a..b.dat`)까지 거부하던 것을 `.`/`..` 경로 구간만 거부로 좁히고, Windows 장치 이름(`CON`·`NUL.txt`·`COM1`…)·끝의 점/공백 별칭·180자 초과(FNV-1a 해시) 처리, Windows 금지 문자 고정 목록(실행 OS와 무관) 적용.
+- **병목:** `FileWrite`가 IL2CPP 배열을 인덱서로 한 바이트씩(바이트마다 `Span` 생성·길이 조회) 복사하던 것을 `AsSpan().ToArray()` 한 번으로. 읽기는 공유 모드(`FileShare.ReadWrite | Delete`)로 게임의 동시 쓰기와 충돌하지 않게. 네 훅 모두 예외를 경고로 격리.
+- 게임이 직접 부르는 `SteamRemoteStorage` 멤버를 호출 검색으로 전수 확인(위 4개 + `FSForSteam`의 `Files`·`QuotaBytes`·`QuotaRemainingBytes` — Steam 없으면 원본이 예외로 끝나 아무것도 지우지 않으므로 훅하지 않음).
+
+### 테스트·도구·문서
+- `OfflineSaveStoreTests` 신설(31건: 이름 펼침·`..`/`.` 거부·장치 이름·끝 점·긴 이름 해시·루트 밖 차단·쓰기/읽기/삭제 왕복·옛 폴더 보조 읽기·언어 이름) (**186건 → 217건**).
+- `tools/docs_sync.py`: `CODE_STRUCTURE.md` 소스 표를 줄 수 내림차순으로 자동 재정렬.
+- [OFFLINE_AND_UNLOCK.md](docs/02-systems/OFFLINE_AND_UNLOCK.md) 1-2a절(로컬 세이브 규칙·Steam Cloud와 따로 저장됨·언어), [REVIEW_2026-12-06.md](docs/03-development/REVIEW_2026-12-06.md) 2장, `CODE_STRUCTURE.md`·`AGENTS.md`·`CURRENT_STATUS.md` 현행화.
+
 ## [2.6.1] - 2026-12-06
 
 > 2026-12-06 10회 연속 감사 1회차. 변경분은 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 186건, `bodycheck`, `sigcheck`), **실기 미확인**.

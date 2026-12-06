@@ -1,0 +1,120 @@
+using SixtarGateMod.Managers;
+using Xunit;
+
+namespace SixtarGateMod.Tests;
+
+/// <summary>2026-12-06 (v2.6.2): Steam 미실행 시 Steam Cloud → 로컬 저장소 경로 규칙·읽기/쓰기·언어 대체값.</summary>
+public class OfflineSaveStoreTests : IDisposable
+{
+    private readonly string _root = Path.Combine(Path.GetTempPath(), "sxtg-offline-" + Guid.NewGuid().ToString("N"));
+    private string Primary => Path.Combine(_root, OfflineSaveStore.FolderName);
+    private string Legacy => Path.Combine(_root, OfflineSaveStore.LegacyFolderName);
+
+    public void Dispose()
+    {
+        try { if (Directory.Exists(_root)) Directory.Delete(_root, recursive: true); }
+        catch (IOException) { /* 임시 폴더 정리 실패는 테스트 결과와 무관 */ }
+    }
+
+    [Theory]
+    [InlineData("PlayRecord.dat", "PlayRecord.dat")]
+    [InlineData("dir/sub/file.bin", "dir_sub_file.bin")]
+    [InlineData("\\a\\b.sav", "a_b.sav")]
+    [InlineData("a..b.dat", "a..b.dat")]
+    [InlineData("a:b*c?.dat", "a_b_c_.dat")]
+    [InlineData("save.", "save_")]
+    [InlineData("CON", "_CON")]
+    [InlineData("nul.txt", "_nul.txt")]
+    [InlineData("COM1.sav", "_COM1.sav")]
+    [InlineData("CONSOLE.txt", "CONSOLE.txt")]
+    public void SanitizeName_FlattensAndNeutralizes(string input, string expected)
+        => Assert.Equal(expected, OfflineSaveStore.SanitizeName(input));
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData(".")]
+    [InlineData("..")]
+    [InlineData("../evil.dat")]
+    [InlineData("a/../b.dat")]
+    [InlineData("a/./b.dat")]
+    [InlineData("...")]
+    public void SanitizeName_RejectsTraversalAndEmpty(string? input)
+        => Assert.Null(OfflineSaveStore.SanitizeName(input));
+
+    [Fact]
+    public void SanitizeName_ShortensLongNamesWithoutCollision()
+    {
+        string a = new string('x', 300) + "A";
+        string b = new string('x', 300) + "B";
+        string? sa = OfflineSaveStore.SanitizeName(a);
+        string? sb = OfflineSaveStore.SanitizeName(b);
+        Assert.NotNull(sa);
+        Assert.Equal(OfflineSaveStore.MaxNameLength, sa!.Length);
+        Assert.NotEqual(sa, sb);
+        Assert.Equal(sa, OfflineSaveStore.SanitizeName(a)); // 같은 이름은 늘 같은 파일
+    }
+
+    [Fact]
+    public void ResolvePath_StaysInsideRoot()
+    {
+        foreach (var name in new[] { "x.dat", "dir/x.dat", "C:/Windows/x.dat", "//server/share/x" })
+        {
+            string? path = OfflineSaveStore.ResolvePath(Primary, name);
+            Assert.NotNull(path);
+            Assert.Equal(Path.GetFullPath(Primary), Path.GetDirectoryName(Path.GetFullPath(path!)));
+        }
+    }
+
+    [Fact]
+    public void WriteReadExistsDelete_RoundTrip()
+    {
+        Assert.False(OfflineSaveStore.Exists(Primary, Legacy, "rec.dat"));
+        Assert.Null(OfflineSaveStore.Read(Primary, Legacy, "rec.dat"));
+
+        Assert.True(OfflineSaveStore.Write(Primary, "rec.dat", new byte[] { 1, 2, 3 }));
+        Assert.True(OfflineSaveStore.Exists(Primary, Legacy, "rec.dat"));
+        Assert.Equal(new byte[] { 1, 2, 3 }, OfflineSaveStore.Read(Primary, Legacy, "rec.dat"));
+        Assert.Empty(Directory.GetFiles(Primary, "*.tmp"));
+
+        Assert.True(OfflineSaveStore.Write(Primary, "rec.dat", Array.Empty<byte>()));
+        Assert.Equal(Array.Empty<byte>(), OfflineSaveStore.Read(Primary, Legacy, "rec.dat"));
+
+        Assert.True(OfflineSaveStore.Delete(Primary, Legacy, "rec.dat"));
+        Assert.False(OfflineSaveStore.Exists(Primary, Legacy, "rec.dat"));
+        Assert.False(OfflineSaveStore.Delete(Primary, Legacy, "rec.dat"));
+        Assert.False(OfflineSaveStore.Write(Primary, "../x", new byte[] { 9 }));
+    }
+
+    [Fact]
+    public void LegacyFolder_IsReadAsFallback_PrimaryWins_DeleteClearsBoth()
+    {
+        Directory.CreateDirectory(Legacy);
+        File.WriteAllBytes(Path.Combine(Legacy, "opt.json"), new byte[] { 7 });
+
+        Assert.True(OfflineSaveStore.Exists(Primary, Legacy, "opt.json"));
+        Assert.Equal(new byte[] { 7 }, OfflineSaveStore.Read(Primary, Legacy, "opt.json"));
+        Assert.False(OfflineSaveStore.Exists(Primary, null, "opt.json"));
+
+        OfflineSaveStore.Write(Primary, "opt.json", new byte[] { 8 });
+        Assert.Equal(new byte[] { 8 }, OfflineSaveStore.Read(Primary, Legacy, "opt.json"));
+        Assert.True(File.Exists(Path.Combine(Legacy, "opt.json"))); // 쓰기는 옛 위치를 건드리지 않음(비파괴)
+
+        Assert.True(OfflineSaveStore.Delete(Primary, Legacy, "opt.json"));
+        Assert.False(File.Exists(Path.Combine(Legacy, "opt.json")));
+        Assert.False(OfflineSaveStore.Exists(Primary, Legacy, "opt.json"));
+    }
+
+    [Theory]
+    [InlineData("ko-KR", "koreana")]
+    [InlineData("ko", "koreana")]
+    [InlineData("KO_kr", "koreana")]
+    [InlineData("ja-JP", "japanese")]
+    [InlineData("zh-CN", "english")]
+    [InlineData("en-US", "english")]
+    [InlineData("", "english")]
+    [InlineData(null, "english")]
+    public void SteamLanguageFor_MapsToNamesTheGameCompares(string? culture, string expected)
+        => Assert.Equal(expected, OfflineSaveStore.SteamLanguageFor(culture));
+}
