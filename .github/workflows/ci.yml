@@ -45,3 +45,25 @@ jobs:
         run: |
           shopt -s globstar
           python3 -m py_compile tools/**/*.py
+      # 문서 수치(파일별 줄 수·테스트 건수)·버전 표기 5곳이 소스와 같은지. 같은 내용을 SourceHygieneTests도 보지만,
+      # 갱신 도구(docs_sync.py) 자체가 리눅스에서도 돌아가는지까지 확인한다.
+      - name: Check docs numbers match sources
+        run: python3 -I tools/docs_sync.py --check
+
+  # 모드는 Windows에서만 돈다: 파일 잠금(AtomicFile 교체 재시도)·경로 구분자·CP949 같은 Windows 동작을 실제로 시험한다.
+  test-windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-nuget-${{ hashFiles('tests/**/*.csproj', 'tools/**/*.csproj') }}
+          restore-keys: |
+            ${{ runner.os }}-nuget-
+      - name: Run pure module unit tests (Windows)
+        run: dotnet test tests/SixtarGateMod.Tests/SixtarGateMod.Tests.csproj --configuration Release

@@ -1,5 +1,6 @@
 // 사용: dotnet run --project tools/lambdascan -- "<게임>\GameAssembly.dll" [--lengths caplens.txt]
 // NativeLambdaScan(람다 번역기의 기계어 대조)을 실제 바이너리로 시험한다. RVA·필드 오프셋은 빌드 26455233 기준
+// (빌드 26945073에서도 함수 본문이 같아 그대로 ALL PASS, 2026-12-06 재확인)
 // (런타임 il2cpp_field_get_offset 값. dump.cs의 PlayLoadingManager.trackThumbnail 0x48은 틀림 — 실제 0x40).
 // 게임이 업데이트되면 RVA를 tools/version_diff/dis.py로 다시 찾아 고칠 것.
 using System;

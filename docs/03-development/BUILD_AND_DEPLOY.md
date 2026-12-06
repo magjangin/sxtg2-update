@@ -49,12 +49,13 @@ dotnet run --project tools/bodycheck -c Release -- --interop "<게임>\MelonLoad
 게임 DLL이 있어야 빌드되므로 GitHub Actions가 아니라 게임이 설치된 PC에서 실행합니다.
 
 ```powershell
-.\tools\release.ps1            # 버전 일치 확인 → Release 빌드 → 단위 테스트 → sigcheck → dist\SixtarGateMod.dll + 노트 초안
-.\tools\release.ps1 -Publish   # 위 + main = origin/main·깨끗한 트리 확인 → 태그 v<버전> 푸시 → gh release create
+.\tools\release.ps1            # 버전 일치 확인 → Release 빌드 → 단위 테스트 → bodycheck → sigcheck → dist\SixtarGateMod.dll + 노트 초안
+.\tools\release.ps1 -Publish   # 위 + main = origin/main·깨끗한 트리 확인 → 태그 v<버전> 푸시(local 원격엔 main+태그) → gh release create
 ```
 
 - 버전 기준은 csproj `<Version>`. `Core.cs` `MelonInfo`, `docs/00-overview/PROJECT_OVERVIEW.md`, `CHANGELOG.md` `## [<버전>]` 중 하나라도 다르면 중단합니다(`SourceHygieneTests`도 일치를 강제).
-- 이미 있는 태그면 중단하므로 먼저 버전을 올립니다: `python -I tools/docs_sync.py --bump X.Y.Z`가 csproj·`MelonInfo`·`PROJECT_OVERVIEW.md`·`docs/README.md` 기준 시점·`CURRENT_STATUS.md` 첫 줄을 한 번에 바꾸고 `CODE_STRUCTURE.md` 줄 수도 맞춥니다(v2.6.1). `CHANGELOG.md` `## [X.Y.Z]` 항목은 직접 씁니다. `--check`는 쓰지 않고 차이만 보고합니다(종료 코드 1, `SourceHygieneTests`의 `DocsVersionHeadersMatchCsproj`·`CodeStructureLineCountsMatchSources`와 같은 검사).
+- 이미 있는 태그면 중단하므로 먼저 버전을 올립니다: `python -I tools/docs_sync.py --bump X.Y.Z`가 csproj·`MelonInfo`·`PROJECT_OVERVIEW.md`·`docs/README.md` 기준 시점·`CURRENT_STATUS.md` 첫 줄을 한 번에 바꾸고 `CODE_STRUCTURE.md` 줄 수도 맞춥니다(v2.6.1). 테스트 건수(`CODE_STRUCTURE.md` 테스트 표·머리, `AGENTS.md`)도 테스트 파일의 `[Fact]`+`[InlineData]` 줄 수로 맞춥니다(v2.6.9). `CHANGELOG.md` `## [X.Y.Z]` 항목은 직접 씁니다. `--check`는 쓰지 않고 차이만 보고합니다(종료 코드 1, `SourceHygieneTests`의 `DocsVersionHeadersMatchCsproj`·`CodeStructureLineCountsMatchSources`·`TestCountsInDocsMatchSources`와 같은 검사, CI도 실행).
+- 릴리즈 노트의 `릴리즈 스크립트 검증`에는 단위 테스트 통과 건수, `bodycheck` 통과, `sigcheck` 요약 한 줄, DLL SHA256이 들어갑니다(v2.6.9). `local` 원격(로컬 미러)이 있으면 태그와 함께 `main`도 올립니다(v2.6.8까지는 태그만 올라가 미러의 `main`이 뒤처졌음).
 - 네이티브 명령은 종료 코드로만 판정합니다(Windows PowerShell 5.1이 정상 stderr를 예외로 바꾸는 문제, v2.3.3·v2.3.5). `-Publish` 없이 돌릴 때는 오프라인이어도 `git fetch`와 `git ls-remote` 실패를 건너뜁니다(v2.4.4).
 - `tools/sigcheck`는 실행 인자(`args[1]`) → `SIXTAR_GAME_DIR` → 빌드 시 `mod/Directory.Build.props.user`의 `<GameDir>`(어셈블리 메타데이터) → 기본 `H:\` 순으로 게임 폴더를 찾습니다(v2.4.4).
 

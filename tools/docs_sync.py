@@ -1,14 +1,18 @@
 """문서 수치·버전 표기를 소스와 맞춘다 (2026-12-06, v2.6.1).
 
 사용:
-  python -I tools/docs_sync.py                      # CODE_STRUCTURE.md 파일별 줄 수·합계만 갱신
+  python -I tools/docs_sync.py                      # CODE_STRUCTURE.md 파일별 줄 수·합계, 테스트 건수(+AGENTS.md)만 갱신
   python -I tools/docs_sync.py --check              # 고칠 것이 있으면 목록을 찍고 종료 코드 1 (아무것도 쓰지 않음)
   python -I tools/docs_sync.py --bump 2.6.2         # 위 + 버전 표기 5곳(csproj·Core.cs MelonInfo·PROJECT_OVERVIEW·
                                                     #   docs/README 기준 시점·CURRENT_STATUS 첫 줄)을 새 버전으로
   python -I tools/docs_sync.py --bump 2.6.2 --date 2026-12-06
 
 CHANGELOG.md 항목과 REVIEW 문서는 사람이 쓴다(이 스크립트는 만들지 않음). 같은 검사는
-tests/SixtarGateMod.Tests/SourceHygieneTests.cs 의 DocsVersionHeadersMatchCsproj·CodeStructureLineCountsMatchSources 가 CI에서 한다.
+tests/SixtarGateMod.Tests/SourceHygieneTests.cs 의 DocsVersionHeadersMatchCsproj·CodeStructureLineCountsMatchSources·
+TestCountsInDocsMatchSources 가 CI에서 한다.
+
+v2.6.9: 단위 테스트 건수(테스트 파일별 [Fact] + [InlineData] 줄 수, xUnit이 세는 값과 같음)도 맞춘다 —
+CODE_STRUCTURE.md 테스트 표·머리·절 제목과 AGENTS.md 의 "N개 테스트 파일 M건". 전에는 회차마다 손으로 고쳤다.
 파일은 UTF-8(BOM 없음)·원래 줄바꿈 그대로 다시 쓴다.
 """
 from __future__ import annotations
@@ -22,6 +26,9 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 MOD = ROOT / "mod"
 CODE_STRUCTURE = ROOT / "docs" / "03-development" / "CODE_STRUCTURE.md"
+AGENTS = ROOT / "AGENTS.md"
+TESTS = ROOT / "tests" / "SixtarGateMod.Tests"
+TEST_CASE = re.compile(r"(?m)^[ \t]*\[(?:Fact|InlineData)\b")
 SEMVER = re.compile(r"^\d+\.\d+\.\d+$")
 MANUAL = "[직접 수정] "
 
@@ -45,6 +52,53 @@ def mod_sources() -> dict[str, int]:
             continue
         result[rel] = read(f).count("\n")
     return result
+
+
+def test_counts() -> tuple[dict[str, int], int]:
+    """테스트 파일(*Tests.cs)별 케이스 수와 테스트 폴더의 .cs 파일 수(스텁 포함)."""
+    files = sorted(f for f in TESTS.glob("*.cs"))
+    counts = {f.name: len(TEST_CASE.findall(read(f))) for f in files if f.name.endswith("Tests.cs")}
+    return counts, len(files)
+
+
+def sync_tests(text: str, agents: str, problems: list[str]) -> tuple[str, str]:
+    counts, cs_files = test_counts()
+    total = sum(counts.values())
+    row = re.compile(r"(?m)^(\|\s*`)([A-Za-z0-9_]+Tests\.cs)(`\s*\|\s*)(\d+)(\s*\|)")
+    seen: set[str] = set()
+
+    def fix_row(m: re.Match[str]) -> str:
+        name = m.group(2)
+        seen.add(name)
+        if name not in counts:
+            problems.append(f"{MANUAL}테스트 폴더에 없는 행(직접 지울 것): {name}")
+            return m.group(0)
+        if int(m.group(4)) != counts[name]:
+            problems.append(f"테스트 {name}: {m.group(4)} -> {counts[name]}")
+            return f"{m.group(1)}{name}{m.group(3)}{counts[name]}{m.group(5)}"
+        return m.group(0)
+
+    text = row.sub(fix_row, text)
+    for name in counts:
+        if name not in seen:
+            problems.append(f"{MANUAL}테스트 표에 없는 파일(직접 행을 추가할 것): {name} ({counts[name]}건)")
+
+    def sub(src: str, pattern: str, new: str, label: str) -> str:
+        m = re.search(pattern, src)
+        if not m:
+            problems.append(f"{MANUAL}{label}를 찾지 못함")
+            return src
+        if m.group(0) != new:
+            problems.append(f"{label}: {m.group(0)} -> {new}")
+            src = src[: m.start()] + new + src[m.end():]
+        return src
+
+    text = sub(text, r"\(\d+개 테스트 파일, \d+건; 테스트 스텁 `TestStubs\.cs` 포함 `\.cs` \d+개\)",
+               f"({len(counts)}개 테스트 파일, {total}건; 테스트 스텁 `TestStubs.cs` 포함 `.cs` {cs_files}개)", "CODE_STRUCTURE 머리 테스트 수")
+    text = sub(text, r"## 순수 모듈 테스트 \(`tests/SixtarGateMod\.Tests/`, \d+건\)",
+               f"## 순수 모듈 테스트 (`tests/SixtarGateMod.Tests/`, {total}건)", "CODE_STRUCTURE 테스트 절 제목")
+    agents = sub(agents, r"\d+개 테스트 파일 \d+건", f"{len(counts)}개 테스트 파일 {total}건", "AGENTS.md 테스트 수")
+    return text, agents
 
 
 def sync_code_structure(text: str, version: str | None, date: str | None, problems: list[str]) -> str:
@@ -131,7 +185,7 @@ def bump(version: str, date: str, problems: list[str], dry: bool) -> None:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="CODE_STRUCTURE.md 줄 수 동기화 및 버전 표기 일괄 갱신")
+    ap = argparse.ArgumentParser(description="CODE_STRUCTURE.md 줄 수·테스트 건수 동기화 및 버전 표기 일괄 갱신")
     ap.add_argument("--check", action="store_true", help="쓰지 않고 차이만 보고(차이 있으면 종료 코드 1)")
     ap.add_argument("--bump", metavar="X.Y.Z", help="버전 표기 5곳을 이 버전으로")
     ap.add_argument("--date", metavar="YYYY-MM-DD", help="문서 날짜(기본: 오늘)")
@@ -148,9 +202,13 @@ def main() -> int:
         bump(args.bump, date, problems, args.check)
 
     text = read(CODE_STRUCTURE)
+    agents = read(AGENTS)
     new = sync_code_structure(text, args.bump, date, problems)
+    new, new_agents = sync_tests(new, agents, problems)
     if new != text and not args.check:
         write(CODE_STRUCTURE, new)
+    if new_agents != agents and not args.check:
+        write(AGENTS, new_agents)
 
     manual = [p for p in problems if p.startswith(MANUAL)]
     for p in problems:

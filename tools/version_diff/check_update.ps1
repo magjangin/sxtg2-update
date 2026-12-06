@@ -48,6 +48,14 @@ $acf = Join-Path (Split-Path (Split-Path $Game)) "appmanifest_1802720.acf"
 if (Test-Path $acf) {
     $m = Select-String -Path $acf -Pattern '"buildid"\s+"(\d+)"' | Select-Object -First 1
     if ($m) { Write-Host "현재 Steam 빌드: $($m.Matches[0].Groups[1].Value)" }
+    # 모드의 SteamManifest.PendingBuild와 같은 판정: TargetBuildID가 buildid와 다르면 아직 적용 전인 업데이트가 있음
+    $t = Select-String -Path $acf -Pattern '"TargetBuildID"\s+"(\d+)"' | Select-Object -First 1
+    if ($m -and $t) {
+        $target = $t.Matches[0].Groups[1].Value
+        if ($target -ne '0' -and $target -ne $m.Matches[0].Groups[1].Value) {
+            Write-Warning "Steam이 빌드 $target 업데이트를 기다리는 중입니다: 이 점검은 아직 적용 전 파일 기준입니다."
+        }
+    }
 }
 Write-Host "GameAssembly.dll: $((Get-Item (Join-Path $Game 'GameAssembly.dll')).LastWriteTime)"
 $metaFile = Get-ChildItem -Path $Game -Directory -Filter "*_Data" -ErrorAction SilentlyContinue |

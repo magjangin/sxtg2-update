@@ -8,7 +8,8 @@
 
   기본 실행은 아무것도 게시하지 않습니다: 검증 후 dist\SixtarGateMod.dll 과 릴리즈 노트 초안만 만듭니다.
   -Publish 를 주면 main 이 origin/main 과 같고 작업 트리가 깨끗한지 확인한 뒤
-  주석 태그를 만들어 origin 에 푸시하고 gh 로 GitHub 릴리즈를 만들어 SixtarGateMod.dll 을 올립니다.
+  주석 태그를 만들어 origin 에 푸시하고(local 원격이 있으면 main 과 태그를 함께 동기화)
+  gh 로 GitHub 릴리즈를 만들어 SixtarGateMod.dll 을 올립니다.
 
   모드 빌드에는 게임의 MelonLoader\net6 와 Il2CppAssemblies 가 필요해서 GitHub Actions 에서는 빌드할 수 없습니다.
   그래서 게임이 설치된 PC 에서 실행하는 로컬 스크립트입니다.
@@ -155,7 +156,19 @@ $fileVer = (Get-Item $dll).VersionInfo.ProductVersion
 if ([string]::IsNullOrWhiteSpace($fileVer) -or $fileVer -notmatch "^$([regex]::Escape($version))(\.0)?(\+|$)") { throw "빌드된 DLL 버전($fileVer)이 $version 과 다릅니다." }
 
 Step '단위 테스트'
-Invoke-Native '단위 테스트' dotnet @('test', 'tests\SixtarGateMod.Tests\SixtarGateMod.Tests.csproj', '-c', 'Release', '-nologo')
+# 출력을 받아 통과 건수를 릴리즈 노트에 적는다(v2.6.9). 성공 판정은 종료 코드로만.
+$prevEap = $ErrorActionPreference
+$ErrorActionPreference = 'Continue'
+try {
+    $testOut = & dotnet test 'tests\SixtarGateMod.Tests\SixtarGateMod.Tests.csproj' -c Release -nologo 2>&1 | ForEach-Object { "$_" }
+    $testExit = $LASTEXITCODE
+} finally {
+    $ErrorActionPreference = $prevEap
+}
+$testOut | ForEach-Object { Write-Host $_ }
+if ($testExit -ne 0) { throw "단위 테스트 실패 (종료 코드 $testExit)" }
+$testSummary = $testOut | Where-Object { $_ -match '(?:통과|Passed):\s+(\d+)' } | Select-Object -Last 1
+$testLine = if ($testSummary -and $testSummary -match '(?:통과|Passed):\s+(?<n>\d+)') { "단위 테스트 $($Matches['n'])건 통과" } else { '단위 테스트 통과' }
 
 Step '본체 컴파일 검사 (tools\bodycheck)'
 Invoke-Native 'bodycheck' dotnet @('run', '--project', 'tools\bodycheck', '-c', 'Release')
@@ -203,7 +216,8 @@ $(if ($changelogBody) { $changelogBody } else { "$tag" })
 ${bt}SixtarGateMod.dll${bt}을 ${bt}{게임 폴더}\Mods\${bt}에 넣습니다 (MelonLoader 0.7.3 필요). 게임 빌드 $gameBuild 기준이며, 게임 실행 중에는 DLL이 잠겨 있으니 종료 후 복사하세요.
 
 ## 릴리즈 스크립트 검증
-- Release 빌드 성공, 단위 테스트 통과
+- Release 빌드 성공, $testLine
+- 본체 컴파일 검사(${bt}tools/bodycheck${bt}) 통과
 - $sigcheckLine
 - SHA256 (${bt}SixtarGateMod.dll${bt}): ${bt}$dllHash${bt}
 
@@ -230,8 +244,9 @@ try {
 
 $hasLocalRemote = (git remote | Where-Object { $_.Trim() -eq 'local' })
 if ($hasLocalRemote) {
-    try { Invoke-Native 'git push local tag' git @('push', 'local', "refs/tags/$tag") }
-    catch { Write-Warning "local 원격 태그 동기화 실패(계속 진행): $_" }
+    # 태그만 올리면 local 미러의 main 이 태그 커밋보다 뒤처진다(v2.6.4~v2.6.8 는 손으로 git push local main). main 도 함께.
+    try { Invoke-Native 'git push local main+tag' git @('push', 'local', "refs/heads/main:refs/heads/main", "refs/tags/$tag") }
+    catch { Write-Warning "local 원격 main·태그 동기화 실패(계속 진행): $_" }
 }
 
 Step 'GitHub 릴리즈 생성'

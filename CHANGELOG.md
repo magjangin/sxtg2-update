@@ -2,6 +2,28 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.6.9] - 2026-12-06
+
+> 10회 연속 감사 9회차(도구·CI·릴리스 스크립트). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 331건, `bodycheck`, `sigcheck`, `release.ps1` 드라이런), **실기 미확인**. 모드 본체 코드는 바뀌지 않음(버전만).
+
+### 릴리스 스크립트 (`tools/release.ps1`)
+- `local` 원격(로컬 미러)에 태그만 올려 미러의 `main`이 태그 커밋보다 뒤처지던 것을, `main`과 태그를 함께 올리도록(v2.6.4~v2.6.8은 손으로 `git push local main`).
+- 릴리즈 노트 `릴리즈 스크립트 검증`에 단위 테스트 통과 건수와 `bodycheck` 통과를 적음(전에는 "단위 테스트 통과"뿐이고 `bodycheck`는 돌리면서도 적지 않았음).
+
+### CI (`.github/workflows/ci.yml`)
+- `test-windows` 작업 추가: 모드는 Windows에서만 도는데 단위 테스트는 리눅스에서만 돌아, 파일 잠금(`AtomicFile` 교체 재시도)·경로 구분자 같은 Windows 동작을 CI가 시험하지 못했음.
+- `python3 -I tools/docs_sync.py --check` 단계 추가(문서 수치·버전 표기, 도구 자체가 리눅스에서 도는지까지).
+
+### 문서 게이트 (`tools/docs_sync.py`, `SourceHygieneTests`)
+- 단위 테스트 건수(테스트 파일별 `[Fact]` + `[InlineData]` 줄 수 = xUnit이 세는 값)를 `CODE_STRUCTURE.md` 테스트 표·머리·절 제목과 `AGENTS.md`에 자동으로 맞춤. 회차마다 손으로 고치던 것. `SourceHygieneTests.TestCountsInDocsMatchSources`가 CI에서 같은 검사(`MemberData`/`ClassData`가 생기면 정적 집계 전제가 깨졌다고 실패).
+
+### 업데이트 점검 (`tools/version_diff/check_update.ps1`)
+- 모드의 `SteamManifest.PendingBuild`와 같은 판정으로, Steam이 새 빌드 적용을 기다리는 중이면(`TargetBuildID` ≠ `buildid`) "아직 적용 전 파일 기준" 경고.
+
+### 테스트·문서
+- `SourceHygieneTests` +1, `AtomicFileTests` 잠금 재시도 시험을 스레드 풀 지연과 무관하게 (**330건 → 331건**).
+- [BUILD_AND_DEPLOY.md](docs/03-development/BUILD_AND_DEPLOY.md) 릴리즈 절, [REVIEW_2026-12-06.md](docs/03-development/REVIEW_2026-12-06.md) 9장, `CODE_STRUCTURE.md`·`AGENTS.md`·`CURRENT_STATUS.md` 현행화. `tools/lambdascan` 기준 빌드 주석 보강(26945073에서도 ALL PASS).
+
 ## [2.6.8] - 2026-12-06
 
 > 10회 연속 감사 8회차(부팅·업데이트 감지·곡 관리). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 330건, `bodycheck`, `sigcheck`), **실기 미확인**.
