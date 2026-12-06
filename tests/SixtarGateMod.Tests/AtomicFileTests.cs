@@ -38,5 +38,51 @@ public class AtomicFileTests : IDisposable
         string path = Path.Combine(_dir, "lines.txt");
         AtomicFile.WriteAllLines(path, new[] { "k1=v1", "k2=v2" });
         Assert.Equal(new[] { "k1=v1", "k2=v2" }, File.ReadAllLines(path));
+        // File.WriteAllLines와 같은 모양: 마지막 줄 뒤에도 줄바꿈
+        Assert.EndsWith(Environment.NewLine, File.ReadAllText(path));
     }
+
+    [Fact]
+    public void WriteAllBytes_Durable_WritesSameBytes()
+    {
+        string path = Path.Combine(_dir, "save.bin");
+        var data = new byte[] { 0, 1, 2, 0xFF };
+        AtomicFile.WriteAllBytes(path, data, durable: true);
+        Assert.Equal(data, File.ReadAllBytes(path));
+        Assert.Single(Directory.GetFiles(_dir)); // 임시 파일이 남지 않음
+    }
+
+    [Fact]
+    public void Write_RetriesWhileTargetIsBrieflyLocked()
+    {
+        // Windows에서는 공유 위반으로 첫 교체가 실패하고 잠금이 풀린 뒤 다시 시도해 성공한다(리눅스는 처음부터 성공).
+        string path = Path.Combine(_dir, "locked.txt");
+        AtomicFile.WriteAllText(path, "old");
+        var holder = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        var release = Task.Run(async () => { await Task.Delay(30); holder.Dispose(); });
+        AtomicFile.WriteAllText(path, "new");
+        release.Wait();
+        Assert.Equal("new", File.ReadAllText(path));
+        Assert.Single(Directory.GetFiles(_dir));
+    }
+
+    [Fact]
+    public void Write_PermanentFailureThrowsAndLeavesNoTempFile()
+    {
+        // 대상 경로가 폴더면 몇 번을 다시 해도 실패한다: 예외를 그대로 내고 임시 파일은 지운다
+        string path = Path.Combine(_dir, "dir-target");
+        Directory.CreateDirectory(path);
+        Assert.ThrowsAny<Exception>(() => AtomicFile.WriteAllText(path, "x"));
+        Assert.Empty(Directory.GetFiles(_dir));
+    }
+
+    [Theory]
+    [InlineData(typeof(IOException), true)]
+    [InlineData(typeof(UnauthorizedAccessException), true)]
+    [InlineData(typeof(FileNotFoundException), false)]
+    [InlineData(typeof(DirectoryNotFoundException), false)]
+    [InlineData(typeof(PathTooLongException), false)]
+    [InlineData(typeof(InvalidOperationException), false)]
+    public void IsTransient_OnlySharingStyleFailures(Type exceptionType, bool expected)
+        => Assert.Equal(expected, AtomicFile.IsTransient((Exception)Activator.CreateInstance(exceptionType)!));
 }

@@ -2,6 +2,25 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.6.8] - 2026-12-06
+
+> 10회 연속 감사 8회차(부팅·업데이트 감지·곡 관리). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 330건, `bodycheck`, `sigcheck`), **실기 미확인**.
+
+### 업데이트 감지 (`Managers/SteamManifest.cs` 신규, `Managers/UpdateGuard.cs`)
+- Steam이 새 빌드를 받았거나 받을 준비가 됐는데 아직 적용 전이면(`appmanifest`의 `TargetBuildID`가 `buildid`와 다르거나 `StateFlags`에 업데이트 필요 비트) 부팅 때 `[UpdateGuard] Steam이 게임 업데이트(빌드 N)를 기다리고 있습니다` 경고. `AutoUpdateBehavior=0`은 업데이트를 막지 못하므로 다음 실행 때 게임이 바뀔 수 있음을 미리 알림.
+- `buildid` 읽기를 순수 모듈 `SteamManifest`로 옮김(키 정확히 일치·대소문자 무시·숫자만). 게임 폴더 경로 끝에 구분자가 붙어 있으면 `steamapps`를 한 단계 잘못 잡아 매니페스트를 못 찾던 가능성 제거.
+
+### 부팅 (`Core.cs`)
+- 초기화 단계(`UpdateGuard`·`LambdaTranslator`·`CustomTrackManager`·`ModConfig`·`CustomNoteSkin`·`NoteEffects`)마다 예외를 가둠. 전에는 한 단계의 예외가 `OnInitializeMelon`을 끝내 Harmony 패치(오프라인 우회 포함)가 하나도 붙지 않은 채 게임이 떴음. 실패하면 `[Boot] … 초기화 실패(나머지 부팅은 계속)`.
+
+### 저장 안정성 (`Managers/AtomicFile.cs`)
+- 임시 파일 → 교체(`File.Move`)가 공유 위반으로 실패하면 25·50·75ms 간격으로 최대 4번 시도. 백신·검색 색인·클라우드 동기화가 방금 쓴 파일을 잠깐 열거나 편집기로 `config.txt`를 열어 두면 오프라인 세이브 저장·설정 갱신이 그 한 번 사라지던 문제.
+- 오프라인 세이브(`OfflineSaveStore`)와 설정 갱신(`ModConfig` 마이그레이션·도전 옵션 초기화)은 교체 전에 디스크까지 플러시(`durable`): 정전·강제 종료 뒤 0바이트 파일 방지. 다시 만들 수 있는 캐시는 그대로.
+
+### 테스트·문서
+- `SteamManifestTests` 9건 신규, `AtomicFileTests` +9건 (**312건 → 330건**).
+- [REVIEW_2026-12-06.md](docs/03-development/REVIEW_2026-12-06.md) 8장, [BUILD_AND_DEPLOY.md](docs/03-development/BUILD_AND_DEPLOY.md) 업데이트 대기 경고, [OFFLINE_AND_UNLOCK.md](docs/02-systems/OFFLINE_AND_UNLOCK.md) 저장 재시도·플러시, `CODE_STRUCTURE.md`·`AGENTS.md`·`CURRENT_STATUS.md` 현행화.
+
 ## [2.6.7] - 2026-12-06
 
 > 10회 연속 감사 7회차(패치 인프라·업데이트 내성). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 312건, `bodycheck`, `sigcheck`, `lambdascan` ALL PASS), **실기 미확인**.
