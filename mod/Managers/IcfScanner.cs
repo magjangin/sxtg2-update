@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -28,13 +27,8 @@ public static class IcfScanner
     private const string CacheFileName = "SixtarGateMod.IcfCounts.txt";
     private const int MaxSharerNames = 3;
 
-    private sealed class Entry
-    {
-        public int Count;
-        public string Sharers = ""; // 대상 말고 같은 주소를 쓰는 메서드 이름 몇 개
-    }
-
-    private static readonly Dictionary<long, Entry> _byRva = new();
+    // RVA → (공유 메서드 수, 대상 말고 같은 주소를 쓰는 메서드 이름 몇 개). 파일 형식은 IcfCacheFile(단위 테스트).
+    private static readonly Dictionary<long, IcfCacheFile.Entry> _byRva = new();
     private static IntPtr _base;
 
     /// <summary>검사 결과를 쓸 수 있으면 true. 실패하면 PatchResilience는 빈 스텁 검사만 한다.</summary>
@@ -152,11 +146,8 @@ public static class IcfScanner
             names.TryGetValue(code, out var list);
             // il2cpp_image_get_class 루프에서 한 번도 안 나온 주소(예: 닫힌 제네릭 클래스의 메서드)는
             // 0(안전)으로 묻지 않고 -1(미발견)로 기록해 호출부가 미스캔 경고를 남기도록 한다.
-            _byRva[code.ToInt64() - _base.ToInt64()] = new Entry
-            {
-                Count = n == 0 ? -1 : n,
-                Sharers = list == null ? "" : string.Join(", ", list),
-            };
+            _byRva[code.ToInt64() - _base.ToInt64()] = new IcfCacheFile.Entry(
+                n == 0 ? -1 : n, list == null ? "" : string.Join(", ", list));
         }
         return total;
     }
@@ -185,34 +176,18 @@ public static class IcfScanner
         }
     }
 
-    // 형식: 첫 줄 "fingerprint=…", 이후 "0xRVA=개수|이름, 이름". 사람이 열어 봐도 읽히게 단순 텍스트.
     private static bool TryLoadCache(string path, string fingerprint, ICollection<IntPtr> targets)
     {
         if (!File.Exists(path)) return false;
-        var lines = File.ReadAllLines(path, Encoding.UTF8);
-        if (lines.Length == 0 || lines[0] != "fingerprint=" + fingerprint) return false;
+        var map = IcfCacheFile.Parse(File.ReadAllText(path, Encoding.UTF8), fingerprint);
+        if (map == null) return false;
 
-        for (int i = 1; i < lines.Length; i++)
-        {
-            string line = lines[i];
-            int eq = line.IndexOf('=');
-            if (eq <= 2 || !line.StartsWith("0x", StringComparison.Ordinal)) continue;
-            if (!long.TryParse(line.AsSpan(2, eq - 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out long rva)) continue;
-            int bar = line.IndexOf('|', eq);
-            string countText = bar < 0 ? line.Substring(eq + 1) : line.Substring(eq + 1, bar - eq - 1);
-            if (!int.TryParse(countText, NumberStyles.Integer, CultureInfo.InvariantCulture, out int count)) continue;
-            _byRva[rva] = new Entry { Count = count, Sharers = bar < 0 ? "" : line.Substring(bar + 1) };
-        }
+        // 새 훅 대상이 생겼으면(또는 그 줄이 깨졌으면) 다시 훑는다
+        var rvas = new List<long>(targets.Count);
+        foreach (var t in targets) rvas.Add(t.ToInt64() - _base.ToInt64());
+        if (!IcfCacheFile.Covers(map, rvas)) return false;
 
-        // 새 훅 대상이 생겼으면 다시 훑는다
-        foreach (var t in targets)
-        {
-            if (!_byRva.ContainsKey(t.ToInt64() - _base.ToInt64()))
-            {
-                _byRva.Clear();
-                return false;
-            }
-        }
+        foreach (var kv in map) _byRva[kv.Key] = kv.Value;
         return true;
     }
 
@@ -220,18 +195,7 @@ public static class IcfScanner
     {
         try
         {
-            var sb = new StringBuilder();
-            sb.Append("fingerprint=").Append(fingerprint).Append('\n');
-            var keys = new List<long>(_byRva.Keys);
-            keys.Sort();
-            foreach (long rva in keys)
-            {
-                var e = _byRva[rva];
-                sb.Append("0x").Append(rva.ToString("X", CultureInfo.InvariantCulture)).Append('=').Append(e.Count.ToString(CultureInfo.InvariantCulture));
-                if (e.Sharers.Length > 0) sb.Append('|').Append(e.Sharers);
-                sb.Append('\n');
-            }
-            AtomicFile.WriteAllText(path, sb.ToString());
+            AtomicFile.WriteAllText(path, IcfCacheFile.Format(fingerprint, _byRva));
         }
         catch (Exception ex)
         {
