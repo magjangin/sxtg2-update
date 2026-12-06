@@ -78,13 +78,18 @@ public static class CustomAudioManager
     private static float GetCorrectionVolume(SoundModuleForFMOD module)
         => _getCurrectionVolume != null ? _getCurrectionVolume(module) : 1f;
 
-    public static void PlayLocal(SoundModuleForFMOD module, string filePath, ISoundModule.SoundChannel channel, float position)
+    /// <param name="loop">
+    /// 곡 선택 프리뷰는 반복한다(v2.6.4). 전에는 본곡과 같이 LOOP_OFF라 프리뷰 파일(보통 15~30초)이 끝나면 곡을 다시
+    /// 고를 때까지 무음이었다. 게임의 SoundController는 프리뷰 위치를 보지 않고 FMOD 이벤트에 재생을 맡기므로
+    /// 반복은 스트림이 스스로 해야 한다. 본곡(Game 채널)은 곡 길이·종료 판정(GetStreamLength) 때문에 반복하지 않는다.
+    /// </param>
+    public static void PlayLocal(SoundModuleForFMOD module, string filePath, ISoundModule.SoundChannel channel, float position, bool loop = false)
     {
         StopLocal(channel);
         module.Stop(channel);
 
         var core = RuntimeManager.CoreSystem;
-        var result = core.createStream(filePath, MODE.CREATESTREAM | MODE.LOOP_OFF, out Sound sound);
+        var result = core.createStream(filePath, MODE.CREATESTREAM | (loop ? MODE.LOOP_NORMAL : MODE.LOOP_OFF), out Sound sound);
         if (result != RESULT.OK)
         {
             Melon<Core>.Logger.Error($"{LOG_PREFIX} createStream 실패 ({result}): '{filePath}'");
@@ -113,8 +118,11 @@ public static class CustomAudioManager
             ch.setVolume(volume);
             uint lengthMs = 0;
             if (sound.getLength(out uint len, TIMEUNIT.MS) == RESULT.OK) lengthMs = len;
-            if (position > 0f && lengthMs > 0)
-                ch.setPosition((uint)(lengthMs * Math.Clamp(position, 0f, 1f)), TIMEUNIT.MS);
+            uint startMs = AudioMath.StartMs(position, lengthMs);
+            if (startMs > 0)
+                ch.setPosition(startMs, TIMEUNIT.MS);
+            if (loop)
+                ch.setLoopCount(-1);
             ch.setPaused(false);
 
             Streams[channel] = new LocalStream { Sound = sound, Channel = ch, LengthSeconds = lengthMs / 1000f, LengthMs = lengthMs };
@@ -126,7 +134,7 @@ public static class CustomAudioManager
             try { sound.release(); } catch (Exception) { /* 이미 해제됨 */ }
             throw;
         }
-        Core.DebugLog($"{LOG_PREFIX} 스트리밍 재생: '{Path.GetFileName(filePath)}', 채널 {channel}, 볼륨 {volume:F2}");
+        Core.DebugLog($"{LOG_PREFIX} 스트리밍 재생: '{Path.GetFileName(filePath)}', 채널 {channel}, 볼륨 {volume:F2}{(loop ? ", 반복" : "")}");
     }
 
     private static void ApplyVolumes(SoundModuleForFMOD? module)
@@ -185,9 +193,7 @@ public static class CustomAudioManager
     {
         public static void Prefix(float time, ISoundModule.SoundChannel channel)
         {
-            if (!float.IsFinite(time) || !Streams.TryGetValue(channel, out var s)) return;
-            uint maxMs = s.LengthMs > 0 ? s.LengthMs - 1 : uint.MaxValue;
-            uint posMs = (uint)Math.Clamp(Math.Floor(Math.Max(0.0, time) * 1000.0), 0.0, maxMs);
+            if (!Streams.TryGetValue(channel, out var s) || !AudioMath.TrySeekMs(time, s.LengthMs, out uint posMs)) return;
             s.Channel.setPosition(posMs, TIMEUNIT.MS);
             s.Channel.setPaused(false);
         }

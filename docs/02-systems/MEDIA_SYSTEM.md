@@ -7,12 +7,13 @@
 | 경로 | 언제 | 방식 |
 | --- | --- | --- |
 | `RequestAlbumSprite` | 곡 선택(가운데, 목록 행) | 비동기: 작업 스레드에서 `PngDecoder`로 RGBA 디코딩 → 메인 스레드에서 `TextureFromRgba` 한 번 업로드 → 콜백 |
-| `PreloadAll` | CUSTOM 탭 첫 진입 | 모든 자켓을 하나씩 백그라운드 로드 |
+| `PreloadAll` | CUSTOM 탭 첫 진입·`hwa\` 재스캔 | 모든 자켓을 하나씩 백그라운드 로드(진행 중에 재스캔되면 끝난 뒤 새 목록으로 이어서, v2.6.4) |
 | `GetOrCreateAlbumSprite` | 로딩·일시정지·결과 | 캐시 조회 (없으면 동기 `LoadImage`) |
 
 - 1080p PNG를 메인 스레드에서 `ImageConversion.LoadImage`하면 50~100ms 멈춥니다. 그래서 비동기로 바꿨습니다.
 - Unity 자체 비동기 경로(`DownloadHandlerTexture`)는 이 빌드에서 생성자가 빠져 있어 못 씁니다.
 - `PngDecoder`는 비인터레이스 PNG의 8비트(색 형식 0/2/3/4/6), 16비트(0/2/4/6, 상위 바이트), 1/2/4비트(회색조 0·팔레트 3)를 지원(16비트·저비트는 v2.6.3부터, 전엔 메인 스레드 `LoadImage`로 자켓마다 50~100ms 끊김). 그 밖(JPG, 인터레이스, 회색조/RGB `tRNS`, 4천만 픽셀 초과 `MaxPixels`, 손상된 zlib)은 `false`를 돌려주고 `LoadImage`로 대신합니다. v2.3.5부터 작업 스레드가 이미 읽은 바이트를 그대로 넘겨 메인 스레드에서 파일을 다시 읽지 않습니다(파일 I/O 실패 시에도 메인 스레드 동기 재읽기를 건너뜀, v2.4.8).
+- 자켓 파일은 공유 모드(`TextDecoder.ReadAllBytesShared`)로 읽습니다(v2.6.4). 전엔 `File.ReadAllBytes`라 이미지 편집기가 쓰기로 열어 둔 자켓은 읽기 실패가 실패 기록에 남아 다음 `hwa\` 재스캔 전까지 기본 자켓이었습니다.
 - `TryGetCachedSprite`로 곡 선택·목록 행 캐시 히트 시 람다 할당과 중복 `op_Equality`를 생략합니다(v2.4.8).
 - RGBA(색 형식 6)는 행 단위 한 번 복사(v2.3.5, 1080p당 `Buffer.BlockCopy` 207만 회 → 1,080회).
 - 캐시 키 = 곡 ID + 자켓 파일 크기·수정 시각(`JacketStamp`, v2.3.4). 비동기 해독 도중 동기 경로가 먼저 캐시를 채웠으면 텍스처를 또 만들지 않습니다(v2.3.5).

@@ -1,6 +1,6 @@
 # 코드 구조
 
-`mod/` 41개 파일, 12,608줄 (2026-12-06 v2.6.3 갱신). 순수 모듈 단위 테스트는 `tests/SixtarGateMod.Tests/`(15개 테스트 파일, 235건; 테스트 스텁 `TestStubs.cs` 포함 `.cs` 16개)에 있습니다. 모듈 관계는 [ARCHITECTURE.md](../00-overview/ARCHITECTURE.md), 훅 목록은 [HOOK_TABLE.md](../02-systems/HOOK_TABLE.md).
+`mod/` 42개 파일, 12,671줄 (2026-12-06 v2.6.4 갱신). 순수 모듈 단위 테스트는 `tests/SixtarGateMod.Tests/`(16개 테스트 파일, 251건; 테스트 스텁 `TestStubs.cs` 포함 `.cs` 17개)에 있습니다. 모듈 관계는 [ARCHITECTURE.md](../00-overview/ARCHITECTURE.md), 훅 목록은 [HOOK_TABLE.md](../02-systems/HOOK_TABLE.md).
 
 | 파일 | 줄 | 역할 |
 | --- | ---: | --- |
@@ -12,8 +12,8 @@
 | `Managers/UpdateGuard.cs` | 442 | Steam 빌드 확인(크기+PE `TimeDateStamp`), `HasRequiredBinaryKeys` 신뢰 지문 비교, `Il2CppDataDirectory` 우선 탐색, 패치 점검 요약 한 줄, Unity 예외 포워딩 |
 | `Loaders/BmsParser.cs` | 429 | `ReadOnlySpan<char>` 스트리밍 파싱, `#BPM0xx` 3자리 헤더·0/극소·위치 0 BPM, 변속(03/08)·변박(02 상한 1000)·네이티브 `03`/`05` WAV 키 반영, 레인별 마지막 노트 시각 |
 | `Managers/ModConfig.cs` | 409 | 설정 파일 I/O(`FileShare.ReadWrite`, `AtomicFile`, `TextDecoder.InfoFallback`, `(LastWriteTimeUtc, Length)` 비교, `MaxScore` `double`). 순수 파싱/마이그레이션은 `ModConfigParser`에 위임 |
+| `Managers/MediaOverrideManager.cs` | 399 | 자켓 비동기/캐시(`TryGetCachedSprite`, I/O 실패 시 동기 재읽기 생략, `LoadRawTextureData` `w*h*4`, 임시 `Texture2D` `finally` 파괴), BGA URL |
 | `Managers/X64Decoder.cs` | 390 | 최소 x64 명령 길이 해독기 + 레지스터 쓰기 마스크 (`0F 38`/`0F 3A`/`F3 0F 7E`/고바이트 `AH..BH`·`blsr`/`mulx`·`REX.W`+`0x66`·`cmov`/`movzx`/`cmpxchg`) |
-| `Managers/MediaOverrideManager.cs` | 376 | 자켓 비동기/캐시(`TryGetCachedSprite`, I/O 실패 시 동기 재읽기 생략, `LoadRawTextureData` `w*h*4`, 임시 `Texture2D` `finally` 파괴), BGA URL |
 | `Features/PlayAssist.cs` | 374 | 판정 세션(확정 경계 포인터 리셋, `EndPlay` 모듈별 `Cleanup` 격리, 곡마다 판정 범위 기본값 복원), AutoPlay, AllPerfect, 점수(`UpdateScore`·카운트다운·`Finalizer`), 커스텀/보조 시 항상 기록 차단 (`RecordAdventurePlayData` `[CriticalPatch]` 포함) |
 | `Managers/PatchSignatureCheck.cs` | 331 | 패치 인자 ↔ 훅 대상 시그니처 대조(이름·값/구조체/포인터 형식·위치 인자·`__instance`·`CompareResult` `IsAssignableFrom`·정확 대소문자 `FieldInfo`+`___0`), `PickOverload`, `PickChangedSignature`, `SameNameMethods` |
 | `Features/NoteEffects.cs` | 319 | 속도 카오스, 히든/페이드, `HeadPosition`/`NoteLength` 동적 패치 분리(`SetNotePatches`·동일 노트 포인터 캐시·`renderRange` 복구) |
@@ -25,7 +25,7 @@
 | `Features/Overlay.cs` | 285 | uGUI 즉시모드 그리기, `Item.Go` 캐시·단조 증가 `SiblingOrder`, `Box`/`Rgba`/`White`, `InvalidateSpriteCache`, `ForceRecheck`, 폰트 재해석 풀 전파 |
 | `Managers/IcfScanner.cs` | 257 | 실행 중 ICF 검사: 훅 대상 주소 공유 수(미스캔 `-1`, `_base == IntPtr.Zero` 메모리 스캔 폴백), `[IcfShared]`, 원자적 캐시(불변 로케일) |
 | `Features/RandomNoteSkin.cs` | 248 | 랜덤 노트 스킨 (지연 `_getNoteRef`·프리팹 값 1회 읽기·빈 캐시 고착 방지, 스폰 훅은 CustomNoteSkin과 공용) |
-| `Managers/CustomAudioManager.cs` | 228 | FMOD Core 스트림 재생/정지/탐색(`LocalStream.LengthMs` 캐시·`getMasterChannelGroup` 결과 확인·`ChangeVolume` 정확한 시그니처·`ApplyVolumes` null 가드·`ForgetAll`) |
+| `Managers/CustomAudioManager.cs` | 234 | FMOD Core 스트림 재생/정지/탐색(`LocalStream.LengthMs` 캐시·`getMasterChannelGroup` 결과 확인·`ChangeVolume` 정확한 시그니처·`ApplyVolumes` null 가드·`ForgetAll`) |
 | `Managers/ModConfigParser.cs` | 223 | `config.txt` 순수 파싱·색상 정규화·v7~v14 대소문자 무시 마이그레이션·숫자 파싱 경고·초기화 헬퍼 (게임 DLL 비의존 순수 모듈) |
 | `Features/CustomMarathon.cs` | 218 | 마라톤 (`Queue.Count == 0` 완료 배너·`Loading` 유지·Pause→Exit·예외 가드 및 상태 복구) |
 | `Features/JudgmentBar.cs` | 216 | 판정바 (인덱스 전진·16개 일괄 정리, `maxMs <= 0` 방어, `-0.0f`·`0.0 ms (FAST)` 정리, `ShapeCache` `Reset` 일괄 정리) |
@@ -44,9 +44,10 @@
 | `Managers/ModLog.cs` | 67 | 작업 스레드 로그 버퍼 (`DebugLog=0` 시 메인 로거 생략, `RunCaptured` 예외 보존) |
 | `Managers/AtomicFile.cs` | 51 | 임시 파일(`ProcessId`+`Guid`) → `File.Move` 원자적 UTF-8/바이트 쓰기 유틸 (`UpdateGuard`·`LambdaTranslator`·`IcfScanner`·`ModConfig` 공용) |
 | `Managers/ScoreMath.cs` | 51 | `MaxScore` 범위 맞춤(`< 1` 기본값 정규화, `double` 오버로드) 및 int 포화 점수 환산 |
+| `Managers/AudioMath.cs` | 34 | 커스텀 음원 스트림 위치 계산: `Play` 시작 비율 → ms(끝 1ms 앞까지), `Resume(time)` 이동 ms(유한성·범위) (순수 모듈) |
 | `Models/CustomAlbumInfo.cs` | 34 | 앨범 정보 |
 
-## 순수 모듈 테스트 (`tests/SixtarGateMod.Tests/`, 235건)
+## 순수 모듈 테스트 (`tests/SixtarGateMod.Tests/`, 251건)
 
 | 파일 | 건수 | 대상 |
 | --- | ---: | --- |
@@ -59,6 +60,7 @@
 | `BuildFingerprintTests.cs` | 13 | `BuildFingerprint` 지문 비교·`HasRequiredBinaryKeys`·왕복·PE 타임스탬프·메타데이터 헤더·`loaderVersion`·`VerifiedPlayTracker`(`PlayLoading` 포함) |
 | `NativeLambdaScanTests.cs` | 11 | `NativeLambdaScan` 레지스터 추적·`call`/`xor`/`lea`/즉값 위장/`disp32`·전방 분기 `ret` 통과(`i > maxBranchTarget`)·단일/이중 `int3`·느슨 모드 |
 | `ScoreMathTests.cs` | 11 | `ScoreMath` `MaxScore` 범위 맞춤(`< 1` 정규화), `double` 정밀도, 상한에서 넘침 없음, 게임과 같은 내림, `NaN`/`Infinity` `0` 가드 |
+| `AudioMathTests.cs` | 16 | `AudioMath` `Play` 시작 비율 → ms(0 이하·NaN·1 이상·길이 0·uint 끝 근처), `Resume(time)` 이동 ms(음수·길이 초과·길이 모름·비유한 거부) |
 | `SourceHygieneTests.cs` | 11 | 이유 없는 빈 `catch` 금지, 버전 일치(문서 머리 `docs/README.md`·`CURRENT_STATUS.md` 포함), `CODE_STRUCTURE.md` 파일별 줄 수 일치(`tools/docs_sync.py`), 상대 마크다운 링크 전수 확인, IL2CPP 금지 패턴(`Color.<상수>`/`Vector2`/`Vector3` 포함 + 보간 문자열 렉서), `[CriticalPatch]`, `HarmonyDontPatchAll`, `DefaultTemplate` 검증 |
 | `TextDecoderTests.cs` | 22 | `TextDecoder` UTF-8/UTF-16/UTF-32 BOM·무BOM·GBK/Big5/CP949/Shift-JIS 판별·짧은 CP949 한글의 반각 가타카나 오독 방지·진짜 반각 가타카나 유지·`ReadAllBytesShared` 공유 읽기·ANSI 중복 생략·lossy 폴백·캐시 일관성 |
 | `TrackInfoParserTests.cs` | 8 | `TrackInfoParser` 다국어 키·`LevelKeys` 우선순위·전각 구분자·주석/첫 값 우선·축약형(`:`/`-` 예외)/정상 따옴표 보존·Fast-Path |

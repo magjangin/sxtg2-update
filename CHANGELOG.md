@@ -2,6 +2,23 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.6.4] - 2026-12-06
+
+> 10회 연속 감사 4회차(오디오·BGA·자켓 미디어 계층). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 251건, `bodycheck`, `sigcheck`), **실기 미확인**.
+
+### 오디오 (`Managers/CustomAudioManager.cs`, 신규 `Managers/AudioMath.cs`)
+- **개선:** 커스텀 곡 프리뷰를 반복 재생(`LOOP_NORMAL` + `setLoopCount(-1)`). 전에는 본곡과 같이 `LOOP_OFF`라 `demo.*`(보통 15~30초)가 끝나면 곡을 다시 고를 때까지 무음이었음. 곡 선택 `SoundController`는 `Play` 한 번 뒤 재생을 FMOD 이벤트에 맡기므로 반복은 스트림이 스스로 해야 함. 본곡(`Game` 채널)은 종료 판정 때문에 그대로 반복 안 함.
+- `Play`의 `position`(곡 길이 비율, 원본 기계어로 확인)과 `Resume(time)`의 위치 계산을 순수 모듈 `AudioMath`로 분리해 단위 테스트. 시작 위치는 끝 1ms 앞까지로 자름(전엔 `position = 1`이면 정확히 끝으로 옮김).
+- 점검만: `StopAll()`은 내부에서 `Stop(channel)`을 직접 불러 기존 훅이 처리, `SetTemporaryVolume`은 어드벤처 대사 모듈 전용(호출자 5곳 기계어 확인)이라 커스텀 곡과 무관.
+
+### 자켓 (`Managers/MediaOverrideManager.cs`)
+- **버그 수정:** 자켓 파일을 `File.ReadAllBytes`로 읽어, 이미지 편집기가 쓰기로 열어 둔 자켓은 읽기 실패가 실패 기록에 남아 다음 `hwa\` 재스캔 전까지 기본 자켓으로 보이던 문제. 공유 모드(`TextDecoder.ReadAllBytesShared`)로 읽음(작업 스레드·동기 경로 모두).
+- **개선:** 자켓 미리 읽기(`PreloadAll`) 도중 `hwa\` 재스캔이 일어나면 새 곡 목록의 미리 읽기 요청을 버리던 것을, 진행 중인 것이 끝난 뒤 새 목록으로 이어서 읽도록(이미 캐시된 자켓은 건너뜀).
+
+### 테스트·문서
+- `AudioMathTests` 16건 (**235건 → 251건**).
+- [AUDIO_SYSTEM.md](docs/02-systems/AUDIO_SYSTEM.md) 프리뷰 반복·`position` 의미·훅하지 않는 함수, [MEDIA_SYSTEM.md](docs/02-systems/MEDIA_SYSTEM.md) 공유 읽기·미리 읽기 대기열, [REVIEW_2026-12-06.md](docs/03-development/REVIEW_2026-12-06.md) 4장, `CODE_STRUCTURE.md`·`AGENTS.md`·`CURRENT_STATUS.md` 현행화.
+
 ## [2.6.3] - 2026-12-06
 
 > 10회 연속 감사 3회차(차트·메타데이터·이미지 로더). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 235건, `bodycheck`, `sigcheck`), **실기 미확인**.
