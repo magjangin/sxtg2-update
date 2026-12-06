@@ -48,6 +48,69 @@ public class TextDecoderTests
         Assert.Equal("Title: 하얀 그리움", text);
     }
 
+    // v2.6.3: 바이트가 모두 0xA1~0xDF인 짧은 CP949 한글은 Shift-JIS로도 오류 없이 풀려 반각 가타카나가 됐다.
+    [Theory]
+    [InlineData("#TITLE 봄날\n#00111:01")]
+    [InlineData("#TITLE 봄날 (Remix)\n#ARTIST DJ\n")]
+    public void Decode_ShortCp949Bms_IsNotMisreadAsHalfWidthKatakana(string original)
+    {
+        byte[] cp949 = Encoding.GetEncoding(949).GetBytes(original);
+        Assert.Equal(original.Replace("봄날", "ｺｽｳｯ"), Encoding.GetEncoding(932, EncoderFallback.ExceptionFallback, DecoderFallback.ExceptionFallback).GetString(cp949)); // 전제: SJIS로도 풀림
+
+        Assert.Equal(original, TextDecoder.Decode(cp949, TextDecoder.BmsFallback, out string enc));
+        Assert.NotEqual("shift_jis", enc);
+    }
+
+    [Fact]
+    public void Decode_GenuineHalfWidthKatakana_StaysShiftJis()
+    {
+        // 한글로 풀리지 않는 진짜 반각 가타카나 제목은 보류했던 Shift-JIS 결과를 그대로 쓴다.
+        byte[] sjis = Encoding.GetEncoding(932).GetBytes("#TITLE ﾃｽﾄ\n#00111:01");
+        Assert.Equal("#TITLE ﾃｽﾄ\n#00111:01", TextDecoder.Decode(sjis, TextDecoder.BmsFallback, out string enc));
+        Assert.Equal("shift_jis", enc);
+
+        // 전각 가나가 섞이면 처음부터 Shift-JIS로 확정
+        byte[] mixed = Encoding.GetEncoding(932).GetBytes("#TITLE ﾃｽﾄ テスト");
+        Assert.Equal("#TITLE ﾃｽﾄ テスト", TextDecoder.Decode(mixed, TextDecoder.BmsFallback, out string encMixed));
+        Assert.Equal("shift_jis", encMixed);
+    }
+
+    [Theory]
+    [InlineData("ｺｽｳｯ", true)]
+    [InlineData("#TITLE ｺｽｳｯ", true)]
+    [InlineData("ﾃｽﾄ テスト", false)]
+    [InlineData("ﾃｽﾄ 漢字", false)]
+    [InlineData("plain ascii", false)]
+    [InlineData("봄날", false)]
+    public void IsHalfWidthKanaOnly_Classifies(string text, bool expected)
+        => Assert.Equal(expected, TextDecoder.IsHalfWidthKanaOnly(text));
+
+    [Theory]
+    [InlineData("#TITLE 봄날", true)]
+    [InlineData("별빛 ★ 축제", true)]
+    [InlineData("봄 測試標題", false)]
+    [InlineData("ascii only", false)]
+    public void IsMostlyHangul_Classifies(string text, bool expected)
+        => Assert.Equal(expected, TextDecoder.IsMostlyHangul(text));
+
+    [Fact]
+    public void ReadAllBytesShared_ReadsWhileAnotherHandleWrites()
+    {
+        string temp = Path.Combine(Path.GetTempPath(), $"sxtg_bytes_{Guid.NewGuid():N}.bms");
+        try
+        {
+            using (var writer = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.ReadWrite))
+            {
+                writer.Write(new byte[] { 1, 2, 3, 4 });
+                writer.Flush();
+                Assert.Equal(new byte[] { 1, 2, 3, 4 }, TextDecoder.ReadAllBytesShared(temp));
+            }
+            File.WriteAllBytes(temp, Array.Empty<byte>());
+            Assert.Empty(TextDecoder.ReadAllBytesShared(temp));
+        }
+        finally { File.Delete(temp); }
+    }
+
     [Fact]
     public void Decode_CachedEncoding_ConsistentOnMultipleCalls()
     {

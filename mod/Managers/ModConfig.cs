@@ -113,10 +113,7 @@ public static class ModConfig
 
     private static string[] ReadConfigLines()
     {
-        using var fs = new FileStream(ConfigPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-        using var ms = new MemoryStream();
-        fs.CopyTo(ms);
-        string text = Loaders.TextDecoder.Decode(ms.ToArray(), Loaders.TextDecoder.InfoFallback, out _);
+        string text = Loaders.TextDecoder.ReadAllText(ConfigPath, Loaders.TextDecoder.InfoFallback);
         return text.Replace("\r", "").Split('\n');
     }
 

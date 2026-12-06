@@ -98,10 +98,65 @@ public class PngDecoderTests
     }
 
     [Fact]
-    public void Interlaced_And16Bit_AreRejectedForFallback()
+    public void Interlaced_AndInvalidDepthCombos_AreRejectedForFallback()
     {
         Assert.False(PngDecoder.TryDecode(Png(1, 1, 2, new byte[] { 0, 1, 2, 3 }, interlace: 1), 0, out _, out _, out _));
-        Assert.False(PngDecoder.TryDecode(Png(1, 1, 0, new byte[] { 0, 1, 2 }, bitDepth: 16), 0, out _, out _, out _));
+        // PNG 규격에 없는 조합: RGB 4비트, 팔레트 16비트, 회색조 3비트
+        Assert.False(PngDecoder.TryDecode(Png(1, 1, 2, new byte[] { 0, 0x12, 0x30 }, bitDepth: 4), 0, out _, out _, out _));
+        Assert.False(PngDecoder.TryDecode(Png(1, 1, 3, new byte[] { 0, 0, 0 }, bitDepth: 16, plte: new byte[] { 1, 2, 3 }), 0, out _, out _, out _));
+        Assert.False(PngDecoder.TryDecode(Png(1, 1, 0, new byte[] { 0, 0 }, bitDepth: 3), 0, out _, out _, out _));
+    }
+
+    // v2.6.3: 16비트·1/2/4비트는 예전엔 메인 스레드 LoadImage로 넘어가 자켓마다 끊김이 있었다.
+    [Fact]
+    public void Rgba16_KeepsHighByte_AndSubFilterStepsByEightBytes()
+    {
+        // 한 행 2픽셀, 필터 1(Sub): 둘째 픽셀 = 첫째 + (1,1,1,1,1,1,1,1) → 상위 바이트 각 +1
+        var raw = new byte[] { 1, 0x10, 0xFF, 0x20, 0xFF, 0x30, 0xFF, 0x40, 0xFF, 1, 0, 1, 0, 1, 0, 1, 0 };
+        Assert.True(PngDecoder.TryDecode(Png(2, 1, 6, raw, bitDepth: 16), 0, out int w, out int h, out var rgba));
+        Assert.Equal((2, 1), (w, h));
+        Assert.Equal(new byte[] { 0x10, 0x20, 0x30, 0x40, 0x11, 0x21, 0x31, 0x41 }, rgba);
+    }
+
+    [Fact]
+    public void Rgb16_Gray16_GrayAlpha16_Decode()
+    {
+        Assert.True(PngDecoder.TryDecode(Png(1, 1, 2, new byte[] { 0, 0xAA, 0, 0xBB, 0, 0xCC, 0 }, bitDepth: 16), 0, out _, out _, out var rgb));
+        Assert.Equal(new byte[] { 0xAA, 0xBB, 0xCC, 255 }, rgb);
+        Assert.True(PngDecoder.TryDecode(Png(1, 1, 0, new byte[] { 0, 0x7F, 0xFF }, bitDepth: 16), 0, out _, out _, out var gray));
+        Assert.Equal(new byte[] { 0x7F, 0x7F, 0x7F, 255 }, gray);
+        Assert.True(PngDecoder.TryDecode(Png(1, 1, 4, new byte[] { 0, 0x40, 0, 0x80, 0 }, bitDepth: 16), 0, out _, out _, out var ga));
+        Assert.Equal(new byte[] { 0x40, 0x40, 0x40, 0x80 }, ga);
+    }
+
+    [Fact]
+    public void Gray1Bit_And2Bit_ScaleToFullRange()
+    {
+        // 1비트 10픽셀: 1010000011 → 바이트 0b10100000, 0b11000000 (행 끝 남는 비트는 무시)
+        Assert.True(PngDecoder.TryDecode(Png(10, 1, 0, new byte[] { 0, 0b1010_0000, 0b1100_0000 }, bitDepth: 1), 0, out int w, out _, out var g1));
+        Assert.Equal(10, w);
+        var expected1 = new[] { 255, 0, 255, 0, 0, 0, 0, 0, 255, 255 };
+        for (int x = 0; x < 10; x++) Assert.Equal(expected1[x], g1[x * 4]);
+
+        // 2비트 4픽셀: 0,1,2,3 → 0,85,170,255
+        Assert.True(PngDecoder.TryDecode(Png(4, 1, 0, new byte[] { 0, 0b00_01_10_11 }, bitDepth: 2), 0, out _, out _, out var g2));
+        Assert.Equal(new byte[] { 0, 0, 0, 255, 85, 85, 85, 255, 170, 170, 170, 255, 255, 255, 255, 255 }, g2);
+    }
+
+    [Fact]
+    public void Palette4Bit_WithTrns_AndOutOfRangeIndexFails()
+    {
+        var plte = new byte[] { 255, 0, 0, 0, 255, 0, 0, 0, 255 };
+        var trns = new byte[] { 10 };
+        // 4비트 3픽셀: 색인 0,2,1 → 바이트 0x02, 0x10 / 두 행, 둘째 행은 Up 필터(값 0 → 위 행과 같음)
+        var raw = new byte[] { 0, 0x02, 0x10, 2, 0, 0 };
+        Assert.True(PngDecoder.TryDecode(Png(3, 2, 3, raw, bitDepth: 4, plte: plte, trns: trns), 0, out _, out int h, out var rgba));
+        Assert.Equal(2, h);
+        Assert.Equal(new byte[] { 255, 0, 0, 10, 0, 0, 255, 255, 0, 255, 0, 255 }, rgba[..12]);
+        Assert.Equal(rgba[..12], rgba[12..]);
+
+        // 팔레트에 없는 색인 5는 실패(LoadImage 폴백)
+        Assert.False(PngDecoder.TryDecode(Png(1, 1, 3, new byte[] { 0, 0x50 }, bitDepth: 4, plte: plte), 0, out _, out _, out _));
     }
 
     [Fact]
@@ -266,9 +321,9 @@ public class PngDecoderTests
         dupIhdr.Write(Chunk("IEND", Array.Empty<byte>()));
         Assert.False(PngDecoder.TryDecode(dupIhdr.ToArray(), 0, out _, out _, out _));
 
-        // Invalid PLTE length (not divisible by 3) & unsupported 4-bit depth & short buffer
+        // Invalid PLTE length (not divisible by 3) & RGB at 4 bits (not a PNG combination; 4-bit gray is valid since v2.6.3) & short buffer
         Assert.False(PngDecoder.TryDecode(Png(1, 1, 3, new byte[] { 0, 0 }, plte: new byte[] { 1, 2 }), 0, out _, out _, out _));
-        Assert.False(PngDecoder.TryDecode(Png(1, 1, 0, new byte[] { 0, 0 }, bitDepth: 4), 0, out _, out _, out _));
+        Assert.False(PngDecoder.TryDecode(Png(1, 1, 2, new byte[] { 0, 0 }, bitDepth: 4), 0, out _, out _, out _));
         Assert.False(PngDecoder.TryDecode(new byte[16], 0, out _, out _, out _));
     }
 
