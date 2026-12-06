@@ -15,7 +15,7 @@ using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using SixtarGateMod.Managers;
 using SixtarGateMod.Features;
 
-[assembly: MelonInfo(typeof(SixtarGateMod.Core), "SixtarGateMod", "2.6.9", "화영왕 (Hwa-young-wang)")]
+[assembly: MelonInfo(typeof(SixtarGateMod.Core), "SixtarGateMod", "2.7.0", "화영왕 (Hwa-young-wang)")]
 [assembly: MelonGame("Lyrebird Studio", "Sixtar Gate STARTRAIL")]
 // OnInitializeMelon calls PatchAll itself; without this MelonLoader auto-patches too and every hook runs twice.
 [assembly: HarmonyDontPatchAll]
@@ -272,6 +272,17 @@ public class Core : MelonMod
         }
     }
 
+    /// <summary>
+    /// 정적 패치용 한 번만 경고(v2.7.0). 곡 종료·카테고리 훅은 게임 메서드 안에서 돌아, 예외가 새면 원본까지 끊긴다
+    /// (매 프레임 훅이면 Player.log가 같은 예외로 가득 참). 첫 예외만 남기고 그 뒤는 조용히 원본 동작에 맡긴다.
+    /// </summary>
+    internal static void WarnOnce(ref bool logged, string label, Exception ex)
+    {
+        if (logged) return;
+        logged = true;
+        Melon<Core>.Logger.Warning($"{label} (이후 같은 오류는 생략): {ex}");
+    }
+
     private void LogOnce(ref bool logged, string label, Exception ex)
     {
         if (logged) return;
@@ -349,21 +360,31 @@ public class Core : MelonMod
         public static MethodBase? TargetMethod()
             => PatchResilience.ResolveMethod(typeof(RhythmGameUtils), Type.EmptyTypes, "GetSelectableCategoty", "GetSelectableCategory");
 
+        private static bool _errorLogged;
+
         public static void Postfix(ref Il2CppStringArray __result)
         {
-            if (__result == null || !CustomPlayReady) return;
-            for (int i = 0; i < __result.Length; i++)
+            try
             {
-                if (string.Equals(__result[i], CUSTOM_CATEGORY_NAME, StringComparison.OrdinalIgnoreCase)) return;
-            }
+                if (__result == null || !CustomPlayReady) return;
+                for (int i = 0; i < __result.Length; i++)
+                {
+                    if (string.Equals(__result[i], CUSTOM_CATEGORY_NAME, StringComparison.OrdinalIgnoreCase)) return;
+                }
 
-            var newArr = new Il2CppStringArray(__result.Length + 1);
-            for (int i = 0; i < __result.Length; i++)
-            {
-                newArr[i] = __result[i];
+                var newArr = new Il2CppStringArray(__result.Length + 1);
+                for (int i = 0; i < __result.Length; i++)
+                {
+                    newArr[i] = __result[i];
+                }
+                newArr[__result.Length] = CUSTOM_CATEGORY_NAME;
+                __result = newArr;
             }
-            newArr[__result.Length] = CUSTOM_CATEGORY_NAME;
-            __result = newArr;
+            catch (Exception ex)
+            {
+                // 원래 배열은 그대로 둔다(공식 카테고리 선택은 계속 동작)
+                WarnOnce(ref _errorLogged, "[CustomCategory] 선택 가능 카테고리에 CUSTOM 추가 실패", ex);
+            }
         }
     }
 
@@ -617,11 +638,13 @@ public class Core : MelonMod
     [HarmonyPatch(typeof(FinishProcessor), nameof(FinishProcessor.Initialize))]
     public static class FinishProcessor_Initialize_Patch
     {
+        private static bool _errorLogged;
+
         public static void Postfix(FinishProcessor __instance)
         {
             FinishProcessor_UpdatePatternTime_Patch.InvalidateCache();
-            if (__instance == null) return;
-            if (IsCustomTrackActive)
+            if (__instance == null || !IsCustomTrackActive) return;
+            try
             {
                 float customDuration = CustomSongLength();
                 if (customDuration <= 0f) customDuration = 125.0f;
@@ -630,6 +653,12 @@ public class Core : MelonMod
                 __instance.LatestNoteTiming = Math.Max(0f, customDuration - 3.0f);
 
                 Melon<Core>.Logger.Msg($"[FinishProcessor] 커스텀 곡 종료 시점 설정: TrackEndTiming = {__instance.TrackEndTiming:F1}초");
+            }
+            catch (Exception ex)
+            {
+                // 게임 Initialize 원본은 이미 끝났다: 예외를 내보내면 호출한 플레이 씬 초기화가 끊긴다.
+                // 종료 시점은 UpdatePatternTime Prefix가 매 프레임 다시 맞춘다.
+                WarnOnce(ref _errorLogged, "[FinishProcessor] 커스텀 곡 종료 시점 설정 실패", ex);
             }
         }
     }
@@ -652,14 +681,20 @@ public class Core : MelonMod
     [HarmonyPatch(typeof(SoundModuleForFMOD), nameof(SoundModuleForFMOD.GetGamePlayAudioLength))]
     public static class SoundModuleForFMOD_GetGamePlayAudioLength_Patch
     {
+        private static bool _errorLogged;
+
         public static void Postfix(ref float __result)
         {
-            float length = CustomSongLength();
-            if (length > 0f)
+            try
             {
-                __result = length;
-                FinishProcessor_UpdatePatternTime_Patch.InvalidateCache();
+                float length = CustomSongLength();
+                if (length > 0f)
+                {
+                    __result = length;
+                    FinishProcessor_UpdatePatternTime_Patch.InvalidateCache();
+                }
             }
+            catch (Exception ex) { WarnOnce(ref _errorLogged, "[FinishProcessor] 커스텀 곡 길이 조회 실패(게임 값 사용)", ex); }
         }
     }
 
@@ -674,9 +709,21 @@ public class Core : MelonMod
 
         // Runs every frame of every play: bail out before touching the IL2CPP properties when not a custom song
         // or once the current FinishProcessor instance has already been verified for this song length.
+        private static bool _errorLogged;
+
         public static void Prefix(FinishProcessor? __instance)
         {
             if (__instance == null || !IsCustomTrackActive) return;
+            try { Extend(__instance); }
+            catch (Exception ex)
+            {
+                // 매 프레임 호출: 같은 예외로 로그가 넘치지 않게 첫 번만. 이 프레임은 게임 원래 종료 판정대로.
+                WarnOnce(ref _errorLogged, "[FinishProcessor] 곡 종료 시점 연장 실패", ex);
+            }
+        }
+
+        private static void Extend(FinishProcessor __instance)
+        {
             float length = CustomSongLength();
             if (length <= 0f) return;
 

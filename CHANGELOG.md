@@ -2,6 +2,17 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.7.0] - 2026-12-06
+
+> 10회 연속 감사 10회차(마지막: 남은 파일·전체 문서·청소). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 331건, `bodycheck`, `sigcheck`), **실기 미확인**. v2.6.1~v2.7.0 10회 감사의 총괄은 [REVIEW_2026-12-06.md](docs/03-development/REVIEW_2026-12-06.md) 맨 끝 "총괄".
+
+### 플레이 흐름 내성 (`Core.cs`)
+- 곡 종료 시점 훅 3개(`FinishProcessor.Initialize` Postfix, 매 프레임 `UpdatePatternTime` Prefix, `GetGamePlayAudioLength` Postfix)와 `RhythmGameUtils.GetSelectableCategoty` Postfix에 예외 격리. 전에는 게임 업데이트로 IL2CPP 속성 접근이 실패하면 예외가 게임 메서드로 새어 플레이 씬 초기화가 끊기거나(매 프레임 훅은) `Player.log`가 같은 예외로 가득 찼음. 첫 예외만 경고(`Core.WarnOnce`)하고 그 뒤는 게임 원래 동작으로.
+
+### 문서·청소
+- [REVIEW_2026-12-06.md](docs/03-development/REVIEW_2026-12-06.md) 10장·총괄(회차별 변경·테스트 186→331건·남은 실기 확인 목록), [dead-ends.md](docs/handover/dead-ends.md) 이번 감사에서 고친 실패 방식 4건, [HANDOVER_NOTES.md](docs/03-development/HANDOVER_NOTES.md) 6절 v2.6.1~v2.7.0 요약, `AGENTS.md` 1절 업데이트 대기 경고·6절 `sigcheck` 기준 현행화, `CURRENT_STATUS.md`·`PROGRESS.md` 현행화.
+- 로컬 `dist/`의 지난 릴리즈 노트 초안 정리(git 제외 파일, 각 릴리즈 본문은 GitHub에 있음). 감사 브랜치는 회차마다 머지 때 삭제돼 남은 것 없음.
+
 ## [2.6.9] - 2026-12-06
 
 > 10회 연속 감사 9회차(도구·CI·릴리스 스크립트). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 331건, `bodycheck`, `sigcheck`, `release.ps1` 드라이런), **실기 미확인**. 모드 본체 코드는 바뀌지 않음(버전만).
