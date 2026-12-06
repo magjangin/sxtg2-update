@@ -155,9 +155,22 @@ internal static class OfflineSaveStore
     /// <c>DefaultBootLoader.GetSystemLanguage</c>/<c>SetFirstUserOption</c>·<c>ManagerBoot.Start</c>는 이 값을
     /// <c>"koreana"</c>·<c>"japanese"</c>와만 비교하고 나머지는 영어로 처리한다(빌드 26945073 기계어 확인). 그래서 OS UI 언어가
     /// 한국어면 <c>"koreana"</c>, 일본어면 <c>"japanese"</c>, 그 밖은 <c>"english"</c>.
+    /// <para>
+    /// <paramref name="uiLangId"/>는 Windows <c>GetUserDefaultUILanguage</c>(LANGID, 0 = 모름)이고 문화권 이름보다 먼저 본다.
+    /// MelonLoader의 .NET 런타임은 <c>System.Globalization.Invariant=true</c>(<c>MelonLoader.runtimeconfig.json</c>)라
+    /// <c>CultureInfo.CurrentUICulture</c>가 늘 고정 문화권(이름 "")이어서, 문화권만 보던 v2.6.2~v2.7.6은 실제로 늘
+    /// <c>"english"</c>였다(v2.7.7).
+    /// </para>
     /// </summary>
-    public static string SteamLanguageFor(string? cultureName)
+    public static string SteamLanguageFor(string? cultureName, int uiLangId = 0)
     {
+        switch (uiLangId & 0x3FF) // PRIMARYLANGID
+        {
+            case 0x12: return "koreana";  // LANG_KOREAN
+            case 0x11: return "japanese"; // LANG_JAPANESE
+            case 0: break;                // 모름: 문화권 이름으로
+            default: return "english";
+        }
         if (string.IsNullOrEmpty(cultureName)) return "english";
         string lang = cultureName;
         int dash = lang.IndexOfAny(new[] { '-', '_' });

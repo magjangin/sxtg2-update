@@ -2,6 +2,17 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.7.7] - 2026-12-06
+
+> 2차 10회 연속 감사 7회차(17차, 오프라인 세이브·해금). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 422건, `bodycheck`, `sigcheck`), **실기 미확인**. 상세는 [REVIEW_2026-12-06_2.md](docs/03-development/REVIEW_2026-12-06_2.md) 17장.
+
+### 버그 수정 (`Managers/OfflineSaveStore.cs`, `Features/OfflineBypass.cs`)
+- Steam 없이 실행할 때 돌려주는 Steam UI 언어가 OS 언어와 무관하게 늘 `"english"`였던 것(v2.6.2 수정이 실제로는 동작하지 않음). MelonLoader의 .NET 런타임은 `System.Globalization.Invariant=true`라 `CultureInfo.CurrentUICulture`가 늘 고정 문화권(이름 `""`)이었음. 이제 Windows `GetUserDefaultUILanguage`(LANGID)를 먼저 보고, 못 읽을 때만 문화권 이름. 한국어·일본어 PC에서 Steam 없이 처음 부팅하면 게임 언어가 OS 언어로 잡힘.
+
+### 테스트·문서
+- `OfflineSaveStoreTests.SteamLanguageFor_PrefersOsUiLanguage` 8건(**414건 → 422건**).
+- [OFFLINE_AND_UNLOCK.md](docs/02-systems/OFFLINE_AND_UNLOCK.md) 1-2a 언어 항목, [dead-ends.md](docs/handover/dead-ends.md) 문화권 판정 항목, REVIEW 17장.
+
 ## [2.7.6] - 2026-12-06
 
 > 2차 10회 연속 감사 6회차(16차, 플레이 오버레이). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 414건, `bodycheck`, `sigcheck`), **실기 미확인**. 상세는 [REVIEW_2026-12-06_2.md](docs/03-development/REVIEW_2026-12-06_2.md) 16장.

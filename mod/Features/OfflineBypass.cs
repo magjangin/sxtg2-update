@@ -839,9 +839,16 @@ public static class OfflineBypass
         public static bool Prefix(ref string __result)
         {
             if (SteamClient.IsValid) return true;
-            __result = OfflineSaveStore.SteamLanguageFor(System.Globalization.CultureInfo.CurrentUICulture.Name);
+            int langId = 0;
+            try { if (OperatingSystem.IsWindows()) langId = GetUserDefaultUILanguage(); }
+            catch (Exception) { } // kernel32를 못 부르면 문화권 이름으로(MelonLoader에서는 고정 문화권이라 "english")
+            __result = OfflineSaveStore.SteamLanguageFor(System.Globalization.CultureInfo.CurrentUICulture.Name, langId);
             return false;
         }
+
+        // OS 표시 언어(LANGID). MelonLoader .NET은 세계화 고정 모드라 CultureInfo로는 알 수 없다(v2.7.7).
+        [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+        private static extern ushort GetUserDefaultUILanguage();
     }
 
     // RVA 0x9556C0, ICF=1
