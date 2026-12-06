@@ -173,6 +173,12 @@ public static class ModConfig
         JudgmentBarSide = m.TryGetValue("JudgmentBarSide", out var side) && side.Length > 0 ? side : "Center";
         JudgmentBarLeft = JudgmentBarSide.Equals("Left", StringComparison.OrdinalIgnoreCase);
         JudgmentBarRight = JudgmentBarSide.Equals("Right", StringComparison.OrdinalIgnoreCase);
+        // 오타(예: Lefft)는 전에 경고 없이 가운데였다(v2.6.6)
+        if (!JudgmentBarLeft && !JudgmentBarRight && !JudgmentBarSide.Equals("Center", StringComparison.OrdinalIgnoreCase))
+        {
+            Melon<Core>.Logger.Warning($"{LOG_PREFIX} JudgmentBarSide: \"{JudgmentBarSide}\"는 Left/Right/Center가 아니라 Center로 표시");
+            JudgmentBarSide = "Center";
+        }
 
         EnableKeyViewer = Bool(m, "EnableKeyViewer", true);
         KeyViewerPressedColor = ColorValue(m, "KeyViewerPressedColor", new Color { r = 0.15f, g = 0.75f, b = 0.85f, a = 0.85f });
@@ -269,7 +275,7 @@ public static class ModConfig
     internal const string DefaultTemplate =
 @"# SixtarGateMod 설정 파일 (SaveCustomKey/config.txt) - sxtg2 형식과 같습니다.
 # 저장하면 다음 곡(플레이 씬에 들어갈 때)부터 적용됩니다. 게임을 다시 켤 필요는 없습니다.
-# 켜기/끄기 값: 1/0, true/false, 켜짐/꺼짐, on/off 모두 됩니다. # 또는 // 로 시작하는 줄은 주석입니다.
+# 켜기/끄기 값: 1/0, true/false, 켜짐/꺼짐, on/off 모두 됩니다. # 또는 // 로 시작하는 줄은 주석입니다(값 뒤에 한 칸 띄우고 # 메모도 됩니다).
 # 게임에 이미 있는 기능은 게임 설정을 쓰세요: 노트 흔들림 = ""노트 흔들림 설정"", 서든 = ""실링 다운"".
 
 # 설정 파일 형식 버전 (모드가 관리합니다. 바꾸지 마세요)
