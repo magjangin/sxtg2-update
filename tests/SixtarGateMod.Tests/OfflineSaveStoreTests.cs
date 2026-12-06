@@ -117,4 +117,17 @@ public class OfflineSaveStoreTests : IDisposable
     [InlineData(null, "english")]
     public void SteamLanguageFor_MapsToNamesTheGameCompares(string? culture, string expected)
         => Assert.Equal(expected, OfflineSaveStore.SteamLanguageFor(culture));
+
+    // MelonLoader .NET은 System.Globalization.Invariant=true라 문화권 이름이 늘 "": OS LANGID가 먼저다(v2.7.7).
+    [Theory]
+    [InlineData("", 0x0412, "koreana")]   // ko-KR
+    [InlineData("", 0x0411, "japanese")]  // ja-JP
+    [InlineData("", 0x0409, "english")]   // en-US
+    [InlineData("", 0x0804, "english")]   // zh-CN
+    [InlineData("ko-KR", 0x0409, "english")] // OS가 영어면 문화권보다 OS
+    [InlineData("ja-JP", 0, "japanese")]  // LANGID를 모르면 문화권
+    [InlineData("", 0, "english")]
+    [InlineData(null, 0x0012, "koreana")] // 주 언어만 있는 LANGID
+    public void SteamLanguageFor_PrefersOsUiLanguage(string? culture, int langId, string expected)
+        => Assert.Equal(expected, OfflineSaveStore.SteamLanguageFor(culture, langId));
 }

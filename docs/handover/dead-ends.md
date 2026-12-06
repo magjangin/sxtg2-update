@@ -37,5 +37,6 @@
 - **부팅 초기화 단계를 한 `try` 없이 나열 (2026-12-06 이전):** 한 단계 예외가 `OnInitializeMelon`을 끝내 Harmony 패치(오프라인 우회 포함)가 하나도 안 붙은 채 게임이 뜰 수 있었음 → `RunBootStep` 단계별 격리(v2.6.8).
 - **임시 파일 → `File.Move` 단발 교체 (2026-12-06 이전):** 백신·색인·클라우드 동기화·편집기가 대상 파일을 잠깐 열면 공유 위반으로 세이브/설정 저장이 그 한 번 사라짐 → 일시 실패만 짧게 재시도, 세이브·설정은 디스크 플러시(v2.6.8).
 - **게임 메서드 안 Postfix/매 프레임 Prefix를 격리 없이 두기:** 업데이트로 IL2CPP 속성 접근이 깨지면 예외가 게임 메서드로 새어 씬 초기화가 끊기거나 프레임마다 `Player.log`가 넘침 → `try` + `Core.WarnOnce`(v2.6.1·v2.6.6·v2.7.0).
+- **`CultureInfo.CurrentUICulture`/`CurrentCulture`로 OS 언어·지역 판정 (v2.6.2~v2.7.6):** MelonLoader .NET 런타임은 `System.Globalization.Invariant=true`(`MelonLoader\net6\MelonLoader.runtimeconfig.json`)라 문화권이 늘 고정 문화권(이름 `""`, ANSI 1252)이다. 그래서 Steam 미실행 시 언어는 늘 `"english"`였다 → Windows API(`GetUserDefaultUILanguage`, `GetACP`)로 직접 읽기(v2.7.3 `TextDecoder`, v2.7.7 언어). 단위 테스트 러너는 고정 모드가 아니라 테스트로는 잡히지 않는다.
 - **기타:** `pe_slice` 네임스페이스 필수(`SixtarGate.BMSConverter`), `Cpp2IL`은 `< NUL` 리디렉션 필수, `AllTracks` 직접 주입 금지, 게임 실행 중 `Mods\SixtarGateMod.dll` 잠금.
 

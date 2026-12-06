@@ -61,13 +61,13 @@ DefaultBootLoader.Start (Renewal_Boot)
 
 > **주의 (ICF 함정):** `NeedClientUpdatePopup.OpenPopup`과 `ServerDisconnectedPopup.OpenPopup`은 둘 다 빈 가상 메서드 주소 `0x450BA0`(`ICF=5192`)으로 접혀 있으므로 절대 패치하지 않습니다. 상위 호출자인 `UpdateCheckController.Initialize`(`0x53F1A0`)와 `UpdateCheckPopup.OpenPopup`(`0x49A830`)에서 차단합니다.
 
-### 1-2a. Steam 미실행 시 로컬 세이브 규칙 (`Managers/OfflineSaveStore.cs`, v2.6.2)
+### 1-2a. Steam 미실행 시 로컬 세이브 규칙 (`Managers/OfflineSaveStore.cs`, v2.6.2, 언어 v2.7.7)
 
 - **언제:** `SteamClient.IsValid == false`(Steam을 켜지 않고 실행)일 때만. Steam이 켜져 있으면 원본(Steam Cloud)을 그대로 씁니다. 처음 로컬로 돌릴 때 `Latest.log`에 `[OfflineBypass] Steam 미실행: Steam Cloud 저장을 로컬 '…'로 돌림` 한 줄을 남깁니다.
 - **위치:** `{게임}\UserData\SixtarGateMod.OfflineSave\`. v2.6.0은 코드가 실수로 `{게임}\OfflineSave\`에 썼으므로, 그 폴더는 **읽기·존재 확인·삭제에서만** 보조로 봅니다(새 위치가 우선, 쓰기는 새 위치에만 — 비파괴).
 - **Steam Cloud와 따로 저장됨:** Steam 없이 플레이한 기록(`PlayRecordModule`·옵션·플래그·테이블·Travel 랭킹)은 로컬 폴더에만 쌓이고, 다음에 Steam을 켜고 실행하면 Steam Cloud 쪽 데이터를 씁니다. 둘을 합치지 않습니다.
 - **이름 규칙:** 하위 경로(`/`·`\`)는 `_`로 펼치고 `.`/`..` 구간이 있으면 거부(저장 폴더 밖으로 나가지 않음). Windows 금지 문자는 `_`, 끝의 점·공백은 `_`(Windows가 지워 `a.`와 `a`가 같은 파일이 되는 것 방지), `CON`·`NUL.txt` 같은 장치 이름은 앞에 `_`, 180자를 넘으면 앞부분 + FNV-1a 해시. 쓰기는 `AtomicFile`(임시 파일 → 디스크 플러시 → 교체, 공유 위반이면 최대 4번 재시도, v2.6.8), 읽기는 공유 모드(`FileShare.ReadWrite | Delete`).
-- **언어:** 게임(`DefaultBootLoader.GetSystemLanguage`·`SetFirstUserOption`, `ManagerBoot.Start`)은 Steam UI 언어를 `"koreana"`·`"japanese"`와만 비교하고 나머지는 영어로 처리합니다(빌드 `26945073` 기계어 확인). 그래서 OS UI 언어가 한국어면 `"koreana"`, 일본어면 `"japanese"`, 그 밖은 `"english"`를 돌려줍니다(v2.6.0은 늘 `"english"`라 한국어 PC 첫 부팅 언어가 영어였음).
+- **언어:** 게임(`DefaultBootLoader.GetSystemLanguage`·`SetFirstUserOption`, `ManagerBoot.Start`)은 Steam UI 언어를 `"koreana"`·`"japanese"`와만 비교하고 나머지는 영어로 처리합니다(빌드 `26945073` 기계어 확인). 그래서 OS UI 언어가 한국어면 `"koreana"`, 일본어면 `"japanese"`, 그 밖은 `"english"`를 돌려줍니다(v2.6.0은 늘 `"english"`라 한국어 PC 첫 부팅 언어가 영어였음). OS UI 언어는 Windows `GetUserDefaultUILanguage`(LANGID의 주 언어 `0x12` 한국어·`0x11` 일본어)로 읽습니다. MelonLoader의 .NET 런타임은 `System.Globalization.Invariant=true`(`MelonLoader\net6\MelonLoader.runtimeconfig.json`)라 `CultureInfo.CurrentUICulture`가 늘 고정 문화권(이름 `""`)이어서, 문화권만 보던 v2.6.2~v2.7.6은 실제로는 여전히 늘 `"english"`였습니다(v2.7.7 수정). LANGID를 못 읽을 때만 문화권 이름을 봅니다.
 - **훅하지 않은 것:** 게임이 직접 부르는 `SteamRemoteStorage` 멤버는 위 4개와 `FSForSteam`의 `Files`·`QuotaBytes`·`QuotaRemainingBytes`(`DeleteAllCloudFiles`·저장 용량 조회)뿐입니다. Steam이 없으면 이 셋은 원본에서 예외로 끝나 아무것도 지우지 않으므로 그대로 둡니다.
 
 ### 1-3. 레거시 `sxtg2 saver test` 이식 훅 요약 (24개, 모두 `ICF=1`)
