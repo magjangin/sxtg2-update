@@ -211,4 +211,35 @@ public class X64DecoderTests
         Assert.Equal(2, movAh.Length);
         Assert.Equal(1 << 0, movAh.Writes);
     }
+
+    [Theory]
+    [InlineData(new byte[] { 0xC3 }, "ret (1-byte")]
+    [InlineData(new byte[] { 0xF3, 0xC3 }, "rep ret")]
+    [InlineData(new byte[] { 0xC2, 0x00, 0x00, 0xCC }, "ret 0")]
+    [InlineData(new byte[] { 0x32, 0xC0, 0xC3 }, "xor al,al")]
+    [InlineData(new byte[] { 0x30, 0xC0, 0xC3 }, "xor al,al")]
+    [InlineData(new byte[] { 0x33, 0xC0, 0xC3 }, "xor eax,eax")]
+    [InlineData(new byte[] { 0x31, 0xC0, 0xC3 }, "xor eax,eax")]
+    [InlineData(new byte[] { 0xB0, 0x01, 0xC3 }, "mov al,1")]
+    [InlineData(new byte[] { 0x48, 0x33, 0xC0, 0xC3 }, "xor rax,rax")]
+    [InlineData(new byte[] { 0x0F, 0x57, 0xC0, 0xC3 }, "xorps")]
+    [InlineData(new byte[] { 0x66, 0x0F, 0x57, 0xC0, 0xC3 }, "xorpd")]
+    [InlineData(new byte[] { 0xB8, 0x01, 0x00, 0x00, 0x00, 0xC3 }, "mov eax,1")]
+    public void IsTrivialStub_RecognizesIcfFoldedStubs(byte[] code, string expected)
+    {
+        Assert.True(X64Decoder.IsTrivialStub(code, out string desc));
+        Assert.Contains(expected, desc);
+    }
+
+    [Theory]
+    [InlineData(new byte[] { })]
+    [InlineData(new byte[] { 0xF3 })]                              // 잘린 rep ret
+    [InlineData(new byte[] { 0xC2, 0x08, 0x00 })]                  // ret 8 (스택 정리, 빈 스텁 아님)
+    [InlineData(new byte[] { 0x32, 0xC0 })]                        // 잘림
+    [InlineData(new byte[] { 0xB0, 0x00, 0xC3 })]                  // 목록에 없는 상수
+    [InlineData(new byte[] { 0x48, 0x8B, 0xC1, 0xC3 })]            // mov rax,rcx; ret — 공유 여부는 런타임 ICF 스캔 몫
+    [InlineData(new byte[] { 0x48, 0x89, 0x5C, 0x24, 0x08, 0x57 })] // 보통 함수 머리(mov [rsp+8],rbx; push rdi)
+    [InlineData(new byte[] { 0xB8, 0x02, 0x00, 0x00, 0x00, 0xC3 })] // mov eax,2; ret
+    public void IsTrivialStub_RejectsRealOrTruncatedCode(byte[] code)
+        => Assert.False(X64Decoder.IsTrivialStub(code, out _));
 }

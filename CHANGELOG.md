@@ -2,6 +2,21 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.6.7] - 2026-12-06
+
+> 10회 연속 감사 7회차(패치 인프라·업데이트 내성). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 312건, `bodycheck`, `sigcheck`, `lambdascan` ALL PASS), **실기 미확인**.
+
+### 업데이트 내성 (`Managers/PatchResilience.cs`, `Managers/X64Decoder.cs`)
+- ICF 빈/상수 스텁 판정을 순수 함수 `X64Decoder.IsTrivialStub`로 옮기고 단위 테스트로 고정. 런타임 ICF 스캔(`IcfScanner`)이 실패했을 때 남는 마지막 보호막이라, 게임 업데이트로 훅 대상이 빈 함수가 됐을 때 패치를 건너뛰는 동작을 오프라인에서 보장. 인식 12종(`ret`·`rep ret`·`ret 0`·`xor al,al`·`xor eax,eax`·`mov al,1`·`xor rax,rax`·`xorps`·`xorpd`·`mov eax,1` 및 동의 인코딩)과 거부 8종(`ret 8`·잘린 바이트·`mov rax,rcx; ret`·보통 함수 머리 등).
+- `PatchResilience.IsTrivialNativeStub`은 읽을 수 있는 바이트(최대 8)만 넘겨 판정(동작 동일).
+
+### 부팅 병목 (`Managers/LambdaTranslator.cs`)
+- 번역 사전(`SixtarGateMod.LambdaMap.json`)을 읽을 때 항목 × 필드 7개마다 정규식 패턴을 이어 붙여 정적 `Regex.Match`(캐시 15개)를 부르던 것을, 필드 이름마다 한 번 만든 정규식을 재사용하도록.
+
+### 테스트·문서
+- `X64DecoderTests` +20건 (**292건 → 312건**), `lambdascan` ALL PASS.
+- [IL2CPP_PITFALLS.md](docs/03-development/IL2CPP_PITFALLS.md) 스텁 판정, [REVIEW_2026-12-06.md](docs/03-development/REVIEW_2026-12-06.md) 7장, `CODE_STRUCTURE.md`·`AGENTS.md`·`CURRENT_STATUS.md` 현행화.
+
 ## [2.6.6] - 2026-12-06
 
 > 10회 연속 감사 6회차(설정·출석 팝업). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 292건, `bodycheck`, `sigcheck`), **실기 미확인**.

@@ -387,4 +387,29 @@ public static class X64Decoder
         insn.Length = i - at;
         return true;
     }
+
+    /// <summary>
+    /// MSVC <c>/OPT:ICF</c>가 서로 무관한 IL2CPP 메서드 수천 개를 접어 놓는 1~6바이트 빈/상수 스텁인지(순수 함수).
+    /// <c>PatchResilience.IsTrivialNativeStub</c>가 실행 중 읽은 코드 바이트로 부른다. 런타임 ICF 스캔
+    /// (<c>IcfScanner</c>)이 실패했을 때 남는 마지막 보호막이라 패턴을 단위 테스트로 고정한다(v2.6.7).
+    /// 실측: 빌드 26218612에서 <c>C2 00 00</c> ICF=5192, <c>32 C0 C3</c> ICF=2817, <c>B0 01 C3</c> ICF=1037.
+    /// </summary>
+    public static bool IsTrivialStub(ReadOnlySpan<byte> p, out string description)
+    {
+        description = "";
+        if (p.Length == 0) return false;
+        if (p[0] == 0xC3) { description = "ret (1-byte empty stub)"; return true; }
+        if (p.Length >= 2 && p[0] == 0xF3 && p[1] == 0xC3) { description = "rep ret (2-byte empty stub)"; return true; }
+        if (p.Length < 3) return false;
+        if (p[0] == 0xC2 && p[1] == 0x00 && p[2] == 0x00) { description = "ret 0 (3-byte empty stub)"; return true; }
+        if ((p[0] == 0x30 || p[0] == 0x32) && p[1] == 0xC0 && p[2] == 0xC3) { description = "xor al,al; ret (3-byte false stub)"; return true; }
+        if ((p[0] == 0x31 || p[0] == 0x33) && p[1] == 0xC0 && p[2] == 0xC3) { description = "xor eax,eax; ret (3-byte zero/null stub)"; return true; }
+        if (p[0] == 0xB0 && p[1] == 0x01 && p[2] == 0xC3) { description = "mov al,1; ret (3-byte true stub)"; return true; }
+        if (p.Length < 4) return false;
+        if (p[0] == 0x48 && (p[1] == 0x31 || p[1] == 0x33) && p[2] == 0xC0 && p[3] == 0xC3) { description = "xor rax,rax; ret (4-byte zero/null stub)"; return true; }
+        if (p[0] == 0x0F && p[1] == 0x57 && p[2] == 0xC0 && p[3] == 0xC3) { description = "xorps xmm0,xmm0; ret (4-byte 0f stub)"; return true; }
+        if (p.Length >= 5 && p[0] == 0x66 && p[1] == 0x0F && p[2] == 0x57 && p[3] == 0xC0 && p[4] == 0xC3) { description = "xorpd xmm0,xmm0; ret (5-byte 0.0 stub)"; return true; }
+        if (p.Length >= 6 && p[0] == 0xB8 && p[1] == 0x01 && p[2] == 0x00 && p[3] == 0x00 && p[4] == 0x00 && p[5] == 0xC3) { description = "mov eax,1; ret (6-byte true stub)"; return true; }
+        return false;
+    }
 }

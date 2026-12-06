@@ -1049,15 +1049,26 @@ public static class LambdaTranslator
         }
     }
 
+    // 필드별 정규식은 이름마다 한 번만 만든다(v2.6.7). 전에는 항목 × 필드 7개마다 패턴 문자열을 이어 붙여
+    // 정적 Regex.Match(캐시 15개)를 불러, 사전 항목마다 패턴 해석이 다시 일어날 수 있었다.
+    private static readonly Dictionary<string, Regex> StrRx = new(StringComparer.Ordinal), IntRx = new(StringComparer.Ordinal);
+
+    private static Regex FieldRegex(Dictionary<string, Regex> cache, string name, string valuePattern)
+    {
+        if (!cache.TryGetValue(name, out var rx))
+            cache[name] = rx = new Regex("\"" + Regex.Escape(name) + "\"\\s*:\\s*" + valuePattern, RegexOptions.CultureInvariant);
+        return rx;
+    }
+
     private static string Str(string body, string name)
     {
-        var m = Regex.Match(body, "\"" + name + "\"\\s*:\\s*\"(?<v>(?:[^\"\\\\]|\\\\.)*)\"");
+        var m = FieldRegex(StrRx, name, "\"(?<v>(?:[^\"\\\\]|\\\\.)*)\"").Match(body);
         return m.Success ? Unescape(m.Groups["v"].Value) : "";
     }
 
     private static int Int(string body, string name, int fallback)
     {
-        var m = Regex.Match(body, "\"" + name + "\"\\s*:\\s*(?<v>-?\\d+)");
+        var m = FieldRegex(IntRx, name, "(?<v>-?\\d+)").Match(body);
         return m.Success && int.TryParse(m.Groups["v"].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int v) ? v : fallback;
     }
 
