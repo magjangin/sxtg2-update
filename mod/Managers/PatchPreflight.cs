@@ -271,9 +271,20 @@ public static class PatchPreflight
         OperandType.ShortInlineBrTarget or OperandType.ShortInlineI or OperandType.ShortInlineVar => 1,
         OperandType.InlineVar => 2,
         OperandType.InlineI8 or OperandType.InlineR => 8,
-        OperandType.InlineSwitch => at + 4 <= il.Length ? 4 + 4 * BitConverter.ToInt32(il, at) : il.Length,
+        // 분기 개수가 IL 끝을 넘거나 음수면(손상·잘린 IL) 끝까지 건너뛴다. 전에는 4 + 4·n이 음수·오버플로가 되면
+        // 읽기 위치가 뒤로 가 같은 IL을 끝없이 돌 수 있었다.
+        OperandType.InlineSwitch => SwitchOperandSize(il, at),
         _ => 4,
     };
+
+    private static int SwitchOperandSize(byte[] il, int at)
+    {
+        int remaining = il.Length - at;
+        if (remaining < 4) return Math.Max(remaining, 0);
+        long n = BitConverter.ToInt32(il, at);
+        long size = 4 + 4 * n;
+        return n < 0 || size > remaining ? remaining : (int)size;
+    }
 
     private static Dictionary<short, OpCode> Opcodes()
     {
