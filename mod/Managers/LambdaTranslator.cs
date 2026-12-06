@@ -715,25 +715,15 @@ public static class LambdaTranslator
         }
 
         // 2단계 래퍼 (Smart Translator): 이름이 정확히 "접두사 + 번호"인 상태머신만(예: _WaitUpdateCheck_d__6).
-        // 전에는 StartsWith라 "_WaitUpdateCheck_d__" 뒤에 다른 글자가 붙은 형식도 맞았음.
-        string core;
-        if (coroutinePrefix.StartsWith("_", StringComparison.Ordinal) && coroutinePrefix.EndsWith("_d__", StringComparison.Ordinal) && coroutinePrefix.Length > 5)
-            core = coroutinePrefix.Substring(1, coroutinePrefix.Length - 5);
-        else if (coroutinePrefix.StartsWith("<", StringComparison.Ordinal) && coroutinePrefix.Contains(">d__", StringComparison.Ordinal))
-            core = coroutinePrefix.Substring(1, coroutinePrefix.IndexOf(">d__", StringComparison.Ordinal) - 1);
-        else
-            core = coroutinePrefix.TrimEnd('_');
-        var nameRx = new Regex("^(?:_" + Regex.Escape(core) + "_d__|<" + Regex.Escape(core) + ">d__)(\\d+)$");
-
+        // 전에는 StartsWith라 "_WaitUpdateCheck_d__" 뒤에 다른 글자가 붙은 형식도 맞았음. 이름 규칙은 LambdaNames(단위 테스트).
         var group = GetOrBuildGroupIndex(outerType);
         var matches = new List<(Type Type, MethodInfo MoveNext, int Ordinal)>();
         foreach (var nested in group.StateMachineTypes)
         {
-            var m = nameRx.Match(nested.Name);
-            if (!m.Success) continue;
+            if (LambdaNames.StateMachineOrdinal(nested.Name, coroutinePrefix) is not int ordinal) continue;
             var moveNext = AccessTools.Method(nested, "MoveNext");
             if (moveNext == null) continue;
-            matches.Add((nested, moveNext, int.Parse(m.Groups[1].Value, NumberStyles.Integer, CultureInfo.InvariantCulture)));
+            matches.Add((nested, moveNext, ordinal));
         }
 
         if (matches.Count == 0)
@@ -832,23 +822,9 @@ public static class LambdaTranslator
         return string.Equals(now, cached.RvaHex, StringComparison.OrdinalIgnoreCase) ? null : $"RVA {cached.RvaHex} → {now}";
     }
 
-    private static readonly Regex OrdinalRx = new(@"b__(?:\d+_)?(\d+)$", RegexOptions.Compiled);
+    private static int LambdaOrdinal(string name) => LambdaNames.LambdaOrdinal(name);
 
-    /// <summary>람다 번호(<c>b__N</c> 또는 <c>b__M_N</c>의 N). 없으면 int.MaxValue.</summary>
-    private static int LambdaOrdinal(string name)
-    {
-        var om = OrdinalRx.Match(name);
-        return om.Success && int.TryParse(om.Groups[1].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int n) ? n : int.MaxValue;
-    }
-
-    /// <summary>Il2CppInterop 이름(<c>_M_b__</c>)과 원래 이름(<c>&lt;M&gt;b__</c>) 둘 다 받는다.</summary>
-    private static bool MatchesPrefix(string name, string methodPrefix)
-    {
-        if (name.StartsWith(methodPrefix, StringComparison.Ordinal)) return true;
-        if (!methodPrefix.StartsWith("_", StringComparison.Ordinal)) return false;
-        string altPrefix = "<" + methodPrefix.Substring(1).Replace("_b__", ">b__");
-        return name.StartsWith(altPrefix, StringComparison.Ordinal);
-    }
+    private static bool MatchesPrefix(string name, string methodPrefix) => LambdaNames.MatchesPrefix(name, methodPrefix);
 
     /// <summary>리플렉션 순서(메타데이터 순서)는 보장되지 않으므로 람다 번호(Roslyn의 메서드 안 람다 순번 = 소스 순서)로 정렬.</summary>
     private static void SortByOrdinal(List<Candidate> list)
@@ -891,10 +867,9 @@ public static class LambdaTranslator
         var group = new ClosureGroupIndex();
         foreach (var nested in outerType.GetNestedTypes(BindingFlags.Public | BindingFlags.NonPublic))
         {
-            string name = nested.Name;
-            if (name.StartsWith("__c", StringComparison.Ordinal) || name.StartsWith("<>c", StringComparison.Ordinal))
+            if (LambdaNames.IsClosureTypeName(nested.Name))
                 group.ClosureTypes.Add(nested);
-            else if (name.Contains("_d__", StringComparison.Ordinal) || name.Contains(">d__", StringComparison.Ordinal))
+            else if (LambdaNames.IsStateMachineTypeName(nested.Name))
                 group.StateMachineTypes.Add(nested);
         }
         _typeIndexCache[outerType] = group;
@@ -1108,30 +1083,7 @@ public static class LambdaTranslator
         _dirty = false;
     }
 
-    private static string EscapeJson(string s)
-        => string.IsNullOrEmpty(s) ? "" : s.Replace("\\", "\\\\").Replace("\"", "\\\"");
+    private static string EscapeJson(string s) => LambdaNames.EscapeJson(s);
 
-    private static string Unescape(string s)
-    {
-        int bs = s.IndexOf('\\');
-        if (bs < 0) return s;
-        var sb = new StringBuilder(s.Length);
-        sb.Append(s, 0, bs);
-        for (int i = bs; i < s.Length; i++)
-        {
-            char c = s[i];
-            if (c == '\\' && i + 1 < s.Length)
-            {
-                char next = s[i + 1];
-                if (next == '"' || next == '\\')
-                {
-                    sb.Append(next);
-                    i++;
-                    continue;
-                }
-            }
-            sb.Append(c);
-        }
-        return sb.ToString();
-    }
+    private static string Unescape(string s) => LambdaNames.UnescapeJson(s);
 }
