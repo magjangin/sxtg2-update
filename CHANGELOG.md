@@ -2,6 +2,18 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.7.6] - 2026-12-06
+
+> 2차 10회 연속 감사 6회차(16차, 플레이 오버레이). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 414건, `bodycheck`, `sigcheck`), **실기 미확인**. 상세는 [REVIEW_2026-12-06_2.md](docs/03-development/REVIEW_2026-12-06_2.md) 16장.
+
+### 병목·버그 수정 (`Features/JudgmentBar.cs`)
+- 판정바 모양 스프라이트(캡슐·마름모)를 만들다 원시 업로드나 `Sprite.Create`가 실패하면 그 결과를 기억하지 않아, 매 프레임 모양마다 `w*h*4`바이트 버퍼를 다시 만들고 업로드를 재시도하며 경고를 남기던 것. 이제 실패한 크기는 이번 플레이 동안 사각형으로 그림(플레이마다 다시 시도).
+- `Sprite.Create` 예외가 `JudgmentBar.Draw` 밖으로 새어 판정바 전체가 그려지지 않던 것(모양만 사각형으로 대체).
+
+### 리팩터링·테스트
+- 모양 마스크 계산을 순수 모듈 `Features/ShapeMask.cs`로 분리하고 `ShapeMaskTests` 14건 추가(**400건 → 414건**).
+- [PLAY_OVERLAY.md](docs/02-systems/PLAY_OVERLAY.md) 모양 스프라이트 실패 절, REVIEW 16장.
+
 ## [2.7.5] - 2026-12-06
 
 > 2차 10회 연속 감사 5회차(15차, 플레이 보조·노트 효과·해금·곡 시작 훅). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 400건, `bodycheck`, `sigcheck`), **실기 미확인**. 상세는 [REVIEW_2026-12-06_2.md](docs/03-development/REVIEW_2026-12-06_2.md) 15장.

@@ -38,6 +38,7 @@ public static class JudgmentBar
     private static bool _labelDirty;
 
     private static readonly Dictionary<(int, int, int), Sprite> ShapeCache = new();
+    private static readonly HashSet<(int, int, int)> ShapeFailed = new();
 
     private static int _firstActiveIndex;
 
@@ -62,6 +63,7 @@ public static class JudgmentBar
         _lastHitTime = -999f;
         _lastHitText = "";
         _labelDirty = false;
+        ShapeFailed.Clear(); // 다음 플레이에서 다시 시도
         if (ShapeCache.Count > 64)
         {
             Overlay.InvalidateSpriteCache();
@@ -155,62 +157,48 @@ public static class JudgmentBar
         int w = (int)MathF.Round(b.W), h = (int)MathF.Round(b.H);
         // 원시 업로드를 못 쓰면 모양 스프라이트를 만들 수 없다: 전에는 실패한 결과를 기억하지 않아 프레임마다
         // 모양 4개 × (w*h*4)바이트 버퍼를 다시 계산·할당했다. 사각형으로 그린다.
-        bool canShape = shape != 0 && w >= 2 && h >= 2 && MediaOverrideManager.RawUploadAvailable;
+        bool canShape = ShapeMask.IsShape(shape, w, h) && MediaOverrideManager.RawUploadAvailable;
         Overlay.Rect(b, color, canShape ? GetShapeSprite(shape, w, h) : null);
     }
 
-    // 1 = capsule (distance to the center segment), 2 = diamond. Built as raw RGBA: Texture2D.SetPixel per pixel
-    // would be one IL2CPP call each.
+    // 모양 마스크는 순수 모듈 ShapeMask(단위 테스트)에서 만든다. Texture2D.SetPixel은 픽셀마다 IL2CPP 호출이라 원시 RGBA로.
     private static Sprite? GetShapeSprite(int shape, int w, int h)
     {
         var key = (shape, w, h);
         // 관리 코드 null 비교: Unity의 != null은 IL2CPP 호출(매 프레임 4번). 이 스프라이트는 DontUnloadUnusedAsset이라
         // 아래에서 직접 지울 때만 없어진다.
         if (ShapeCache.TryGetValue(key, out var cached) && cached is not null) return cached;
+        // 한 번 실패한 크기는 이번 플레이 동안 사각형으로 그린다(v2.7.6). 전에는 실패를 기억하지 않아 매 프레임
+        // 모양마다 w*h*4바이트 버퍼를 다시 만들고 업로드를 재시도하며 경고를 남겼고, Sprite.Create가 예외를 던지면
+        // 판정바 전체가 그려지지 않았다.
+        if (ShapeFailed.Contains(key)) return null;
 
-        float radius = Math.Min(w, h) / 2f;
-        float ax, ay, bx, by;
-        if (w >= h) { ax = radius; ay = h / 2f; bx = w - radius; by = h / 2f; }
-        else { ax = w / 2f; ay = radius; bx = w / 2f; by = h - radius; }
-        float hw = w / 2f, hh = h / 2f, diag = MathF.Sqrt(hw * hw + hh * hh);
-
-        var rgba = new byte[w * h * 4];
-        for (int y = 0, i = 0; y < h; y++)
-        {
-            float py = y + 0.5f;
-            for (int x = 0; x < w; x++, i += 4)
-            {
-                float px = x + 0.5f;
-                float dist = shape == 1
-                    ? DistanceToSegment(px, py, ax, ay, bx, by) - radius
-                    : (hh * MathF.Abs(px - hw) + hw * MathF.Abs(py - hh) - hw * hh) / diag;
-                rgba[i] = rgba[i + 1] = rgba[i + 2] = 255;
-                rgba[i + 3] = (byte)(Overlay.Clamp01(0.5f - dist) * 255f + 0.5f);
-            }
-        }
-        var tex = MediaOverrideManager.TextureFromRgba(w, h, rgba);
-        if (tex == null) return null;
+        Texture2D? tex = null;
         Sprite? sprite = null;
         try
         {
-            tex.wrapMode = TextureWrapMode.Clamp;
-            sprite = Overlay.MakeSprite(tex);
+            var rgba = ShapeMask.Build(shape, w, h);
+            tex = rgba == null ? null : MediaOverrideManager.TextureFromRgba(w, h, rgba);
+            if (tex != null)
+            {
+                tex.wrapMode = TextureWrapMode.Clamp;
+                sprite = Overlay.MakeSprite(tex);
+            }
+        }
+        catch (Exception ex)
+        {
+            Core.DebugLog($"[JudgmentBar] 모양 스프라이트 생성 실패({shape}, {w}x{h}), 사각형으로: {ex.Message}");
         }
         finally
         {
-            if (sprite == null) UnityEngine.Object.Destroy(tex);
+            if (sprite == null && tex != null) UnityEngine.Object.Destroy(tex);
         }
-        if (sprite == null) return null;
+        if (sprite == null)
+        {
+            ShapeFailed.Add(key);
+            return null;
+        }
         ShapeCache[key] = sprite;
         return sprite;
-    }
-
-    private static float DistanceToSegment(float px, float py, float ax, float ay, float bx, float by)
-    {
-        float dx = bx - ax, dy = by - ay;
-        float len2 = dx * dx + dy * dy;
-        float t = len2 > 0.0001f ? Overlay.Clamp01(((px - ax) * dx + (py - ay) * dy) / len2) : 0f;
-        float ex = px - (ax + t * dx), ey = py - (ay + t * dy);
-        return MathF.Sqrt(ex * ex + ey * ey);
     }
 }
