@@ -56,6 +56,10 @@ return false
 이게 없으면 곡 선택 진입 페이드 중에 시작된 프리뷰가 그 순간 볼륨으로 굳어 작게 들렸습니다.
 또한 게임 종료(`OnDeinitializeMelon`) 시에는 FMOD가 이미 정리 중이라 `Sound.release`를 부르지 않고 관리 목록만 비우는 `ForgetAll()`을 호출해 종료 크래시를 막습니다(v2.4.2).
 
+## 훅 예외 격리 (v2.7.4)
+
+위 `Pause`·`Resume`·`Resume(time)`·`GetTimelinePosition`(플레이 중 매 프레임)·`set_CurrectionVolume`(장면 전환 페이드 중 매 프레임)·`ChangeVolume` 훅은 예외를 게임 메서드로 내보내지 않고 첫 번만 `[CustomAudio] 커스텀 음원 훅 실패` 경고를 남깁니다. 게임 업데이트로 FMOD 인터롭이 바뀌어도 일시정지·재개가 끊기거나 `Player.log`가 프레임마다 쌓이지 않습니다. 볼륨은 스트림마다 따로 적용해 하나가 실패해도 나머지는 따라갑니다. `Resume(time)`은 시간이 유한하지 않아 위치를 옮길 수 없어도 다시 재생합니다(전에는 커스텀 스트림만 일시정지로 남음). `SourceHygieneTests.MediaHooksAreGuarded`가 새 훅의 격리 누락을 잡습니다.
+
 ## 실패했던 방법
 
 `SoundModuleForFMOD.PlayLocalSound`(programmer sound 이벤트)로 재생: 그 이벤트 타임라인이 약 3분 고정이라 긴 곡은 중간부터 무음이었고, 그 길이가 `GetGamePlayAudioLength`로 새어 186초에 결과로 넘어갔습니다.
