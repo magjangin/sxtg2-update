@@ -1,0 +1,180 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+
+namespace SixtarGateMod.Managers;
+
+/// <summary>
+/// Steam 미실행 시 Steam Cloud(<c>SteamRemoteStorage</c>) 파일을 로컬 폴더로 돌리는 순수 저장소 (게임 DLL 비의존, v2.6.2).
+/// <para>
+/// 위치는 <c>{게임}\UserData\SixtarGateMod.OfflineSave\</c>(문서에 적힌 위치). v2.6.0은 실수로 <c>{게임}\OfflineSave\</c>에
+/// 썼으므로 그 폴더는 읽기·존재 확인·삭제에서만 보조로 본다(쓰기는 새 위치에만, 비파괴).
+/// </para>
+/// <para>
+/// 게임이 쓰는 이름(<c>PlayRecordModule</c>·<c>OptionFileSystem</c>·<c>FlagFileSystem</c>·<c>TableFileSystem</c>·
+/// <c>SteamTravelRankingStorage</c>)은 폴더 구분이 없는 평범한 파일 이름이지만, 업데이트로 경로가 섞여도 저장 폴더 밖으로
+/// 나가지 않도록 하위 경로는 <c>_</c>로 펼치고 <c>.</c>/<c>..</c> 구간은 거부한다.
+/// </para>
+/// </summary>
+internal static class OfflineSaveStore
+{
+    public const string FolderName = "SixtarGateMod.OfflineSave";
+    public const string LegacyFolderName = "OfflineSave";
+
+    /// <summary>펼친 파일 이름 최대 길이. 넘으면 앞부분 + 원래 이름의 FNV-1a 해시로 줄인다(충돌 없이 MAX_PATH 안쪽).</summary>
+    public const int MaxNameLength = 180;
+
+    private static readonly HashSet<string> ReservedDeviceNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$",
+        "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
+        "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+    };
+
+    private static readonly char[] InvalidNameChars = BuildInvalidNameChars();
+
+    // Path.GetInvalidFileNameChars()는 실행 OS 기준이라(리눅스 CI는 '/'와 NUL뿐) Windows 규칙을 직접 쓴다.
+    private static char[] BuildInvalidNameChars()
+    {
+        var list = new List<char> { '"', '<', '>', '|', ':', '*', '?', '\\', '/' };
+        for (int c = 0; c < 32; c++) list.Add((char)c);
+        return list.ToArray();
+    }
+
+    /// <summary>
+    /// Steam Cloud 파일 이름 → 저장 폴더 안의 평탄한 파일 이름. 쓸 수 없는 이름이면 null.
+    /// </summary>
+    public static string? SanitizeName(string? filename)
+    {
+        if (string.IsNullOrWhiteSpace(filename)) return null;
+        string[] segments = filename.Trim().Replace('\\', '/').Split('/', StringSplitOptions.RemoveEmptyEntries);
+        if (segments.Length == 0) return null;
+        foreach (string seg in segments)
+        {
+            string s = seg.Trim();
+            if (s.Length == 0 || s == "." || s == "..") return null;
+        }
+
+        string flat = string.Join("_", segments);
+        var chars = flat.ToCharArray();
+        for (int i = 0; i < chars.Length; i++)
+            if (Array.IndexOf(InvalidNameChars, chars[i]) >= 0) chars[i] = '_';
+        flat = new string(chars);
+
+        // Windows는 끝의 점·공백을 지워 "a."와 "a"가 같은 파일이 된다: 별칭이 생기지 않게 바꾼다.
+        int end = flat.Length;
+        while (end > 0 && (flat[end - 1] == '.' || flat[end - 1] == ' ')) end--;
+        if (end < flat.Length) flat = flat.Substring(0, end) + new string('_', flat.Length - end);
+        if (flat.Trim('_').Length == 0) return null;
+
+        // CON, NUL.txt 같은 장치 이름은 파일이 아니라 장치를 연다.
+        int dot = flat.IndexOf('.');
+        string stem = dot >= 0 ? flat.Substring(0, dot) : flat;
+        if (ReservedDeviceNames.Contains(stem.TrimEnd(' '))) flat = "_" + flat;
+
+        if (flat.Length > MaxNameLength)
+            flat = flat.Substring(0, MaxNameLength - 9) + "_" + Fnv1a(filename).ToString("x8");
+        return flat;
+    }
+
+    /// <summary>저장 폴더 안 전체 경로. 쓸 수 없는 이름이면 null.</summary>
+    public static string? ResolvePath(string root, string? filename)
+    {
+        string? name = SanitizeName(filename);
+        return name == null ? null : Path.Combine(root, name);
+    }
+
+    public static bool Exists(string root, string? legacyRoot, string? filename)
+        => FindExisting(root, legacyRoot, filename) != null;
+
+    /// <summary>파일 내용. 어느 위치에도 없으면 null. 읽기 오류는 호출자에게 그대로 던진다.</summary>
+    public static byte[]? Read(string root, string? legacyRoot, string? filename)
+    {
+        string? path = FindExisting(root, legacyRoot, filename);
+        return path == null ? null : ReadShared(path);
+    }
+
+    /// <summary>새 위치에 원자적으로 쓴다(임시 파일 → 교체). 쓸 수 없는 이름이면 false.</summary>
+    public static bool Write(string root, string? filename, byte[] data)
+    {
+        string? path = ResolvePath(root, filename);
+        if (path == null) return false;
+        AtomicFile.WriteAllBytes(path, data);
+        return true;
+    }
+
+    /// <summary>두 위치 모두에서 지운다(옛 위치에 남은 파일이 다시 읽히지 않게). 하나라도 지웠으면 true.</summary>
+    public static bool Delete(string root, string? legacyRoot, string? filename)
+    {
+        string? name = SanitizeName(filename);
+        if (name == null) return false;
+        bool deleted = false;
+        foreach (string? dir in new[] { root, legacyRoot })
+        {
+            if (string.IsNullOrEmpty(dir)) continue;
+            string path = Path.Combine(dir, name);
+            if (!File.Exists(path)) continue;
+            File.Delete(path);
+            deleted = true;
+        }
+        return deleted;
+    }
+
+    private static string? FindExisting(string root, string? legacyRoot, string? filename)
+    {
+        string? name = SanitizeName(filename);
+        if (name == null) return null;
+        string primary = Path.Combine(root, name);
+        if (File.Exists(primary)) return primary;
+        if (!string.IsNullOrEmpty(legacyRoot))
+        {
+            string legacy = Path.Combine(legacyRoot, name);
+            if (File.Exists(legacy)) return legacy;
+        }
+        return null;
+    }
+
+    private static byte[] ReadShared(string path)
+    {
+        // 게임이 같은 파일을 동시에 쓰는 중이어도(다른 모듈의 저장) 읽기가 공유 위반으로 실패하지 않게
+        using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        var buffer = new byte[fs.Length];
+        int read = 0;
+        while (read < buffer.Length)
+        {
+            int n = fs.Read(buffer, read, buffer.Length - read);
+            if (n <= 0) break;
+            read += n;
+        }
+        if (read < buffer.Length) Array.Resize(ref buffer, read);
+        return buffer;
+    }
+
+    /// <summary>
+    /// Steam 미실행 시 <c>SteamUtils.SteamUILanguage</c> 대신 돌려줄 Steam API 언어 이름. 게임의
+    /// <c>DefaultBootLoader.GetSystemLanguage</c>/<c>SetFirstUserOption</c>·<c>ManagerBoot.Start</c>는 이 값을
+    /// <c>"koreana"</c>·<c>"japanese"</c>와만 비교하고 나머지는 영어로 처리한다(빌드 26945073 기계어 확인). 그래서 OS UI 언어가
+    /// 한국어면 <c>"koreana"</c>, 일본어면 <c>"japanese"</c>, 그 밖은 <c>"english"</c>.
+    /// </summary>
+    public static string SteamLanguageFor(string? cultureName)
+    {
+        if (string.IsNullOrEmpty(cultureName)) return "english";
+        string lang = cultureName;
+        int dash = lang.IndexOfAny(new[] { '-', '_' });
+        if (dash >= 0) lang = lang.Substring(0, dash);
+        if (lang.Equals("ko", StringComparison.OrdinalIgnoreCase)) return "koreana";
+        if (lang.Equals("ja", StringComparison.OrdinalIgnoreCase)) return "japanese";
+        return "english";
+    }
+
+    private static uint Fnv1a(string s)
+    {
+        uint h = 2166136261;
+        foreach (char c in s)
+        {
+            h ^= c;
+            h *= 16777619;
+        }
+        return h;
+    }
+}

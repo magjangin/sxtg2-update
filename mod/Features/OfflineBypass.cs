@@ -40,19 +40,22 @@ public static class OfflineBypass
     private const int DefaultOfflineArkk = 999999;
     private const int DefaultLicenseLevel = 10;
 
+    /// <summary>Steam 미실행 시 Steam Cloud 파일을 두는 곳: <c>{게임}\UserData\SixtarGateMod.OfflineSave\</c>.</summary>
     internal static string OfflineSaveDir =>
-        Path.Combine(MelonLoader.Utils.MelonEnvironment.GameRootDirectory, "OfflineSave");
+        Path.Combine(MelonLoader.Utils.MelonEnvironment.UserDataDirectory, OfflineSaveStore.FolderName);
 
-    internal static string? GetOfflineSavePath(string? filename)
+    /// <summary>v2.6.0이 실수로 쓰던 <c>{게임}\OfflineSave\</c>. 읽기·존재 확인·삭제에서만 보조로 본다.</summary>
+    internal static string LegacyOfflineSaveDir =>
+        Path.Combine(MelonLoader.Utils.MelonEnvironment.GameRootDirectory, OfflineSaveStore.LegacyFolderName);
+
+    private static bool _offlineSaveAnnounced;
+
+    /// <summary>Steam이 없어 로컬 저장으로 돌리는 첫 순간에 위치를 한 번 알린다(사용자가 세이브를 찾을 수 있게).</summary>
+    private static void AnnounceOfflineSave()
     {
-        if (string.IsNullOrWhiteSpace(filename)) return null;
-        string normalized = filename.Trim().Replace('\\', '/');
-        if (normalized.Contains("..", StringComparison.Ordinal)) return null;
-        string flat = normalized.TrimStart('/').Replace('/', '_');
-        if (string.IsNullOrWhiteSpace(flat) || flat == ".") return null;
-        foreach (char bad in Path.GetInvalidFileNameChars())
-            flat = flat.Replace(bad, '_');
-        return Path.Combine(OfflineSaveDir, flat);
+        if (_offlineSaveAnnounced) return;
+        _offlineSaveAnnounced = true;
+        Melon<Core>.Logger.Msg($"[OfflineBypass] Steam 미실행: Steam Cloud 저장을 로컬 '{OfflineSaveDir}'로 돌림 (Steam을 켜고 실행하면 다시 Steam Cloud 사용)");
     }
 
     private static Users EnsureOfflineUsers(BackEndWebRequest instance)
@@ -740,8 +743,10 @@ public static class OfflineBypass
     }
 
     // Steam 미실행(SteamClient.IsValid == false) 시 Steamworks 클라우드/언어/DLC/종료 요청 방어
-    // PlayRecordModule, OptionFileSystem, FlagFileSystem, TableFileSystem 등이 SteamRemoteStorage.Internal null 역참조로
-    // 크래시하지 않도록 {GameDir}\OfflineSave\ 로컬 파일로 리디렉션한다.
+    // PlayRecordModule, OptionFileSystem, FlagFileSystem, TableFileSystem, SteamTravelRankingStorage가 SteamRemoteStorage.Internal
+    // null 역참조로 크래시하지 않도록 {GameDir}\UserData\SixtarGateMod.OfflineSave\ 로컬 파일로 리디렉션한다(경로·이름 규칙은
+    // Managers/OfflineSaveStore.cs). 게임이 직접 부르는 SteamRemoteStorage 멤버는 이 네 개와 FSForSteam의 Files·Quota*
+    // (DeleteAllCloudFiles·저장 용량 표시, Steam 없으면 원본이 예외로 끝나 아무것도 지우지 않음)뿐이다(빌드 26945073 호출 검색).
 
     // RVA 0x95B4B0, ICF=1
     [HarmonyPatch(typeof(SteamRemoteStorage), nameof(SteamRemoteStorage.FileExists), new Type[] { typeof(string) })]
@@ -750,8 +755,13 @@ public static class OfflineBypass
         public static bool Prefix(string filename, ref bool __result)
         {
             if (SteamClient.IsValid) return true;
-            string? path = GetOfflineSavePath(filename);
-            __result = path != null && File.Exists(path);
+            AnnounceOfflineSave();
+            try { __result = OfflineSaveStore.Exists(OfflineSaveDir, LegacyOfflineSaveDir, filename); }
+            catch (Exception ex)
+            {
+                __result = false;
+                Melon<Core>.Logger.Warning($"[OfflineBypass] 로컬 오프라인 세이브 확인 실패 ({filename}): {ex.Message}");
+            }
             return false;
         }
     }
@@ -763,20 +773,17 @@ public static class OfflineBypass
         public static bool Prefix(string filename, ref Il2CppStructArray<byte>? __result)
         {
             if (SteamClient.IsValid) return true;
-            string? path = GetOfflineSavePath(filename);
-            if (path != null && File.Exists(path))
-            {
-                try
-                {
-                    __result = new Il2CppStructArray<byte>(File.ReadAllBytes(path));
-                    return false;
-                }
-                catch (Exception ex)
-                {
-                    Melon<Core>.Logger.Warning($"[OfflineBypass] 로컬 오프라인 세이브 읽기 실패 ({filename}): {ex.Message}");
-                }
-            }
+            AnnounceOfflineSave();
             __result = null;
+            try
+            {
+                byte[]? bytes = OfflineSaveStore.Read(OfflineSaveDir, LegacyOfflineSaveDir, filename);
+                if (bytes != null) __result = new Il2CppStructArray<byte>(bytes);
+            }
+            catch (Exception ex)
+            {
+                Melon<Core>.Logger.Warning($"[OfflineBypass] 로컬 오프라인 세이브 읽기 실패 ({filename}): {ex.Message}");
+            }
             return false;
         }
     }
@@ -788,20 +795,14 @@ public static class OfflineBypass
         public static bool Prefix(string filename, Il2CppStructArray<byte>? data, ref bool __result)
         {
             if (SteamClient.IsValid) return true;
-            string? path = GetOfflineSavePath(filename);
-            if (path == null) { __result = false; return false; }
+            AnnounceOfflineSave();
             try
             {
-                byte[] bytes;
-                if (data == null || data.Length == 0)
-                    bytes = Array.Empty<byte>();
-                else
-                {
-                    bytes = new byte[data.Length];
-                    for (int i = 0; i < data.Length; i++) bytes[i] = data[i];
-                }
-                AtomicFile.WriteAllBytes(path, bytes);
-                __result = true;
+                // 전에는 IL2CPP 배열을 인덱서로 한 바이트씩 읽었다(바이트마다 Span 생성·길이 조회). 한 번에 복사한다.
+                byte[] bytes = data == null ? Array.Empty<byte>() : data.AsSpan().ToArray();
+                __result = OfflineSaveStore.Write(OfflineSaveDir, filename, bytes);
+                if (!__result)
+                    Melon<Core>.Logger.Warning($"[OfflineBypass] 쓸 수 없는 Steam Cloud 파일 이름이라 로컬 저장 건너뜀: '{filename}'");
             }
             catch (Exception ex)
             {
@@ -819,33 +820,26 @@ public static class OfflineBypass
         public static bool Prefix(string filename, ref bool __result)
         {
             if (SteamClient.IsValid) return true;
-            string? path = GetOfflineSavePath(filename);
-            if (path != null && File.Exists(path))
+            AnnounceOfflineSave();
+            try { __result = OfflineSaveStore.Delete(OfflineSaveDir, LegacyOfflineSaveDir, filename); }
+            catch (Exception ex)
             {
-                try
-                {
-                    File.Delete(path);
-                    __result = true;
-                    return false;
-                }
-                catch (Exception ex)
-                {
-                    Melon<Core>.Logger.Warning($"[OfflineBypass] 로컬 오프라인 세이브 삭제 실패 ({filename}): {ex.Message}");
-                }
+                __result = false;
+                Melon<Core>.Logger.Warning($"[OfflineBypass] 로컬 오프라인 세이브 삭제 실패 ({filename}): {ex.Message}");
             }
-            __result = false;
             return false;
         }
     }
 
-    // RVA 0x95E920, ICF=1
+    // RVA 0x95E920, ICF=1 — 게임(DefaultBootLoader.GetSystemLanguage·SetFirstUserOption, ManagerBoot.Start)은 이 값을
+    // "koreana"/"japanese"와만 비교한다. 전에는 Steam이 없으면 늘 "english"라 한국어 PC의 첫 부팅 언어가 영어로 잡혔다(v2.6.2).
     [HarmonyPatch(typeof(SteamUtils), nameof(SteamUtils.SteamUILanguage), MethodType.Getter)]
     public static class SteamUtils_SteamUILanguage_Patch
     {
         public static bool Prefix(ref string __result)
         {
             if (SteamClient.IsValid) return true;
-            __result = "english";
+            __result = OfflineSaveStore.SteamLanguageFor(System.Globalization.CultureInfo.CurrentUICulture.Name);
             return false;
         }
     }

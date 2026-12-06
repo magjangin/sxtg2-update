@@ -71,6 +71,25 @@ def sync_code_structure(text: str, version: str | None, date: str | None, proble
         if path not in seen:
             problems.append(f"{MANUAL}표에 없는 파일(직접 행을 추가할 것): {path} ({actual[path]}줄)")
 
+    # 소스 표는 줄 수 내림차순(같으면 원래 순서)으로 유지한다: 줄 수가 바뀌거나 새 행을 넣으면 자리를 다시 잡는다.
+    lines = text.splitlines(keepends=True)
+    i = 0
+    while i < len(lines):
+        m0 = row.match(lines[i])
+        if not m0 or ("/" not in m0.group(2) and m0.group(2) != "Core.cs"):
+            i += 1
+            continue
+        j = i
+        while j < len(lines) and (mj := row.match(lines[j])) and ("/" in mj.group(2) or mj.group(2) == "Core.cs"):
+            j += 1
+        block = lines[i:j]
+        ordered = sorted(block, key=lambda ln: -int(row.match(ln).group(4)))
+        if ordered != block:
+            problems.append("소스 표 행을 줄 수 내림차순으로 다시 정렬")
+            lines[i:j] = ordered
+        i = j
+    text = "".join(lines)
+
     total = sum(actual.values())
     header = re.compile(r"`mod/` (\d+)개 파일, ([\d,]+)줄 \((\d{4}-\d{2}-\d{2}) v(\d+\.\d+\.\d+) 갱신\)")
     m = header.search(text)
