@@ -1,6 +1,6 @@
-# 현재 상태 (2026-12-06, v2.6.4)
+# 현재 상태 (2026-12-06, v2.6.5)
 
-게임 Steam Build `26945073`(`Release 1 (1028)`, v2.4.3 커스텀 곡 플레이~결과 화면 실기 검증), MelonLoader 0.7.3, 정적 패치 클래스 137개 + 동적 훅 2개 = 139개(`[Harmony] 패치 137개 모두 적용 완료`). v2.4.4~v2.6.4 변경분은 오프라인 검증 완료(실기 미확인). 시작 로그의 `[UpdateGuard] 게임 빌드 … (실기 검증된 빌드)`로 빌드 확인.
+게임 Steam Build `26945073`(`Release 1 (1028)`, v2.4.3 커스텀 곡 플레이~결과 화면 실기 검증), MelonLoader 0.7.3, 정적 패치 클래스 137개 + 동적 훅 2개 = 139개(`[Harmony] 패치 137개 모두 적용 완료`). v2.4.4~v2.6.5 변경분은 오프라인 검증 완료(실기 미확인). 시작 로그의 `[UpdateGuard] 게임 빌드 … (실기 검증된 빌드)`로 빌드 확인.
 
 ## 기능별 상태
 
@@ -103,6 +103,7 @@
 59. 2회차·오프라인 보존 계층·v2.6.2 (2026-12-06, [상세](03-development/REVIEW_2026-12-06.md) 2장): **버그** Steam 미실행 시 Steam Cloud 저장 위치가 문서(`UserData\SixtarGateMod.OfflineSave\`)와 달리 `{게임}\OfflineSave\`였던 것 수정(옛 위치는 읽기 보조), Steam UI 언어 대체값이 늘 `"english"`라 한국어 PC 첫 부팅이 영어였던 것을 OS 언어 기반(`"koreana"`/`"japanese"`/`"english"`, 게임 비교 문자열 기계어 확인)으로 수정. **강화** 신규 순수 모듈 `OfflineSaveStore`(`.`/`..` 구간 거부·장치 이름·끝 점·긴 이름 해시), `FileWrite` 바이트별 복사 → `AsSpan` 일괄, 4개 훅 예외 격리. **테스트/도구** `OfflineSaveStoreTests` 31건(xUnit **217건**), `docs_sync.py` 표 자동 정렬. **검증:** Release 빌드, xUnit 217건, `bodycheck`, `sigcheck` 통과 (**실기 미확인**).
 60. 3회차·차트·메타데이터·이미지 로더·v2.6.3 (2026-12-06, [상세](03-development/REVIEW_2026-12-06.md) 3장): **버그** CP949로 저장한 BMS의 짧은 한글 제목(예: `봄날`)이 Shift-JIS로도 오류 없이 풀려 반각 가타카나로 보이던 것 수정(반각 가타카나만 있는 결과는 보류하고 한글이 대부분인 후보 우선). **병목** 16비트·1/2/4비트 PNG 자켓·노트 스킨을 작업 스레드에서 해독(전엔 메인 스레드 `LoadImage` 50~100ms), `TextDecoder`·`ModConfig` 파일 이중 복사 제거. **정확도** `TrackInfoParser` 주석 판별 서수 비교. **테스트** `PngDecoderTests` +4·`TextDecoderTests` +14(xUnit **235건**). **검증:** Release 빌드, xUnit 235건, `bodycheck`, `sigcheck` 통과 (**실기 미확인**).
 61. 4회차·오디오·BGA·자켓 미디어 계층·v2.6.4 (2026-12-06, [상세](03-development/REVIEW_2026-12-06.md) 4장): **개선** 커스텀 곡 프리뷰 반복 재생(전엔 `demo.*`가 끝나면 무음), 자켓 미리 읽기 도중 `hwa\` 재스캔 시 새 목록을 버리지 않고 이어서 읽음. **버그** 이미지 편집기가 열어 둔 자켓을 못 읽어 재스캔 전까지 기본 자켓이던 것을 공유 읽기로 수정. **정확도·테스트** `Play` 시작 위치(곡 길이 비율, 기계어 확인)·`Resume(time)` 계산을 순수 모듈 `AudioMath`로 분리(끝 1ms 앞까지), `AudioMathTests` 16건(xUnit **251건**). `StopAll`·`SetTemporaryVolume`·`PlayBGA` 원본 기계어 대조로 추가 훅 불필요 확인. **검증:** Release 빌드, xUnit 251건, `bodycheck`, `sigcheck` 통과 (**실기 미확인**).
+62. 5회차·오버레이·키뷰어·노트 효과·노트 스킨·v2.6.5 (2026-12-06, [상세](03-development/REVIEW_2026-12-06.md) 5장): **버그** 노트별 속도 카오스가 노트가 드문 구간에서 재활용된 풀 객체에 이전 노트의 속도를 쓰던 것(직전 값 캐시를 틱으로 비교). **개선** 키뷰어 키 이름 축약을 순수 모듈 `KeyLabel`로(넘패드 `N4`/`NENT`, `ENT`·`PGDN`·`CAPS`·`LMB`, 짧은 표시 이름 대응, 문자 요소 단위 자르기), 노트 스킨 PNG 공유 읽기. **테스트** `KeyLabelTests` 30건(xUnit **281건**). **검증:** Release 빌드, xUnit 281건, `bodycheck`, `sigcheck` 통과 (**실기 미확인**).
 
 ## 알려진 한계
 
