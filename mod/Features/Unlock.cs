@@ -9,6 +9,9 @@ namespace SixtarGateMod.Features;
 /// <summary>Client-side full track &amp; DLC unlock overrides.</summary>
 public static class Unlock
 {
+    // GetItems Postfix 예외가 아이템 목록 구성으로 새지 않게(v2.7.5).
+    private static bool _hookErrorLogged;
+
     /// <summary>Shared prefix body: report "owned / unlocked" and skip the original check (also OfflineBypass's ItemHelper).</summary>
     internal static bool Unlocked(ref bool result)
     {
@@ -35,13 +38,17 @@ public static class Unlock
     {
         public static void Postfix(Il2CppSystem.Collections.Generic.List<ISixtarItem>? __result)
         {
-            if (!Core.UnlockAllTracks || __result == null) return;
-            for (int i = 0; i < __result.Count; i++)
+            try
             {
-                var data = __result[i]?.TryCast<ItemProvideModule.SixtarItemData>();
-                if (data != null && !data.IsOwned)
-                    data.IsOwned = true;
+                if (!Core.UnlockAllTracks || __result == null) return;
+                for (int i = 0; i < __result.Count; i++)
+                {
+                    var data = __result[i]?.TryCast<ItemProvideModule.SixtarItemData>();
+                    if (data != null && !data.IsOwned)
+                        data.IsOwned = true;
+                }
             }
+            catch (Exception ex) { Core.WarnOnce(ref _hookErrorLogged, "[Unlock] 아이템 소유 보정 실패(게임 목록대로)", ex); }
         }
     }
 

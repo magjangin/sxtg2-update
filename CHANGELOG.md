@@ -2,6 +2,18 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.7.5] - 2026-12-06
+
+> 2차 10회 연속 감사 5회차(15차, 플레이 보조·노트 효과·해금·곡 시작 훅). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 400건, `bodycheck`, `sigcheck`), **실기 미확인**. 상세는 [REVIEW_2026-12-06_2.md](docs/03-development/REVIEW_2026-12-06_2.md) 15장.
+
+### 업데이트 내성 (`Features/PlayAssist.cs`, `Features/NoteEffects.cs`, `Features/Unlock.cs`, `Core.cs`)
+- 판정 훅(`JudgeProcessor.Judge`·`OnTickEvent`·`SetPressedState`, 노트마다)·`GearObject.SubscribeObserver`, 노트 그리기 훅(`Register`·`SetHeadPosition`·`SetNoteLength`, 노트·프레임마다), 아이템 목록(`ItemProvideModule.GetItems`) 훅 8개의 예외를 게임 메서드로 내보내지 않고 첫 번만 경고(`Core.WarnOnce`). 실패하면 그 판정·노트·목록은 게임 원래대로.
+- `SixtarGlobal.GotoPlayScene` Prefix의 곡 분류·설정 리로드를 격리: 예외가 곡 시작 자체를 끊지 않고, 분류 전에 실패하면 지난 곡의 커스텀 상태가 남지 않게 공식 곡으로.
+
+### 테스트·문서
+- `SourceHygieneTests.MediaHooksAreGuarded` 검사 대상에 `PlayAssist`·`NoteEffects`·`Unlock` 추가(400건 유지).
+- [PLAY_ASSIST.md](docs/02-systems/PLAY_ASSIST.md)·[NOTE_EFFECTS_AND_SKINS.md](docs/02-systems/NOTE_EFFECTS_AND_SKINS.md) 훅 예외 격리 절, [PLAY_PIPELINE.md](docs/02-systems/PLAY_PIPELINE.md) 0절(곡 분류), REVIEW 15장.
+
 ## [2.7.4] - 2026-12-06
 
 > 2차 10회 연속 감사 4회차(14차, 자켓·BGA·음원 훅). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 400건, `bodycheck`, `sigcheck`), **실기 미확인**. 상세는 [REVIEW_2026-12-06_2.md](docs/03-development/REVIEW_2026-12-06_2.md) 14장.

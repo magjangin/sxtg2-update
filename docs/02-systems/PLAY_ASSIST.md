@@ -63,3 +63,7 @@ AllPerfect가 이걸 BLUESTAR로 바꾸자 BLUESTAR 불빛이 켜져, 롱노트�
 ## 판정 오프셋 부호
 
 `JudgeResult.deltaTime = inputTime − noteTime` (음수 = 빠름). sxtg2와 반대라 판정바는 부호를 뒤집어 +가 FAST입니다.
+
+## 훅 예외 격리 (v2.7.5)
+
+`JudgeProcessor.Judge`·`OnTickEvent` Prefix, `SetPressedState`·`GearObject.SubscribeObserver` Postfix는 예외를 게임 메서드로 내보내지 않고 첫 번만 `[PlayAssist] 플레이 보조 훅 실패` 경고를 남깁니다. 판정 훅은 노트마다 불려, 업데이트로 `JudgeResult` 필드 등이 바뀌었을 때 판정 자체가 끊기거나 `Player.log`가 노트마다 쌓이던 위험이 있었습니다. 실패하면 그 판정은 게임 원래대로 갑니다(AutoPlay·AllPerfect 보조만 빠짐). 기록 차단 `bool` Prefix는 원본 실행 여부를 정하므로 그대로 둡니다. `SourceHygieneTests.MediaHooksAreGuarded`가 이 파일도 검사합니다.
