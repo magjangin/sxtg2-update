@@ -449,65 +449,15 @@ public static class PatchResilience
         if (codePtr == IntPtr.Zero) return false;
         try
         {
+            // 패턴 판정은 순수 함수(X64Decoder.IsTrivialStub, 단위 테스트)로. 여기서는 읽을 수 있는 바이트만 넘긴다.
             int readable = LambdaTranslator.SafeReadableBytes(codePtr, 8);
             if (readable <= 0) return false;
-            byte* p = (byte*)codePtr;
-            if (p[0] == 0xC3)
-            {
-                description = "ret (1-byte empty stub)";
-                return true;
-            }
-            if (readable >= 2 && p[0] == 0xF3 && p[1] == 0xC3)
-            {
-                description = "rep ret (2-byte empty stub)";
-                return true;
-            }
-            if (readable >= 3 && p[0] == 0xC2 && p[1] == 0x00 && p[2] == 0x00)
-            {
-                description = "ret 0 (3-byte empty stub)";
-                return true;
-            }
-            if (readable >= 3 && (p[0] == 0x30 || p[0] == 0x32) && p[1] == 0xC0 && p[2] == 0xC3)
-            {
-                description = "xor al,al; ret (3-byte false stub)";
-                return true;
-            }
-            if (readable >= 3 && (p[0] == 0x31 || p[0] == 0x33) && p[1] == 0xC0 && p[2] == 0xC3)
-            {
-                description = "xor eax,eax; ret (3-byte zero/null stub)";
-                return true;
-            }
-            if (readable >= 3 && p[0] == 0xB0 && p[1] == 0x01 && p[2] == 0xC3)
-            {
-                description = "mov al,1; ret (3-byte true stub)";
-                return true;
-            }
-            if (readable >= 4 && p[0] == 0x48 && (p[1] == 0x31 || p[1] == 0x33) && p[2] == 0xC0 && p[3] == 0xC3)
-            {
-                description = "xor rax,rax; ret (4-byte zero/null stub)";
-                return true;
-            }
-            if (readable >= 4 && p[0] == 0x0F && p[1] == 0x57 && p[2] == 0xC0 && p[3] == 0xC3)
-            {
-                description = "xorps xmm0,xmm0; ret (4-byte 0f stub)";
-                return true;
-            }
-            if (readable >= 5 && p[0] == 0x66 && p[1] == 0x0F && p[2] == 0x57 && p[3] == 0xC0 && p[4] == 0xC3)
-            {
-                description = "xorpd xmm0,xmm0; ret (5-byte 0.0 stub)";
-                return true;
-            }
-            if (readable >= 6 && p[0] == 0xB8 && p[1] == 0x01 && p[2] == 0x00 && p[3] == 0x00 && p[4] == 0x00 && p[5] == 0xC3)
-            {
-                description = "mov eax,1; ret (6-byte true stub)";
-                return true;
-            }
+            return X64Decoder.IsTrivialStub(new ReadOnlySpan<byte>((void*)codePtr, Math.Min(readable, 8)), out description);
         }
         catch
         {
             return false;
         }
-        return false;
     }
 
     /// <summary>
