@@ -180,4 +180,23 @@ public class TextDecoderTests
         }
         finally { File.Delete(temp); }
     }
+
+    [Theory]
+    [InlineData(949, 1252, 949)]   // 표시 언어 영어 + 시스템 로캘 한국어: 메모장 ANSI는 CP949
+    [InlineData(1252, 949, 949)]   // 시스템 값이 CJK가 아니면 문화권 값
+    [InlineData(932, 949, 932)]    // 둘 다 CJK면 시스템 값
+    [InlineData(1252, 1252, 0)]    // 1바이트 페이지는 후보에서 뺌
+    [InlineData(0, 0, 0)]
+    [InlineData(65001, 936, 936)]  // 시스템이 UTF-8 베타(65001)면 문화권 값
+    public void PickAnsiCodePage_PrefersSystemLocale(int system, int culture, int expected)
+        => Assert.Equal(expected, TextDecoder.PickAnsiCodePage(system, culture));
+
+    [Fact]
+    public void Decode_Cp949Hangul_NeedsCp949BeforeGbk()
+    {
+        // CP949 한글은 GBK로도 오류 없이 풀린다: 그래서 시스템 ANSI(CP949)가 후보 맨 앞에 와야 한다(v2.7.3).
+        byte[] cp949 = Encoding.GetEncoding(949).GetBytes("안녕하세요");
+        Assert.NotEqual("안녕하세요", TextDecoder.Decode(cp949, new[] { 936, 949 }, out _));
+        Assert.Equal("안녕하세요", TextDecoder.Decode(cp949, new[] { 949, 936 }, out _));
+    }
 }

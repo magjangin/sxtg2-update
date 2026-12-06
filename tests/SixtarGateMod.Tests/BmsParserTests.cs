@@ -289,4 +289,36 @@ public class BmsParserTests
         });
         Assert.Equal(1.5f, bpm3.MaxTime, 3);
     }
+
+    [Fact]
+    public void Parse_IgnoresStopChannelLikeTheGame()
+    {
+        // 게임 BMSConverter는 #STOP/채널 09를 읽지 않는다("#STOP" 리터럴은 MikazukiConnector.ParseMessage에서만 쓰임).
+        var result = BmsParser.Parse(new[]
+        {
+            "#BPM 120",
+            "#STOP01 192",
+            "#00109:01",
+            "#00116:0100",
+        });
+        Assert.Equal(2.0f, result.MaxTime, 3);
+    }
+
+    [Fact]
+    public void Parse_ReadsEveryRandomBranchLikeTheGame()
+    {
+        // 게임은 #RANDOM/#IF를 해석하지 않고 모든 줄의 노트를 읽으므로 곡 길이도 모든 분기를 본다.
+        var result = BmsParser.Parse(new[]
+        {
+            "#BPM 120",
+            "#RANDOM 2",
+            "#IF 1",
+            "#00116:01",
+            "#ENDIF",
+            "#IF 2",
+            "#00216:01",
+            "#ENDIF",
+        });
+        Assert.Equal(4.0f, result.MaxTime, 3);
+    }
 }
