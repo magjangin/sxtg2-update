@@ -1,6 +1,7 @@
 # 설정 파일 (`SaveCustomKey\config.txt`)
 
 - sxtg2와 같은 `키=값` 형식입니다. `#` 또는 `//`로 시작하는 줄은 주석입니다.
+- 값 뒤에 한 칸 띄우고 `#`·`//` 메모를 붙여도 됩니다(`Hidden=30 # 연습용`, v2.6.6). 값 맨 앞의 `#`는 색(`#26BFD9D9`)으로 읽습니다. 전에는 메모까지 값으로 읽어 기본값으로 돌아갔습니다. 실행할 때 0으로 돌아가는 도전 옵션도 메모는 남깁니다.
 - 저장하면 **다음 곡부터** 적용됩니다(플레이 씬에 들어갈 때 파일 수정 시각·파일 크기를 보고 다시 읽음). 게임을 다시 켤 필요 없습니다.
   - `SkipAttendancePopup`은 모드 선택 화면에 들어갈 때 읽습니다.
 - 켜기/끄기 값: `1/0`, `true/false`, `on/off`, `yes/no`, `켜짐/꺼짐`, `사용/미사용`, `활성화/비활성화` 등.
@@ -25,7 +26,7 @@
 | `JudgmentBarVertical` | 1 | 1 = 세로, 0 = 가로 |
 | `JudgmentBarShape` | 0 | 0 사각, 1 알약, 2 다이아몬드 |
 | `JudgmentBarRangeShape` | -1 | 안쪽 판정 범위 상자 모양. -1 = 판정바 모양 따라감 |
-| `JudgmentBarSide` | Center | `Left` / `Right` / `Center` (세로는 왼쪽, 가로는 정중앙이 기본) |
+| `JudgmentBarSide` | Center | `Left` / `Right` / `Center` (세로는 왼쪽, 가로는 정중앙이 기본). 그 밖의 값은 경고 후 `Center`(v2.6.6) |
 
 ## [키뷰어]
 

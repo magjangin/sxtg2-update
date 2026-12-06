@@ -109,6 +109,8 @@ DefaultBootLoader.Start (Renewal_Boot)
 
 ## 3. 출석 보상 창 (`SkipAttendancePopup`, 기본 1)
 
+- 진단용 Postfix(코루틴이 state 3을 거치지 않고 끝났는지 확인)도 상태 읽기를 `try`로 감쌉니다(v2.6.6). 전엔 업데이트로 상태 필드 접근자가 어긋나면 예외가 게임 코루틴(`MoveNext`)으로 샐 수 있었습니다.
+
 ```text
 AttendanceController.Initialize (RVA 0x527920) → <WaitUpdateCheck>d__6 코루틴
   state 0: 업데이트 확인 대기

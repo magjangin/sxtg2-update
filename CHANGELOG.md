@@ -2,6 +2,23 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.6.6] - 2026-12-06
+
+> 10회 연속 감사 6회차(설정·출석 팝업). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 292건, `bodycheck`, `sigcheck`), **실기 미확인**.
+
+### 설정 (`Managers/ModConfigParser.cs`, `Managers/ModConfig.cs`)
+- **버그 수정:** 값 뒤에 붙인 메모(`Hidden=30 # 연습용`, `JudgmentBarSide=Left // 왼쪽`)까지 값으로 읽어 숫자·불리언은 읽기 실패 경고 후 기본값, 문자열은 그대로 틀린 값이 되던 문제. 공백 뒤의 `#`·`//`부터는 줄 끝 주석으로 뗌(값 맨 앞의 `#`는 색 `#RRGGBB`로 유지).
+- 게임을 켤 때 도전 옵션(`Sudden`/`Hidden`/`FadeIn`/`FadeOut`)을 0으로 되돌리면서 그 줄의 메모를 지우던 것을 메모는 남기도록.
+- `JudgmentBarSide` 오타(예: `Lefft`)는 경고 없이 가운데였던 것을 경고 후 `Center`로.
+- 기본 설정 파일 머리 설명에 줄 끝 메모 안내 추가(템플릿 버전은 그대로 6, 기존 파일은 다시 쓰지 않음).
+
+### 출석 팝업 (`Features/AttendancePopup.cs`)
+- 진단용 Postfix의 상태 필드 읽기를 `try`로 감쌈. 전엔 업데이트로 접근자가 어긋나면 예외가 게임 코루틴(`MoveNext`)으로 샐 수 있었음(Prefix는 이미 격리).
+
+### 테스트·문서
+- `ModConfigParserTests` +11건 (**281건 → 292건**).
+- [CONFIG_REFERENCE.md](docs/01-user-guide/CONFIG_REFERENCE.md) 줄 끝 메모·`JudgmentBarSide`, [OFFLINE_AND_UNLOCK.md](docs/02-systems/OFFLINE_AND_UNLOCK.md) 출석 Postfix, [REVIEW_2026-12-06.md](docs/03-development/REVIEW_2026-12-06.md) 6장, `CODE_STRUCTURE.md`·`AGENTS.md`·`CURRENT_STATUS.md` 현행화.
+
 ## [2.6.5] - 2026-12-06
 
 > 10회 연속 감사 5회차(오버레이·판정바·키뷰어·노트 효과·노트 스킨). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 281건, `bodycheck`, `sigcheck`), **실기 미확인**.

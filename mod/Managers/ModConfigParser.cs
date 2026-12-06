@@ -20,9 +20,32 @@ public static class ModConfigParser
                 continue;
             int eq = line.IndexOf('=');
             if (eq <= 0) continue;
-            map[line.Substring(0, eq).Trim()] = line.Substring(eq + 1).Trim();
+            map[line.Substring(0, eq).Trim()] = StripInlineComment(line.Substring(eq + 1).Trim());
         }
         return map;
+    }
+
+    /// <summary>
+    /// 값 뒤에 붙인 주석을 뗀다: 공백 뒤의 <c>#</c> 또는 <c>//</c>부터 끝까지(v2.6.6). 전에는 <c>Hidden=30 # 히든</c>의 값이
+    /// <c>30 # 히든</c>이라 읽기에 실패해 기본값(0)으로 돌아갔다. 값 맨 앞의 <c>#</c>(색 <c>#26BFD9D9</c>)는 주석이 아니다.
+    /// </summary>
+    public static string StripInlineComment(string value)
+    {
+        if (string.IsNullOrEmpty(value)) return value;
+        int cut = InlineCommentStart(value);
+        return cut < 0 ? value : value.Substring(0, cut).TrimEnd();
+    }
+
+    /// <summary>값 안의 줄 끝 주석 시작 위치(공백 바로 뒤의 <c>#</c>·<c>//</c>), 없으면 -1.</summary>
+    public static int InlineCommentStart(string value)
+    {
+        for (int i = 1; i < value.Length; i++)
+        {
+            if (!char.IsWhiteSpace(value[i - 1])) continue;
+            if (value[i] == '#') return i - 1;
+            if (value[i] == '/' && i + 1 < value.Length && value[i + 1] == '/') return i - 1;
+        }
+        return -1;
     }
 
     public static bool TryParseBool(IReadOnlyDictionary<string, string> m, string key, bool def, out bool value, out string? unrecognizedRaw)
@@ -201,8 +224,11 @@ public static class ModConfigParser
             {
                 string key = keys[ki];
                 if (!string.Equals(k, key, StringComparison.OrdinalIgnoreCase)) continue;
-                string v = t.Substring(eq + 1).Trim();
-                if (!IsDisabledChallengeValue(v)) { copy[i] = key + "=0"; changed = true; }
+                string raw = t.Substring(eq + 1).Trim();
+                int c = InlineCommentStart(raw);
+                string v = c < 0 ? raw : raw.Substring(0, c).TrimEnd();
+                // 줄 끝 주석은 남긴다(전에는 0으로 되돌리며 지웠다)
+                if (!IsDisabledChallengeValue(v)) { copy[i] = key + "=0" + (c < 0 ? "" : raw.Substring(c)); changed = true; }
                 break;
             }
         }

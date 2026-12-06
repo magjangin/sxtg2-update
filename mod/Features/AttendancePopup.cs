@@ -90,11 +90,20 @@ public static class AttendancePopup
         public static void Postfix(Il2CppObjectBase __instance, bool __result)
         {
             if (__result || _logged || _stateMissedWarned || !ModConfig.SkipAttendancePopup || __instance == null || _getState == null) return;
-            int state = _getState(__instance);
-            if (state == -1)
+            // 진단용 Postfix: 상태 읽기 예외가 게임 코루틴(MoveNext)으로 새지 않게 막는다(v2.6.6, Prefix와 같은 처리)
+            try
+            {
+                int state = _getState(__instance);
+                if (state == -1)
+                {
+                    _stateMissedWarned = true;
+                    Melon<Core>.Logger.Warning("[Attendance] WaitUpdateCheck 코루틴이 state 3을 거치지 않고 종료되었습니다 — 게임 업데이트로 상태 머신 번호가 바뀌었을 수 있음");
+                }
+            }
+            catch (Exception ex)
             {
                 _stateMissedWarned = true;
-                Melon<Core>.Logger.Warning("[Attendance] WaitUpdateCheck 코루틴이 state 3을 거치지 않고 종료되었습니다 — 게임 업데이트로 상태 머신 번호가 바뀌었을 수 있음");
+                Melon<Core>.Logger.Warning($"[Attendance] 출석 코루틴 종료 상태 확인 실패: {ex.Message}");
             }
         }
     }

@@ -165,4 +165,38 @@ public class ModConfigParserTests
         Assert.Equal(1, kept);
         Assert.Contains("AutoPlay=1", migrated);
     }
+
+    [Theory]
+    [InlineData("30 # 히든", "30")]
+    [InlineData("30	// 히든", "30")]
+    [InlineData("Left // 왼쪽", "Left")]
+    [InlineData("#26BFD9D9", "#26BFD9D9")]               // 값 맨 앞 #는 색
+    [InlineData("#26BFD9D9 # 시안", "#26BFD9D9")]
+    [InlineData("0.1,0.2,0.3", "0.1,0.2,0.3")]
+    [InlineData("a#b", "a#b")]                            // 공백 뒤가 아니면 주석 아님
+    [InlineData("http://x", "http://x")]
+    [InlineData("", "")]
+    public void StripInlineComment_RemovesTrailingComment(string value, string expected)
+        => Assert.Equal(expected, ModConfigParser.StripInlineComment(value));
+
+    [Fact]
+    public void ParseLines_InlineCommentDoesNotBreakValues()
+    {
+        var m = ModConfigParser.ParseLines(new[] { "Hidden=30 # 히든", "KeyViewerPressedColor=#FF0000 // 빨강", "AutoPlay = 1   # 켬" });
+        Assert.True(ModConfigParser.TryParseFloat(m, "Hidden", 0f, out float hidden, out _));
+        Assert.Equal(30f, hidden);
+        Assert.True(ModConfigParser.TryParseRgba(m["KeyViewerPressedColor"], out var c));
+        Assert.Equal((1f, 0f, 0f, 1f), c);
+        Assert.True(ModConfigParser.TryParseBool(m, "AutoPlay", false, out bool auto, out _));
+        Assert.True(auto);
+    }
+
+    [Fact]
+    public void ResetChallengeLines_KeepsInlineComment()
+    {
+        var reset = ModConfigParser.ResetChallengeLines(new[] { "Hidden=30 # 내 설정", "FadeIn=0 # 꺼짐" }, new[] { "Hidden", "FadeIn" }, out bool changed);
+        Assert.True(changed);
+        Assert.Equal("Hidden=0 # 내 설정", reset[0]);
+        Assert.Equal("FadeIn=0 # 꺼짐", reset[1]);
+    }
 }
