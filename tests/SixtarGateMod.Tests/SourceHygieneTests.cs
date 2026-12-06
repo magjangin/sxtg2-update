@@ -382,6 +382,66 @@ public class SourceHygieneTests
         Assert.Equal(ver, overviewMatch.Groups[1].Value);
     }
 
+    // 2026-12-06 (v2.6.1): 릴리즈마다 문서 머리의 버전 표기가 csproj와 어긋나지 않게 고정한다.
+    [Fact]
+    public void DocsVersionHeadersMatchCsproj()
+    {
+        string root = RepoRoot();
+        string ver = Regex.Match(File.ReadAllText(Path.Combine(root, "mod", "SixtarGateMod.csproj")), @"<Version>([^<]+)</Version>").Groups[1].Value.Trim();
+        Assert.Matches(@"^\d+\.\d+\.\d+$", ver);
+
+        string readme = File.ReadAllText(Path.Combine(root, "docs", "README.md"));
+        var readmeMatch = Regex.Match(readme, @"기준 시점:[^\r\n]*\(v(\d+\.\d+\.\d+)\)");
+        Assert.True(readmeMatch.Success, "docs/README.md에서 '기준 시점: … (vX.Y.Z)'를 찾지 못함");
+        Assert.Equal(ver, readmeMatch.Groups[1].Value);
+
+        string status = File.ReadLines(Path.Combine(root, "docs", "CURRENT_STATUS.md")).First();
+        var statusMatch = Regex.Match(status, @"^# 현재 상태 \(\d{4}-\d{2}-\d{2}, v(\d+\.\d+\.\d+)\)");
+        Assert.True(statusMatch.Success, "docs/CURRENT_STATUS.md 첫 줄이 '# 현재 상태 (YYYY-MM-DD, vX.Y.Z)' 형식이 아님: " + status);
+        Assert.Equal(ver, statusMatch.Groups[1].Value);
+    }
+
+    // 2026-12-06 (v2.6.1): CODE_STRUCTURE.md 파일별 줄 수·합계가 소스와 어긋나면 실패한다(갱신: tools/docs_sync.py).
+    [Fact]
+    public void CodeStructureLineCountsMatchSources()
+    {
+        string root = RepoRoot();
+        string modDir = Path.Combine(root, "mod");
+        string doc = File.ReadAllText(Path.Combine(root, "docs", "03-development", "CODE_STRUCTURE.md"));
+
+        var actual = ModSources().ToDictionary(
+            f => Path.GetRelativePath(modDir, f).Replace('\\', '/'),
+            f => File.ReadAllText(f).Count(c => c == '\n'),
+            StringComparer.Ordinal);
+
+        var rows = Regex.Matches(doc, @"(?m)^\|\s*`([^`]+\.cs)`\s*\|\s*(\d+)\s*\|");
+        var listed = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (Match m in rows)
+        {
+            string path = m.Groups[1].Value;
+            if (!path.Contains('/') && !path.Equals("Core.cs", StringComparison.Ordinal)) continue; // 테스트 표(파일명만) 제외
+            listed[path] = int.Parse(m.Groups[2].Value);
+        }
+
+        var problems = new List<string>();
+        foreach (var (path, lines) in actual)
+        {
+            if (!listed.TryGetValue(path, out int documented)) problems.Add($"표에 없음: {path} ({lines}줄)");
+            else if (documented != lines) problems.Add($"{path}: 문서 {documented}줄 / 실제 {lines}줄");
+        }
+        foreach (var path in listed.Keys.Where(p => !actual.ContainsKey(p)))
+            problems.Add($"소스에 없는 행: {path}");
+
+        var header = Regex.Match(doc, @"`mod/` (\d+)개 파일, ([\d,]+)줄");
+        Assert.True(header.Success, "CODE_STRUCTURE.md 머리에서 '`mod/` N개 파일, X줄'을 찾지 못함");
+        int files = int.Parse(header.Groups[1].Value);
+        int total = int.Parse(header.Groups[2].Value.Replace(",", ""));
+        if (files != actual.Count) problems.Add($"파일 수: 문서 {files} / 실제 {actual.Count}");
+        if (total != actual.Values.Sum()) problems.Add($"총 줄 수: 문서 {total:N0} / 실제 {actual.Values.Sum():N0}");
+
+        Assert.True(problems.Count == 0, "CODE_STRUCTURE.md가 소스와 다름 (python -I tools/docs_sync.py 로 갱신):\n" + string.Join("\n", problems));
+    }
+
     [Fact]
     public void ModConfig_DefaultTemplate_MatchesVersionAndParsesCleanly()
     {

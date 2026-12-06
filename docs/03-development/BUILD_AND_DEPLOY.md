@@ -54,7 +54,7 @@ dotnet run --project tools/bodycheck -c Release -- --interop "<게임>\MelonLoad
 ```
 
 - 버전 기준은 csproj `<Version>`. `Core.cs` `MelonInfo`, `docs/00-overview/PROJECT_OVERVIEW.md`, `CHANGELOG.md` `## [<버전>]` 중 하나라도 다르면 중단합니다(`SourceHygieneTests`도 일치를 강제).
-- 이미 있는 태그면 중단하므로 먼저 네 곳의 버전을 올립니다.
+- 이미 있는 태그면 중단하므로 먼저 버전을 올립니다: `python -I tools/docs_sync.py --bump X.Y.Z`가 csproj·`MelonInfo`·`PROJECT_OVERVIEW.md`·`docs/README.md` 기준 시점·`CURRENT_STATUS.md` 첫 줄을 한 번에 바꾸고 `CODE_STRUCTURE.md` 줄 수도 맞춥니다(v2.6.1). `CHANGELOG.md` `## [X.Y.Z]` 항목은 직접 씁니다. `--check`는 쓰지 않고 차이만 보고합니다(종료 코드 1, `SourceHygieneTests`의 `DocsVersionHeadersMatchCsproj`·`CodeStructureLineCountsMatchSources`와 같은 검사).
 - 네이티브 명령은 종료 코드로만 판정합니다(Windows PowerShell 5.1이 정상 stderr를 예외로 바꾸는 문제, v2.3.3·v2.3.5). `-Publish` 없이 돌릴 때는 오프라인이어도 `git fetch`와 `git ls-remote` 실패를 건너뜁니다(v2.4.4).
 - `tools/sigcheck`는 실행 인자(`args[1]`) → `SIXTAR_GAME_DIR` → 빌드 시 `mod/Directory.Build.props.user`의 `<GameDir>`(어셈블리 메타데이터) → 기본 `H:\` 순으로 게임 폴더를 찾습니다(v2.4.4).
 
