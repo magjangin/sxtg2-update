@@ -30,6 +30,8 @@ public class SourceHygieneTests
     private static readonly string[] GuardedHookFiles =
     {
         "Features/CustomJackets.cs", "Features/CustomBga.cs", "Managers/CustomAudioManager.cs",
+        // v2.7.5: 판정·노트 그리기·아이템 목록 훅도 같은 규칙.
+        "Features/PlayAssist.cs", "Features/NoteEffects.cs", "Features/Unlock.cs",
     };
 
     private static readonly Regex VoidHook = new(@"public static void (?:Postfix|Prefix)\([^)]*\)\s*(?<rest>=>[^;]*;|\{\s*(?<first>\w+))", RegexOptions.Compiled);

@@ -58,6 +58,10 @@ PNG는 공유 모드로 읽어 이미지 편집기가 열어 둔 파일도 읽�
 - `GetNoteObejct` Postfix 하나(`CustomNoteSkin`의 스폰 훅)를 커스텀 PNG와 함께 쓰며, 켜면 CustomNotes는 건너뜁니다. 프리팹 Image 값은 플레이마다 목록을 만들 때 한 번 읽어 둡니다(2026-11-14).
 - 스킨 목록과 레인별 접미사, `ui.Pointer` 확인은 플레이당 한 번만 실행합니다(v2.4.5).
 
+## 훅 예외 격리 (v2.7.5)
+
+`StartrailPatternRenderer.Register` Postfix와 `SetHeadPosition`·`SetNoteLength` Prefix(노트마다·프레임마다)는 예외를 게임 메서드로 내보내지 않고 첫 번만 `[NoteEffects] 노트 효과 훅 실패` 경고를 남깁니다. 실패하면 그 노트는 게임 원래 위치·길이로 그려집니다(속도 카오스·히든만 빠짐).
+
 ## 게임에 이미 있는 것
 
 - **노트 흔들림**: 게임 옵션 `NoteShake` ([EVENTS.md](../04-game-reference/EVENTS.md))
