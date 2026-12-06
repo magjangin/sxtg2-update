@@ -1,6 +1,6 @@
-# 현재 상태 (2026-12-06, v2.6.8)
+# 현재 상태 (2026-12-06, v2.6.9)
 
-게임 Steam Build `26945073`(`Release 1 (1028)`, v2.4.3 커스텀 곡 플레이~결과 화면 실기 검증), MelonLoader 0.7.3, 정적 패치 클래스 137개 + 동적 훅 2개 = 139개(`[Harmony] 패치 137개 모두 적용 완료`). v2.4.4~v2.6.8 변경분은 오프라인 검증 완료(실기 미확인). 시작 로그의 `[UpdateGuard] 게임 빌드 … (실기 검증된 빌드)`로 빌드 확인.
+게임 Steam Build `26945073`(`Release 1 (1028)`, v2.4.3 커스텀 곡 플레이~결과 화면 실기 검증), MelonLoader 0.7.3, 정적 패치 클래스 137개 + 동적 훅 2개 = 139개(`[Harmony] 패치 137개 모두 적용 완료`). v2.4.4~v2.6.9 변경분은 오프라인 검증 완료(실기 미확인). 시작 로그의 `[UpdateGuard] 게임 빌드 … (실기 검증된 빌드)`로 빌드 확인.
 
 ## 기능별 상태
 
@@ -107,6 +107,7 @@
 63. 6회차·설정·출석 팝업·v2.6.6 (2026-12-06, [상세](03-development/REVIEW_2026-12-06.md) 6장): **버그** 설정 값 뒤 메모(`Hidden=30 # 연습용`)를 값으로 읽어 기본값으로 돌아가던 것(공백 뒤 `#`·`//`는 주석, 색 `#` 유지), 도전 옵션 초기화가 메모를 지우던 것. **진단·안정성** `JudgmentBarSide` 오타 경고, 출석 팝업 Postfix 예외 격리. **테스트** `ModConfigParserTests` +11(xUnit **292건**). **검증:** Release 빌드, xUnit 292건, `bodycheck`, `sigcheck` 통과 (**실기 미확인**).
 64. 7회차·패치 인프라·업데이트 내성·v2.6.7 (2026-12-06, [상세](03-development/REVIEW_2026-12-06.md) 7장): **업데이트 내성** ICF 빈/상수 스텁 판정을 순수 함수 `X64Decoder.IsTrivialStub`로 옮겨 인식 12·거부 8종을 단위 테스트로 고정(런타임 ICF 스캔 실패 시 마지막 보호막). **병목** 번역 사전 읽기의 필드별 정규식 재생성 제거. **테스트** `X64DecoderTests` +20(xUnit **312건**). **검증:** Release 빌드, xUnit 312건, `bodycheck`, `sigcheck`, `lambdascan` ALL PASS (**실기 미확인**).
 65. 8회차·부팅·업데이트 감지·곡 관리·v2.6.8 (2026-12-06, [상세](03-development/REVIEW_2026-12-06.md) 8장): **업데이트 내성** Steam 매니페스트의 업데이트 대기(`TargetBuildID` 불일치·`StateFlags` 업데이트 필요)를 부팅 때 경고, `buildid` 읽기를 순수 모듈 `SteamManifest`로(끝 구분자 경로 보정). **부팅** 초기화 단계별 예외 격리(`RunBootStep`). **저장** `AtomicFile` 공유 위반 재시도·세이브/설정 디스크 플러시. **테스트** `SteamManifestTests` 9·`AtomicFileTests` +9(xUnit **330건**). **검증:** Release 빌드, xUnit 330건, `bodycheck`, `sigcheck` (**실기 미확인**).
+66. 9회차·도구·CI·릴리스 스크립트·v2.6.9 (2026-12-06, [상세](03-development/REVIEW_2026-12-06.md) 9장): **배포** `release.ps1`이 `local` 미러에 `main`+태그를 함께 올리고 노트에 테스트 건수·`bodycheck`를 적음. **CI** Windows 단위 테스트 작업, `docs_sync.py --check` 단계. **문서 게이트** 테스트 건수 자동 갱신·`TestCountsInDocsMatchSources`. **점검** `check_update.ps1` Steam 업데이트 대기 경고. **테스트** xUnit **331건**. 모드 본체 동작 변경 없음. **검증:** Release 빌드, xUnit 331건, `bodycheck`, `sigcheck`, `release.ps1` 드라이런 (**실기 미확인**).
 
 ## 알려진 한계
 

@@ -442,6 +442,44 @@ public class SourceHygieneTests
         Assert.True(problems.Count == 0, "CODE_STRUCTURE.md가 소스와 다름 (python -I tools/docs_sync.py 로 갱신):\n" + string.Join("\n", problems));
     }
 
+    /// <summary>
+    /// 테스트 건수 문서(CODE_STRUCTURE.md 테스트 표·머리·절 제목, AGENTS.md)가 실제와 같은지(v2.6.9).
+    /// 파일별 건수 = [Fact] + [InlineData] 줄 수(MemberData를 쓰지 않으므로 xUnit이 세는 값과 같음).
+    /// </summary>
+    [Fact]
+    public void TestCountsInDocsMatchSources()
+    {
+        string root = RepoRoot();
+        string testDir = Path.Combine(root, "tests", "SixtarGateMod.Tests");
+        var csFiles = Directory.GetFiles(testDir, "*.cs", SearchOption.TopDirectoryOnly);
+        var caseLine = new Regex(@"(?m)^[ \t]*\[(?:Fact|InlineData)\b");
+        var counts = csFiles.Where(f => f.EndsWith("Tests.cs", StringComparison.Ordinal))
+            .ToDictionary(f => Path.GetFileName(f), f => caseLine.Matches(File.ReadAllText(f)).Count, StringComparer.Ordinal);
+        Assert.DoesNotContain(csFiles, f => Regex.IsMatch(File.ReadAllText(f), @"\[(?:MemberData|ClassData)\b")); // 정적 집계 전제
+        int total = counts.Values.Sum();
+
+        string doc = File.ReadAllText(Path.Combine(root, "docs", "03-development", "CODE_STRUCTURE.md"));
+        string agents = File.ReadAllText(Path.Combine(root, "AGENTS.md"));
+        var problems = new List<string>();
+        var listed = Regex.Matches(doc, @"(?m)^\|\s*`([A-Za-z0-9_]+Tests\.cs)`\s*\|\s*(\d+)\s*\|")
+            .ToDictionary(m => m.Groups[1].Value, m => int.Parse(m.Groups[2].Value), StringComparer.Ordinal);
+        foreach (var (name, n) in counts)
+        {
+            if (!listed.TryGetValue(name, out int documented)) problems.Add($"테스트 표에 없음: {name} ({n}건)");
+            else if (documented != n) problems.Add($"{name}: 문서 {documented}건 / 실제 {n}건");
+        }
+        foreach (var name in listed.Keys.Where(k => !counts.ContainsKey(k))) problems.Add($"테스트 폴더에 없는 행: {name}");
+
+        string head = $"({counts.Count}개 테스트 파일, {total}건; 테스트 스텁 `TestStubs.cs` 포함 `.cs` {csFiles.Length}개)";
+        if (!doc.Contains(head, StringComparison.Ordinal)) problems.Add($"CODE_STRUCTURE 머리가 '{head}'가 아님");
+        string section = $"## 순수 모듈 테스트 (`tests/SixtarGateMod.Tests/`, {total}건)";
+        if (!doc.Contains(section, StringComparison.Ordinal)) problems.Add($"CODE_STRUCTURE 절 제목이 '{section}'가 아님");
+        string agentsText = $"{counts.Count}개 테스트 파일 {total}건";
+        if (!agents.Contains(agentsText, StringComparison.Ordinal)) problems.Add($"AGENTS.md에 '{agentsText}'가 없음");
+
+        Assert.True(problems.Count == 0, "테스트 건수 문서가 실제와 다름 (python -I tools/docs_sync.py 로 갱신):\n" + string.Join("\n", problems));
+    }
+
     [Fact]
     public void ModConfig_DefaultTemplate_MatchesVersionAndParsesCleanly()
     {

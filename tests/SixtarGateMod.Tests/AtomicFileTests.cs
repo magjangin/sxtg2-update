@@ -59,9 +59,11 @@ public class AtomicFileTests : IDisposable
         string path = Path.Combine(_dir, "locked.txt");
         AtomicFile.WriteAllText(path, "old");
         var holder = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-        var release = Task.Run(async () => { await Task.Delay(30); holder.Dispose(); });
-        AtomicFile.WriteAllText(path, "new");
-        release.Wait();
+        // 잠금 해제는 이 스레드에서 직접(스레드 풀 지연으로 재시도 예산 150ms를 넘겨 CI에서 흔들리지 않게)
+        var writer = Task.Run(() => AtomicFile.WriteAllText(path, "new"));
+        Thread.Sleep(30);
+        holder.Dispose();
+        writer.Wait();
         Assert.Equal("new", File.ReadAllText(path));
         Assert.Single(Directory.GetFiles(_dir));
     }
