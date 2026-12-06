@@ -2,6 +2,20 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.7.3] - 2026-12-06
+
+> 2차 10회 연속 감사 3회차(13차, 차트·메타데이터 인코딩). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 399건, `bodycheck`, `sigcheck`), **실기 미확인**. 상세는 [REVIEW_2026-12-06_2.md](docs/03-development/REVIEW_2026-12-06_2.md) 13장.
+
+### 버그 수정 (`Loaders/TextDecoder.cs`)
+- **표시 언어가 영어이고 시스템 로캘(비유니코드 프로그램용 언어)이 한국어인 PC에서 CP949로 저장한 `info.txt`·BMS 제목이 중국어 글자로 깨지던 문제.** "시스템 ANSI"를 .NET 표시 언어의 코드 페이지로 잡아 이런 PC에서는 CP949가 후보 맨 앞에 오지 못했고, CP949 한글은 GBK(936)로도 오류 없이 풀려 그대로 쓰였음. 이제 메모장과 같은 Windows 시스템 로캘(`GetACP`)을 먼저 보고, CJK가 아니면 표시 언어 값. 한 번만 읽어 둠.
+
+### 게임 동작 확인·문서
+- 게임이 `#STOP`(채널 09)·`#RANDOM`/`#IF`를 읽지 않음을 기계어로 확인(`"#STOP"` 리터럴은 편집기 연결 메시지 해석에서만 쓰임, `#RANDOM` 리터럴 없음). 모드의 곡 길이 계산도 같으므로 회귀 테스트로 고정하고 [BMS_CONVERSION.md](docs/02-systems/BMS_CONVERSION.md)에 기록.
+- [CUSTOM_TRACKS.md](docs/02-systems/CUSTOM_TRACKS.md) 인코딩 절에 "시스템 ANSI" 정의.
+
+### 테스트
+- `TextDecoderTests` +7(시스템 로캘 우선 6, CP949가 GBK보다 먼저여야 하는 이유 1), `BmsParserTests` +2 (**390건 → 399건**).
+
 ## [2.7.2] - 2026-12-06
 
 > 2차 10회 연속 감사 2회차(12차, 패치 인프라). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 390건, `bodycheck`, `sigcheck`), **실기 미확인**. 상세는 [REVIEW_2026-12-06_2.md](docs/03-development/REVIEW_2026-12-06_2.md) 12장.

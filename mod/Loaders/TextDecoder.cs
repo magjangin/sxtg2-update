@@ -168,16 +168,32 @@ public static class TextDecoder
         return hangul > 0 && hangul * 3 >= (hangul + other) * 2;
     }
 
+    private static int _ansiCodePage = -1;
+
     private static int AnsiCodePage()
     {
-        // Only CJK double-byte pages: a single-byte page such as 1252 (invariant culture) would "decode" anything.
-        try
-        {
-            int cp = CultureInfo.CurrentCulture.TextInfo.ANSICodePage;
-            return cp is 932 or 936 or 949 or 950 ? cp : 0;
-        }
-        catch (Exception) { return 0; } // 문화권 정보를 못 읽으면 ANSI 후보 없이 진행
+        if (_ansiCodePage >= 0) return _ansiCodePage;
+        int system = 0, culture = 0;
+        try { if (OperatingSystem.IsWindows()) system = (int)GetACP(); }
+        catch (Exception) { } // kernel32가 없는 환경(테스트 러너 등): 문화권 값으로
+        try { culture = CultureInfo.CurrentCulture.TextInfo.ANSICodePage; }
+        catch (Exception) { } // 문화권 정보를 못 읽으면 시스템 값만
+        return _ansiCodePage = PickAnsiCodePage(system, culture);
     }
+
+    /// <summary>
+    /// 메모장의 "ANSI"는 Windows 시스템 로캘(비유니코드 프로그램용 언어, <c>GetACP</c>)이다. 전에는 .NET 문화권(표시 언어)의
+    /// ANSI 코드 페이지를 써서, 표시 언어는 영어·시스템 로캘은 한국어인 PC에서 CP949 info.txt가 ANSI 후보 없이
+    /// GBK(936)로 먼저 "오류 없이" 풀려 중국어 글자로 깨졌다. 시스템 값이 CJK면 그것, 아니면 문화권 값, 둘 다 아니면 0.
+    /// CJK 2바이트 페이지만: 1252 같은 1바이트 페이지는 무엇이든 "풀어" 버린다. v2.7.3.
+    /// </summary>
+    internal static int PickAnsiCodePage(int systemAcp, int cultureAcp)
+        => IsCjkCodePage(systemAcp) ? systemAcp : IsCjkCodePage(cultureAcp) ? cultureAcp : 0;
+
+    private static bool IsCjkCodePage(int cp) => cp is 932 or 936 or 949 or 950;
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+    private static extern uint GetACP();
 
     private static void EnsureProvider()
     {
