@@ -1,13 +1,13 @@
 # 코드 구조
 
-`mod/` 44개 파일, 12,916줄 (2026-12-06 v2.6.9 갱신). 순수 모듈 단위 테스트는 `tests/SixtarGateMod.Tests/`(18개 테스트 파일, 331건; 테스트 스텁 `TestStubs.cs` 포함 `.cs` 19개)에 있습니다. 모듈 관계는 [ARCHITECTURE.md](../00-overview/ARCHITECTURE.md), 훅 목록은 [HOOK_TABLE.md](../02-systems/HOOK_TABLE.md).
+`mod/` 44개 파일, 12,963줄 (2026-12-06 v2.7.0 갱신). 순수 모듈 단위 테스트는 `tests/SixtarGateMod.Tests/`(18개 테스트 파일, 331건; 테스트 스텁 `TestStubs.cs` 포함 `.cs` 19개)에 있습니다. 모듈 관계는 [ARCHITECTURE.md](../00-overview/ARCHITECTURE.md), 훅 목록은 [HOOK_TABLE.md](../02-systems/HOOK_TABLE.md).
 
 | 파일 | 줄 | 역할 |
 | --- | ---: | --- |
 | `Features/OfflineBypass.cs` | 1211 | 완전 오프라인·서버 종료 우회 (리뉴얼 BACKND 45개 + Steam/FSForSteam 7개 + 레거시 24개, 총 76개 훅, Travel 랭킹 `[CriticalPatch]`, Steam Cloud 4종은 `OfflineSaveStore` 위임·`AsSpan` 일괄 복사, 언어는 OS UI 언어) |
 | `Managers/LambdaTranslator.cs` | 1137 | 이중래퍼 람다 번역가: 통합 지문 캐시 직행(RVA 대조) + 후보 수집·거르기 + 기계어 대조(`SafeReadableBytes` 검증·`RtlLookupFunctionEntry`·`UnverifiedCount` 추적) |
 | `Managers/PatchResilience.cs` | 830 | 업데이트 내성: `SameNameMethods`/`InstanceDeclared`, `IsApplied`, `BaseType` 체인 순회, `PatchPreflight` → `PatchSignatureCheck` → `IcfScanner` → `Harmony`, ICF/스텁 가드, 캐시된 Expression 접근자·복제기 |
-| `Core.cs` | 747 | 진입점. `DebugLog`(`[InterpolatedStringHandler]`), CUSTOM 탭(`GetTracks` 가드), 플레이 진입(`ModConfig.ReloadIfChanged`), 차트 주입, 씬 복귀·Retry 상태 정리, `OnLateUpdate` 모듈별 격리·`KeyViewer` 선행 그리기, 마라톤·1노트 대체 해석 예외 격리 |
+| `Core.cs` | 794 | 진입점. `DebugLog`(`[InterpolatedStringHandler]`), CUSTOM 탭(`GetTracks` 가드), 플레이 진입(`ModConfig.ReloadIfChanged`), 차트 주입, 씬 복귀·Retry 상태 정리, `OnLateUpdate` 모듈별 격리·`KeyViewer` 선행 그리기, 마라톤·1노트 대체 해석 예외 격리 |
 | `Managers/CustomTrackManager.cs` | 496 | hwa 스캔(작업 스레드·원자적 스왑, `demo.*` BGM 제외, `IsFavorite` 제외 복제, `RefreshIfChanged` 1초 간격, 폴더 삭제 시 미디어 실패 기록 초기화), 차트 텍스트 캐시(크기 포함) |
 | `Managers/UpdateGuard.cs` | 447 | Steam 빌드 확인(크기+PE `TimeDateStamp`), `HasRequiredBinaryKeys` 신뢰 지문 비교, `Il2CppDataDirectory` 우선 탐색, 패치 점검 요약 한 줄, Unity 예외 포워딩 |
 | `Loaders/BmsParser.cs` | 429 | `ReadOnlySpan<char>` 스트리밍 파싱, `#BPM0xx` 3자리 헤더·0/극소·위치 0 BPM, 변속(03/08)·변박(02 상한 1000)·네이티브 `03`/`05` WAV 키 반영, 레인별 마지막 노트 시각 |

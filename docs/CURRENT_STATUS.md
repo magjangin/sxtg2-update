@@ -1,6 +1,6 @@
-# 현재 상태 (2026-12-06, v2.6.9)
+# 현재 상태 (2026-12-06, v2.7.0)
 
-게임 Steam Build `26945073`(`Release 1 (1028)`, v2.4.3 커스텀 곡 플레이~결과 화면 실기 검증), MelonLoader 0.7.3, 정적 패치 클래스 137개 + 동적 훅 2개 = 139개(`[Harmony] 패치 137개 모두 적용 완료`). v2.4.4~v2.6.9 변경분은 오프라인 검증 완료(실기 미확인). 시작 로그의 `[UpdateGuard] 게임 빌드 … (실기 검증된 빌드)`로 빌드 확인.
+게임 Steam Build `26945073`(`Release 1 (1028)`, v2.4.3 커스텀 곡 플레이~결과 화면 실기 검증), MelonLoader 0.7.3, 정적 패치 클래스 137개 + 동적 훅 2개 = 139개(`[Harmony] 패치 137개 모두 적용 완료`). v2.4.4~v2.7.0 변경분은 오프라인 검증 완료(실기 미확인). 시작 로그의 `[UpdateGuard] 게임 빌드 … (실기 검증된 빌드)`로 빌드 확인.
 
 ## 기능별 상태
 
@@ -108,6 +108,7 @@
 64. 7회차·패치 인프라·업데이트 내성·v2.6.7 (2026-12-06, [상세](03-development/REVIEW_2026-12-06.md) 7장): **업데이트 내성** ICF 빈/상수 스텁 판정을 순수 함수 `X64Decoder.IsTrivialStub`로 옮겨 인식 12·거부 8종을 단위 테스트로 고정(런타임 ICF 스캔 실패 시 마지막 보호막). **병목** 번역 사전 읽기의 필드별 정규식 재생성 제거. **테스트** `X64DecoderTests` +20(xUnit **312건**). **검증:** Release 빌드, xUnit 312건, `bodycheck`, `sigcheck`, `lambdascan` ALL PASS (**실기 미확인**).
 65. 8회차·부팅·업데이트 감지·곡 관리·v2.6.8 (2026-12-06, [상세](03-development/REVIEW_2026-12-06.md) 8장): **업데이트 내성** Steam 매니페스트의 업데이트 대기(`TargetBuildID` 불일치·`StateFlags` 업데이트 필요)를 부팅 때 경고, `buildid` 읽기를 순수 모듈 `SteamManifest`로(끝 구분자 경로 보정). **부팅** 초기화 단계별 예외 격리(`RunBootStep`). **저장** `AtomicFile` 공유 위반 재시도·세이브/설정 디스크 플러시. **테스트** `SteamManifestTests` 9·`AtomicFileTests` +9(xUnit **330건**). **검증:** Release 빌드, xUnit 330건, `bodycheck`, `sigcheck` (**실기 미확인**).
 66. 9회차·도구·CI·릴리스 스크립트·v2.6.9 (2026-12-06, [상세](03-development/REVIEW_2026-12-06.md) 9장): **배포** `release.ps1`이 `local` 미러에 `main`+태그를 함께 올리고 노트에 테스트 건수·`bodycheck`를 적음. **CI** Windows 단위 테스트 작업, `docs_sync.py --check` 단계. **문서 게이트** 테스트 건수 자동 갱신·`TestCountsInDocsMatchSources`. **점검** `check_update.ps1` Steam 업데이트 대기 경고. **테스트** xUnit **331건**. 모드 본체 동작 변경 없음. **검증:** Release 빌드, xUnit 331건, `bodycheck`, `sigcheck`, `release.ps1` 드라이런 (**실기 미확인**).
+67. 10회차·남은 파일·전체 문서·청소·v2.7.0 (2026-12-06, [상세](03-development/REVIEW_2026-12-06.md) 10장·총괄): **업데이트 내성** 곡 종료 시점 훅 3개(`FinishProcessor.Initialize`/`UpdatePatternTime`, `GetGamePlayAudioLength`)와 `GetSelectableCategoty` Postfix 예외 격리(첫 번만 경고). **문서** REVIEW 총괄(10회 요약·다음 실기 확인 목록), `dead-ends.md` 4건, `HANDOVER_NOTES.md`·`AGENTS.md` 현행화. **청소** `dist/` 옛 노트 초안 정리. **검증:** Release 빌드, xUnit 331건, `bodycheck`, `sigcheck` (**실기 미확인**). 10회 연속 감사(v2.6.1~v2.7.0) 완료.
 
 ## 알려진 한계
 

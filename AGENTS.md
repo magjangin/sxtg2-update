@@ -7,6 +7,7 @@
 - **Steam Build ID:** `26945073` (게임 내 표기 `Release 1 (1028)`, 2026-11-27 업데이트. 이전 기준: `26455233`, `26218612`)
   - 2026-11-30 실기 검증 완료: `tools/version_diff/check_update.ps1` 메타데이터 차이 0·`slices/` 425/425 함수 동일·`tools/sigcheck` 119/119 통과, 패치 123개 모두 적용·커스텀 곡(`il vento d'oro`, `AutoPlay=True`) 결과 화면(`Result`)까지 예외 0건(`Player.log`·`Latest.log`) 확인 및 `UpdateGuard.VerifiedBuilds` 등록 완료.
   - `.acf` `AutoUpdateBehavior=0`으로 자동 업데이트 미차단. 업데이트 시 `tools/version_diff/check_update.ps1`로 `cpp2il_out`·`slices/` diff와 패치 시그니처 대조(`tools/sigcheck`)를 확인.
+  - Steam이 새 빌드 적용을 기다리는 중이면(`TargetBuildID` ≠ `buildid` 또는 `StateFlags` 업데이트 필요 비트) 부팅 로그에 `[UpdateGuard] Steam이 게임 업데이트(빌드 N)를 기다리고 있습니다`가 뜬다(v2.6.8, `Managers/SteamManifest.cs`).
 - **Unity 버전:** `2022.3.50f1` (IL2CPP 메타데이터 `v31` / 31.1)
 - **모드 로더:** MelonLoader 0.7.3 (.NET 6 런타임)
 
@@ -56,7 +57,7 @@
   ```powershell
   dotnet run --project tools/sigcheck -- [mod/bin/Release/net6.0/SixtarGateMod.dll] [게임 폴더]
   ```
-  `PatchSignatureCheck` + `PatchPreflight.CheckTokens`를 함께 실행한다. 빌드 `26945073` 기준(v2.6.0, 2026-12-05): 통과 133, 오류 0, 경고 0, 런타임대조필요 6(클로저 콜백 6개 — IL2CPP 런타임 필요, 파라미터·IL 토큰은 오프라인에서도 검사). 이전 빌드 `26455233` 기준(2026-11-23): 통과 114, 오류 0, 경고 0, 대상 미확인 4, 오버로드로 고름 0, 바뀐 시그니처로 고름 0.
+  `PatchSignatureCheck` + `PatchPreflight.CheckTokens`를 함께 실행한다. 빌드 `26945073` 기준(v2.7.0, 2026-12-06): 통과 133, 오류 0, 경고 0, 런타임대조필요 6(클로저 콜백 6개 — IL2CPP 런타임 필요, 파라미터·IL 토큰은 오프라인에서도 검사). 이전 빌드 `26455233` 기준(2026-11-23): 통과 114, 오류 0, 경고 0, 대상 미확인 4, 오버로드로 고름 0, 바뀐 시그니처로 고름 0.
 - **릴리즈 (`tools/release.ps1`, 게임 설치 PC에서 실행 — 빌드에 게임 DLL이 필요해 GitHub Actions에서는 불가):**
   ```powershell
   .\tools\release.ps1            # 드라이런: 버전 일치 확인 + Release 빌드 + 단위 테스트 + sigcheck → dist\SixtarGateMod.dll, 노트 초안
