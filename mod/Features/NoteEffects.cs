@@ -29,6 +29,8 @@ public static class NoteEffects
     private static readonly Dictionary<IntPtr, int> NoteLane = new();
     private static readonly Dictionary<IntPtr, Cover> Covers = new();
     private static float _laneScale; // _scrollSpeed * _noteDistanceInterval, refreshed once per frame
+    // 머리·길이 setter가 같은 노트에 연달아 불릴 때 사전 조회를 한 번으로 줄이는 직전 값. 레인별 모드는 풀 객체 포인터,
+    // 노트별 모드는 노트 틱(풀 객체가 다른 노트로 재활용되면 달라짐)으로 비교한다(v2.6.5).
     private static IntPtr _lastNotePtr;
     private static float _lastNoteFactor = 1f;
     private static System.Random _random = new();
@@ -137,12 +139,14 @@ public static class NoteEffects
     private static float Factor(NoteObject note, IntPtr notePtr)
     {
         if (!ModConfig.NoteSpeedChaos) return 1f;
-        if (notePtr == _lastNotePtr) return _lastNoteFactor;
         float min = ModConfig.NoteSpeedChaosMin, max = ModConfig.NoteSpeedChaosMax;
         float result;
+        IntPtr cacheKey;
 
         if (ModConfig.NoteSpeedChaosPerLane)
         {
+            cacheKey = notePtr;
+            if (cacheKey == _lastNotePtr) return _lastNoteFactor;
             // Notes are pooled per lane (one parent anchor per lane), so a NoteObject never changes lane: resolve
             // its lane anchor once instead of walking transform.parent every frame.
             if (!NoteLane.TryGetValue(notePtr, out int key))
@@ -156,12 +160,15 @@ public static class NoteEffects
         else
         {
             // Pooled NoteObjects are reused for other notes: key by the note's tick, not by the object.
+            // 직전 값 비교도 틱으로 한다. v2.6.4까지는 객체 포인터로 비교해, 노트가 드문 구간에서 방금 판정된 노트의
+            // 풀 객체가 다음 노트로 다시 나오면(그 사이 다른 노트가 없으면) 이전 노트의 속도를 그대로 썼다.
             IntPtr tick = TickPointer(note, notePtr);
-            IntPtr id = tick != IntPtr.Zero ? tick : notePtr;
-            if (!NoteFactor.TryGetValue(id, out float g)) NoteFactor[id] = g = Lerp(min, max);
+            cacheKey = tick != IntPtr.Zero ? tick : notePtr;
+            if (cacheKey == _lastNotePtr) return _lastNoteFactor;
+            if (!NoteFactor.TryGetValue(cacheKey, out float g)) NoteFactor[cacheKey] = g = Lerp(min, max);
             result = g;
         }
-        _lastNotePtr = notePtr;
+        _lastNotePtr = cacheKey;
         _lastNoteFactor = result;
         return result;
     }

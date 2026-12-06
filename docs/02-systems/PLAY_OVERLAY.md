@@ -46,6 +46,7 @@ Overlay.End()             이번에 안 쓴 풀 객체 숨기기, 그리기 순�
 - 표시 순서: Solar `LT LL L GATE R RR RT`, Lunar `LL L GATE R RR`.
 - 키 이름: 리뉴얼 입력 모듈 `InputListenerForUnityNewInputSystem._sixtarInputAction`의 `PlayAction` 바인딩. 없으면 구버전 `InputListener`, 그것도 없으면 약 2초 재시도 후 레인 이름.
   - 재시도는 10프레임마다 (`FindObjectOfType`이 무거워서).
+- 칸 이름 축약(`KeyLabel`, v2.6.5): 첫 바인딩만, 4글자(문자 요소 단위). `GetBindingDisplayString` 옵션 0은 짧은 표시 이름이 있으면 그것을 주므로 `Left Shift`·`LShift` 둘 다 `LSFT`. 넘패드는 `Numpad 4`/`Num 4` → `N4`, `Numpad Enter` → `NENT`(전엔 모두 `NUMP`로 구분 불가), `Enter` → `ENT`, `Page Down` → `PGDN`, 마우스 `Left Button` → `LMB`. 실기 로그로 확인된 형식은 기본 키(`D F J K SPC S L`)뿐이라 나머지 형식은 실기 미확인.
 - 리뉴얼 플레이 씬에는 구버전 `InputListener`가 없습니다(실측).
 
 ## 숨기기

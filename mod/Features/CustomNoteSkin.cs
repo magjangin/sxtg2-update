@@ -82,7 +82,8 @@ public static class CustomNoteSkin
             bool ioError = false;
             try
             {
-                if (PngDecoder.TryDecode(File.ReadAllBytes(file), 0, out w, out h, out var pixels)) rgba = pixels;
+                // 이미지 편집기가 열어 둔 PNG도 읽는다(공유 읽기, v2.6.5)
+                if (PngDecoder.TryDecode(TextDecoder.ReadAllBytesShared(file), 0, out w, out h, out var pixels)) rgba = pixels;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {

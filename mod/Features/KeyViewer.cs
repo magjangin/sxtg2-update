@@ -125,30 +125,9 @@ public static class KeyViewer
         catch { return "?"; }
     }
 
+    // 축약 규칙은 순수 모듈 KeyLabel(단위 테스트)에: 긴/짧은 표시 이름 모두, 넘패드 "N4", 문자 요소 단위 자르기.
     private static string Label(InputAction? action)
-    {
-        if (action == null) return "-";
-        string s = FullBinding(action);
-        int bar = s.IndexOf(" | ", StringComparison.Ordinal);
-        if (bar >= 0) s = s.Substring(0, bar);
-        s = s.Trim();
-        return s switch
-        {
-            "" => "-",
-            "Space" => "SPC",
-            "Left Shift" => "LSFT",
-            "Right Shift" => "RSFT",
-            "Left Ctrl" or "Left Control" => "LCTL",
-            "Right Ctrl" or "Right Control" => "RCTL",
-            "Left Alt" => "LALT",
-            "Right Alt" => "RALT",
-            "Up Arrow" => "↑",
-            "Down Arrow" => "↓",
-            "Left Arrow" => "←",
-            "Right Arrow" => "→",
-            _ => s.Length > 4 ? s.Substring(0, 4).ToUpperInvariant() : s.ToUpperInvariant(),
-        };
-    }
+        => action == null ? "-" : KeyLabel.Shorten(FullBinding(action));
 
     private static void DrawBorder(Box b, Color c)
     {
