@@ -15,7 +15,7 @@ using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using SixtarGateMod.Managers;
 using SixtarGateMod.Features;
 
-[assembly: MelonInfo(typeof(SixtarGateMod.Core), "SixtarGateMod", "2.6.0", "화영왕 (Hwa-young-wang)")]
+[assembly: MelonInfo(typeof(SixtarGateMod.Core), "SixtarGateMod", "2.6.1", "화영왕 (Hwa-young-wang)")]
 [assembly: MelonGame("Lyrebird Studio", "Sixtar Gate STARTRAIL")]
 // OnInitializeMelon calls PatchAll itself; without this MelonLoader auto-patches too and every hook runs twice.
 [assembly: HarmonyDontPatchAll]
@@ -465,7 +465,12 @@ public class Core : MelonMod
                 Melon<Core>.Logger.Msg($"[CustomChart] 일반 곡 선택 ({track?.DisplayName}), 커스텀 모드 꺼짐");
             }
             ModConfig.ReloadIfChanged();
-            if (track != null) CustomMarathon.OnPlayStarting(track, level, playStyle, IsCustomTrackActive);
+            // 마라톤 대기열 구성은 부가 기능: 여기서 예외가 새면 GotoPlayScene 원본까지 끊겨 곡이 시작되지 않는다(v2.6.1).
+            if (track != null)
+            {
+                try { CustomMarathon.OnPlayStarting(track, level, playStyle, IsCustomTrackActive); }
+                catch (Exception ex) { Melon<Core>.Logger.Warning($"[Marathon] 대기열 준비 실패(이번 곡은 마라톤 없이 진행): {ex.Message}"); }
+            }
         }
     }
 
@@ -581,7 +586,14 @@ public class Core : MelonMod
                     // A chart the game's BMSConverter rejects (unknown channel -> KeyNotFoundException, ...) used to
                     // escape into PatternConverter and leave the loading screen stuck. Play the 1-note chart instead.
                     Melon<Core>.Logger.Error($"[CustomChart] 게임 BMS 해석기가 차트를 거부함 ({ex.GetType().Name}: {ex.Message}). 1노트 BMS로 대체");
-                    __result = new BMSConverter().Parse(DefaultBms);
+                    try { __result = new BMSConverter().Parse(DefaultBms); }
+                    catch (Exception fallbackEx)
+                    {
+                        // 업데이트로 게임 BMS 해석기 자체가 바뀌어 1노트 차트까지 거부하면 예외가 PatternConverter로 새어
+                        // 로딩 화면이 멈췄다. 원본 해석으로 넘겨 게임이 자기 오류 처리 경로를 타게 한다(v2.6.1).
+                        Melon<Core>.Logger.Error($"[CustomChart] 1노트 BMS도 해석 실패 ({fallbackEx.GetType().Name}: {fallbackEx.Message}). 원본 해석기로 넘김 — 게임 업데이트로 BMSConverter가 바뀌었을 수 있음");
+                        return true;
+                    }
                 }
                 Melon<Core>.Logger.Msg($"[CustomChart] BMS 패턴 해석 완료: 마커 {__result?.Markers?.Count}개, 블록 {__result?.Blocks?.Count}개");
                 return false;

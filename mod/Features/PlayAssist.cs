@@ -35,15 +35,32 @@ public static class PlayAssist
             _currentJudgePtr = IntPtr.Zero;
         _autoJudgeApplied = false;
         CurrentJudge = null;
-        PauseWatch.Reset();
         Array.Clear(LanePressed, 0, LanePressed.Length);
-        Overlay.HideAll();
-        NoteEffects.EndPlay();
-        CustomNoteSkin.ResetForNewPlay();
-        RandomNoteSkin.EndPlay();
-        JudgmentBar.Reset();
-        KeyViewer.ResetBindings();
         ScoreProcessor_UpdateScore_Patch.ResetCache();
+
+        // EndPlay는 GotoPlayScene Prefix·GotoMusicSelect Postfix 안에서도 불린다. 여기서 예외가 새면 IL2CPP 트램펄린이
+        // 원본 호출까지 끊어 곡이 시작되지 않거나 곡 선택으로 돌아가지 못한다. 또 한 모듈 정리가 실패해도 나머지
+        // 모듈(노트 훅 해제·오버레이 숨김 등)은 정리돼야 다음 플레이에 이전 곡 상태가 남지 않는다(v2.6.1).
+        Cleanup(PauseWatch.Reset, "PauseWatch");
+        Cleanup(Overlay.HideAll, "Overlay");
+        Cleanup(NoteEffects.EndPlay, "NoteEffects");
+        Cleanup(CustomNoteSkin.ResetForNewPlay, "CustomNoteSkin");
+        Cleanup(RandomNoteSkin.EndPlay, "RandomNoteSkin");
+        Cleanup(JudgmentBar.Reset, "JudgmentBar");
+        Cleanup(KeyViewer.ResetBindings, "KeyViewer");
+    }
+
+    private static readonly System.Collections.Generic.HashSet<string> CleanupErrorLogged = new(StringComparer.Ordinal);
+
+    private static void Cleanup(Action step, string module)
+    {
+        try { step(); }
+        catch (Exception ex)
+        {
+            // 같은 모듈 정리 실패는 한 번만 경고로 남긴다(씬마다 반복되므로).
+            if (CleanupErrorLogged.Add(module))
+                Melon<Core>.Logger.Warning($"[PlayAssist] 플레이 종료 정리 중 {module} 오류(나머지 정리는 계속, 이후 같은 오류는 생략): {ex}");
+        }
     }
 
     // A new JudgeProcessor is built for every play (and restart). A Harmony patch on its constructor never fires in
@@ -89,8 +106,14 @@ public static class PlayAssist
         }
     }
 
+    /// <summary>게임 기본 판정 범위(ms). 새 판정 처리기의 JudgeRange에 빠진 id가 있으면 이전 곡의 값이 아니라 이 값을 쓴다.</summary>
+    private static readonly float[] DefaultRangeMs = { 36f, 85f, 136f, 187f };
+
     private static void ReadJudgeRanges(JudgeProcessor jp)
     {
+        // 판정 범위는 곡(판정 처리기)마다 다시 읽는다: 전에는 이전 곡에서 읽은 값이 남아, 새 처리기의 범위 목록에
+        // 빠진 판정이 있거나 읽기에 실패하면 판정바 눈금이 이전 곡 기준으로 그려졌다(v2.6.1).
+        Array.Copy(DefaultRangeMs, RangeMs, RangeMs.Length);
         var timings = jp._range?._timings;
         if (timings == null) return;
         for (int i = 0; i < timings.Count; i++)

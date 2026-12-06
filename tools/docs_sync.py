@@ -1,0 +1,145 @@
+"""문서 수치·버전 표기를 소스와 맞춘다 (2026-12-06, v2.6.1).
+
+사용:
+  python -I tools/docs_sync.py                      # CODE_STRUCTURE.md 파일별 줄 수·합계만 갱신
+  python -I tools/docs_sync.py --check              # 고칠 것이 있으면 목록을 찍고 종료 코드 1 (아무것도 쓰지 않음)
+  python -I tools/docs_sync.py --bump 2.6.2         # 위 + 버전 표기 5곳(csproj·Core.cs MelonInfo·PROJECT_OVERVIEW·
+                                                    #   docs/README 기준 시점·CURRENT_STATUS 첫 줄)을 새 버전으로
+  python -I tools/docs_sync.py --bump 2.6.2 --date 2026-12-06
+
+CHANGELOG.md 항목과 REVIEW 문서는 사람이 쓴다(이 스크립트는 만들지 않음). 같은 검사는
+tests/SixtarGateMod.Tests/SourceHygieneTests.cs 의 DocsVersionHeadersMatchCsproj·CodeStructureLineCountsMatchSources 가 CI에서 한다.
+파일은 UTF-8(BOM 없음)·원래 줄바꿈 그대로 다시 쓴다.
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as _dt
+import pathlib
+import re
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+MOD = ROOT / "mod"
+CODE_STRUCTURE = ROOT / "docs" / "03-development" / "CODE_STRUCTURE.md"
+SEMVER = re.compile(r"^\d+\.\d+\.\d+$")
+MANUAL = "[직접 수정] "
+
+
+def read(path: pathlib.Path) -> str:
+    data = path.read_bytes()
+    if data.startswith(b"\xef\xbb\xbf"):
+        data = data[3:]
+    return data.decode("utf-8")
+
+
+def write(path: pathlib.Path, text: str) -> None:
+    path.write_bytes(text.encode("utf-8"))
+
+
+def mod_sources() -> dict[str, int]:
+    result: dict[str, int] = {}
+    for f in sorted(MOD.rglob("*.cs")):
+        rel = f.relative_to(MOD).as_posix()
+        if rel.startswith(("bin/", "obj/")) or "/bin/" in rel or "/obj/" in rel:
+            continue
+        result[rel] = read(f).count("\n")
+    return result
+
+
+def sync_code_structure(text: str, version: str | None, date: str | None, problems: list[str]) -> str:
+    actual = mod_sources()
+    row = re.compile(r"(?m)^(\|\s*`)([^`]+\.cs)(`\s*\|\s*)(\d+)(\s*\|)")
+
+    seen: set[str] = set()
+
+    def fix_row(m: re.Match[str]) -> str:
+        path = m.group(2)
+        if "/" not in path and path != "Core.cs":
+            return m.group(0)  # 테스트 표(파일명만)는 건드리지 않음
+        seen.add(path)
+        if path not in actual:
+            problems.append(f"{MANUAL}소스에 없는 행(직접 지울 것): {path}")
+            return m.group(0)
+        if int(m.group(4)) != actual[path]:
+            problems.append(f"{path}: {m.group(4)} -> {actual[path]}")
+            return f"{m.group(1)}{path}{m.group(3)}{actual[path]}{m.group(5)}"
+        return m.group(0)
+
+    text = row.sub(fix_row, text)
+    for path in actual:
+        if path not in seen:
+            problems.append(f"{MANUAL}표에 없는 파일(직접 행을 추가할 것): {path} ({actual[path]}줄)")
+
+    total = sum(actual.values())
+    header = re.compile(r"`mod/` (\d+)개 파일, ([\d,]+)줄 \((\d{4}-\d{2}-\d{2}) v(\d+\.\d+\.\d+) 갱신\)")
+    m = header.search(text)
+    if not m:
+        problems.append(f"{MANUAL}CODE_STRUCTURE.md 머리 '`mod/` N개 파일, X줄 (날짜 vX.Y.Z 갱신)'을 찾지 못함")
+        return text
+    files_ok = int(m.group(1)) == len(actual)
+    total_ok = int(m.group(2).replace(",", "")) == total
+    new_ver = version or m.group(4)
+    new_date = date if (version or not (files_ok and total_ok)) and date else m.group(3)
+    new_header = f"`mod/` {len(actual)}개 파일, {total:,}줄 ({new_date} v{new_ver} 갱신)"
+    if m.group(0) != new_header:
+        problems.append(f"머리: {m.group(0)} -> {new_header}")
+        text = text[: m.start()] + new_header + text[m.end():]
+    return text
+
+
+def sub_once(path: pathlib.Path, pattern: str, repl, problems: list[str], label: str, dry: bool) -> None:
+    text = read(path)
+    new, n = re.subn(pattern, repl, text, count=1, flags=re.M)
+    if n == 0:
+        raise SystemExit(f"오류: {path.relative_to(ROOT)} 에서 {label} 를 찾지 못함")
+    if new != text:
+        problems.append(f"{path.relative_to(ROOT).as_posix()}: {label}")
+        if not dry:
+            write(path, new)
+
+
+def bump(version: str, date: str, problems: list[str], dry: bool) -> None:
+    sub_once(MOD / "SixtarGateMod.csproj", r"<Version>[^<]+</Version>", f"<Version>{version}</Version>", problems, "<Version>", dry)
+    sub_once(MOD / "Core.cs", r'(MelonInfo\(typeof\(SixtarGateMod\.Core\), "SixtarGateMod", ")[^"]+(")',
+             lambda m: f"{m.group(1)}{version}{m.group(2)}", problems, "MelonInfo 버전", dry)
+    sub_once(ROOT / "docs" / "00-overview" / "PROJECT_OVERVIEW.md", r"(\|\s*모드 버전\s*\|\s*)\d+\.\d+\.\d+",
+             lambda m: f"{m.group(1)}{version}", problems, "모드 버전", dry)
+    sub_once(ROOT / "docs" / "README.md", r"(기준 시점: )\d{4}-\d{2}-\d{2}([^\r\n]*\(v)\d+\.\d+\.\d+(\))",
+             lambda m: f"{m.group(1)}{date}{m.group(2)}{version}{m.group(3)}", problems, "기준 시점", dry)
+    sub_once(ROOT / "docs" / "CURRENT_STATUS.md", r"^# 현재 상태 \(\d{4}-\d{2}-\d{2}, v\d+\.\d+\.\d+\)",
+             f"# 현재 상태 ({date}, v{version})", problems, "첫 줄", dry)
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="CODE_STRUCTURE.md 줄 수 동기화 및 버전 표기 일괄 갱신")
+    ap.add_argument("--check", action="store_true", help="쓰지 않고 차이만 보고(차이 있으면 종료 코드 1)")
+    ap.add_argument("--bump", metavar="X.Y.Z", help="버전 표기 5곳을 이 버전으로")
+    ap.add_argument("--date", metavar="YYYY-MM-DD", help="문서 날짜(기본: 오늘)")
+    args = ap.parse_args()
+
+    if args.bump and not SEMVER.match(args.bump):
+        ap.error(f"--bump 는 x.y.z 형식이어야 함: {args.bump}")
+    date = args.date or _dt.date.today().isoformat()
+    if not re.match(r"^\d{4}-\d{2}-\d{2}$", date):
+        ap.error(f"--date 는 YYYY-MM-DD 형식이어야 함: {date}")
+
+    problems: list[str] = []
+    if args.bump:
+        bump(args.bump, date, problems, args.check)
+
+    text = read(CODE_STRUCTURE)
+    new = sync_code_structure(text, args.bump, date, problems)
+    if new != text and not args.check:
+        write(CODE_STRUCTURE, new)
+
+    manual = [p for p in problems if p.startswith(MANUAL)]
+    for p in problems:
+        print(p if p.startswith(MANUAL) else ("차이: " if args.check else "갱신: ") + p)
+    if not problems:
+        print("문서 수치·버전 표기가 소스와 같음")
+    return 1 if manual or (args.check and problems) else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

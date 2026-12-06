@@ -2,6 +2,24 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.6.1] - 2026-12-06
+
+> 2026-12-06 10회 연속 감사 1회차. 변경분은 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 186건, `bodycheck`, `sigcheck`), **실기 미확인**.
+
+### 플레이 흐름 안정성 (`Core.cs`, `Features/PlayAssist.cs`)
+- `PlayAssist.EndPlay`: 정리 단계 7개(`PauseWatch`·`Overlay`·`NoteEffects`·`CustomNoteSkin`·`RandomNoteSkin`·`JudgmentBar`·`KeyViewer`)를 모듈별 `Cleanup`으로 격리. `GotoPlayScene` Prefix·`GotoMusicSelect` Postfix 안에서 한 모듈 정리가 예외를 내면 IL2CPP 트램펄린이 원본 호출까지 끊어 곡이 시작되지 않거나 곡 선택으로 돌아가지 못하던 위험과, 뒤 모듈 정리(노트 훅 해제 등)가 빠지던 문제 제거(모듈별 경고 1회).
+- `SixtarGlobal_GotoPlayScene_Patch`: `CustomMarathon.OnPlayStarting`(부가 기능) 예외를 격리해 곡 시작이 막히지 않게 함.
+- `MikazukiConverter_Parse_Patch`: 대체 1노트 차트 해석까지 실패하면(게임 `BMSConverter` 변경) 예외를 새지 않고 원본 해석기로 넘김(로딩 화면 멈춤 방지, 원인 로그).
+- `PlayAssist.ReadJudgeRanges`: 판정 범위를 곡마다 기본값(`36/85/136/187ms`)으로 되돌린 뒤 읽어, 새 판정 처리기 범위 목록에 빠진 판정이 이전 곡 값으로 그려지던 문제 수정.
+
+### 커스텀 곡 관리 (`Managers/CustomTrackManager.cs`)
+- `hwa\` 폴더가 사라졌을 때 `_reusedLastScan` 초기화·`MediaOverrideManager.ClearFailed()`·비움 로그 추가(같은 이름으로 되살린 폴더의 자켓·BGA 미리 읽기가 예전 실패 기록으로 건너뛰어지지 않게).
+
+### 문서 정합성 게이트·도구
+- `SourceHygieneTests`: `DocsVersionHeadersMatchCsproj`(`docs/README.md` 기준 시점·`CURRENT_STATUS.md` 첫 줄 버전 = csproj), `CodeStructureLineCountsMatchSources`(`CODE_STRUCTURE.md` 파일별 줄 수·파일 수·총 줄 수 = 실제 소스, 누락 행 검출) 추가 (**184건 → 186건**).
+- `tools/docs_sync.py` 신설: `CODE_STRUCTURE.md` 줄 수 자동 갱신, `--bump X.Y.Z`로 버전 표기 5곳(csproj·`MelonInfo`·`PROJECT_OVERVIEW`·`docs/README` 기준 시점·`CURRENT_STATUS` 첫 줄) 일괄 갱신, `--check`는 쓰지 않고 차이만 보고(종료 코드 1).
+- [REVIEW_2026-12-06.md](docs/03-development/REVIEW_2026-12-06.md) 1장, `CODE_STRUCTURE.md`·`BUILD_AND_DEPLOY.md`·`CURRENT_STATUS.md`·`AGENTS.md` 현행화.
+
 ## [2.6.0] - 2026-12-05
 
 > 모든 변경분은 오프라인 검증 완료 (`Release`/`Debug` 빌드 0경고·0오류, xUnit 184건, `bodycheck` `--self-test`/무인터롭/`--interop`, `sigcheck` 통과 133·오류 0·경고 0·런타임대조필요 6, `lambdascan`, `icf_check.py` 139/139, `check_update.ps1`), **실기 미확인**.

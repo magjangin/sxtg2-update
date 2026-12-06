@@ -95,6 +95,10 @@ public static class CustomTrackManager
             ById.Clear();
             _folderCache.Clear();
             _lastHwaStamp = 0;
+            _reusedLastScan = 0;
+            // 폴더를 지웠다가 같은 이름으로 되살리면 예전 실패 기록 때문에 자켓·BGA 미리 읽기를 건너뛰지 않게(v2.6.1)
+            MediaOverrideManager.ClearFailed();
+            Melon<Core>.Logger.Msg($"{LOG_PREFIX} 'hwa' 폴더가 사라져 커스텀 곡 목록을 비움");
             return true;
         }
 
