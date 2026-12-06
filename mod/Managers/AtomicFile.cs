@@ -2,33 +2,50 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
+using System.Threading;
 
 namespace SixtarGateMod.Managers;
 
 /// <summary>
 /// 쓰기 도중 프로세스가 종료돼도 파일이 반쪽이 되지 않도록 임시 파일(.tmp)에 쓴 뒤 원자적으로 교체한다.
+/// v2.6.8: 교체(File.Move)가 공유 위반으로 실패하면 짧게 다시 시도한다. Windows에서는 백신·검색 색인·클라우드 동기화가
+/// 방금 쓴 파일을 잠깐 열어 두거나 사용자가 편집기로 config.txt를 열어 두면 교체가 IOException/UnauthorizedAccessException으로
+/// 실패해, 오프라인 세이브 저장이나 설정 갱신이 그 한 번 통째로 사라졌다. <c>durable</c>이면 교체 전에
+/// 디스크까지 플러시해 정전·강제 종료 뒤 0바이트 파일이 남지 않게 한다(세이브·설정처럼 다시 만들 수 없는 파일만).
 /// </summary>
 internal static class AtomicFile
 {
     private static readonly UTF8Encoding Utf8NoBom = new(false);
 
-    public static void WriteAllText(string path, string content)
-        => WriteAtomic(path, tmp => File.WriteAllText(tmp, content, Utf8NoBom));
+    /// <summary>교체 시도 횟수(첫 시도 포함). 대기는 25·50·75ms로 최악 150ms.</summary>
+    internal const int MoveAttempts = 4;
 
-    public static void WriteAllLines(string path, IEnumerable<string> lines)
-        => WriteAtomic(path, tmp => File.WriteAllLines(tmp, lines, Utf8NoBom));
+    public static void WriteAllText(string path, string content, bool durable = false)
+        => WriteAtomic(path, Utf8NoBom.GetBytes(content), durable);
 
-    public static void WriteAllBytes(string path, byte[] bytes)
-        => WriteAtomic(path, tmp => File.WriteAllBytes(tmp, bytes));
+    public static void WriteAllLines(string path, IEnumerable<string> lines, bool durable = false)
+    {
+        // File.WriteAllLines와 같은 모양(줄마다 뒤에 줄바꿈)
+        var sb = new StringBuilder();
+        foreach (var line in lines) sb.Append(line).Append(Environment.NewLine);
+        WriteAtomic(path, Utf8NoBom.GetBytes(sb.ToString()), durable);
+    }
 
-    private static void WriteAtomic(string path, Action<string> writeTmp)
+    public static void WriteAllBytes(string path, byte[] bytes, bool durable = false)
+        => WriteAtomic(path, bytes, durable);
+
+    private static void WriteAtomic(string path, byte[] data, bool durable)
     {
         EnsureParent(path);
         string tmp = $"{path}.{Environment.ProcessId}.{Guid.NewGuid():N}.tmp";
         try
         {
-            writeTmp(tmp);
-            File.Move(tmp, path, overwrite: true);
+            using (var fs = new FileStream(tmp, FileMode.CreateNew, FileAccess.Write, FileShare.None, 4096, FileOptions.None))
+            {
+                fs.Write(data, 0, data.Length);
+                if (durable) fs.Flush(flushToDisk: true);
+            }
+            MoveWithRetry(tmp, path);
         }
         catch
         {
@@ -36,6 +53,28 @@ internal static class AtomicFile
             throw;
         }
     }
+
+    private static void MoveWithRetry(string tmp, string path)
+    {
+        for (int attempt = 1; ; attempt++)
+        {
+            try
+            {
+                File.Move(tmp, path, overwrite: true);
+                return;
+            }
+            catch (Exception ex) when (attempt < MoveAttempts && IsTransient(ex))
+            {
+                Thread.Sleep(25 * attempt);
+            }
+        }
+    }
+
+    /// <summary>잠깐 기다리면 풀릴 수 있는 실패(공유 위반·잠금). 경로가 없거나 너무 긴 것은 다시 해도 같다.</summary>
+    internal static bool IsTransient(Exception ex)
+        => ex is UnauthorizedAccessException
+           || (ex is IOException && ex is not FileNotFoundException && ex is not DirectoryNotFoundException
+               && ex is not PathTooLongException && ex is not DriveNotFoundException);
 
     private static void TryDeleteTemp(string tmp)
     {

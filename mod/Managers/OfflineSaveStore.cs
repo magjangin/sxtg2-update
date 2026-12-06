@@ -99,7 +99,7 @@ internal static class OfflineSaveStore
     {
         string? path = ResolvePath(root, filename);
         if (path == null) return false;
-        AtomicFile.WriteAllBytes(path, data);
+        AtomicFile.WriteAllBytes(path, data, durable: true); // 세이브는 다시 만들 수 없어 디스크까지 플러시
         return true;
     }
 

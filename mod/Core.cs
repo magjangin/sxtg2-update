@@ -15,7 +15,7 @@ using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using SixtarGateMod.Managers;
 using SixtarGateMod.Features;
 
-[assembly: MelonInfo(typeof(SixtarGateMod.Core), "SixtarGateMod", "2.6.7", "화영왕 (Hwa-young-wang)")]
+[assembly: MelonInfo(typeof(SixtarGateMod.Core), "SixtarGateMod", "2.6.8", "화영왕 (Hwa-young-wang)")]
 [assembly: MelonGame("Lyrebird Studio", "Sixtar Gate STARTRAIL")]
 // OnInitializeMelon calls PatchAll itself; without this MelonLoader auto-patches too and every hook runs twice.
 [assembly: HarmonyDontPatchAll]
@@ -107,12 +107,14 @@ public class Core : MelonMod
         LoggerInstance.Msg("==========================================================");
 
         string gameRoot = MelonLoader.Utils.MelonEnvironment.GameRootDirectory;
-        UpdateGuard.Initialize(gameRoot);
-        LambdaTranslator.Initialize(gameRoot);
-        CustomTrackManager.Initialize(gameRoot);
-        ModConfig.Initialize(gameRoot);
-        CustomNoteSkin.Initialize(gameRoot);
-        NoteEffects.RegisterDynamicTargets();
+        // 단계마다 예외를 가둔다(v2.6.8): 한 단계가 게임 업데이트·파일 권한 문제로 예외를 내도 Harmony 패치 적용까지는
+        // 가야 한다. 전에는 첫 예외가 OnInitializeMelon을 끝내 패치가 하나도 붙지 않은 채(오프라인 우회 포함) 게임이 떴다.
+        RunBootStep("UpdateGuard", () => UpdateGuard.Initialize(gameRoot));
+        RunBootStep("LambdaTranslator", () => LambdaTranslator.Initialize(gameRoot));
+        RunBootStep("CustomTrackManager", () => CustomTrackManager.Initialize(gameRoot));
+        RunBootStep("ModConfig", () => ModConfig.Initialize(gameRoot));
+        RunBootStep("CustomNoteSkin", () => CustomNoteSkin.Initialize(gameRoot));
+        RunBootStep("NoteEffects", NoteEffects.RegisterDynamicTargets);
 
         LoggerInstance.Msg("[Harmony] 패치 적용 중...");
         try
@@ -126,6 +128,15 @@ public class Core : MelonMod
         {
             // hwa 스캔은 Harmony 적용(2~3초)과 겹쳐 작업 스레드에서 돌았다: 결과와 로그를 여기서 받는다.
             CustomTrackManager.CompleteScan();
+        }
+    }
+
+    private void RunBootStep(string name, Action step)
+    {
+        try { step(); }
+        catch (Exception ex)
+        {
+            LoggerInstance.Error($"[Boot] {name} 초기화 실패(나머지 부팅은 계속): {ex}");
         }
     }
 

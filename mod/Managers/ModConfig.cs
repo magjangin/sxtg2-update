@@ -125,7 +125,7 @@ public static class ModConfig
 
         var lines = ModConfigParser.BuildMigratedLines(DefaultTemplate, old, out int kept);
         File.Copy(ConfigPath, ConfigPath + ".bak", overwrite: true);
-        AtomicFile.WriteAllLines(ConfigPath, lines);
+        AtomicFile.WriteAllLines(ConfigPath, lines, durable: true);
         Melon<Core>.Logger.Msg($"{LOG_PREFIX} config.txt를 템플릿 v{TEMPLATE_VERSION}으로 갱신 (기존 값 {kept}개 유지, 이전 파일은 config.txt.bak으로 보존)");
     }
 
@@ -223,7 +223,7 @@ public static class ModConfig
             var updated = ModConfigParser.ResetChallengeLines(ReadConfigLines(), ChallengeToggleKeys, out bool changed);
             if (changed)
             {
-                AtomicFile.WriteAllLines(ConfigPath, updated);
+                AtomicFile.WriteAllLines(ConfigPath, updated, durable: true);
                 Melon<Core>.Logger.Msg($"{LOG_PREFIX} 이번 실행을 위해 Sudden/Hidden/FadeIn/FadeOut을 0으로 초기화");
             }
         }
