@@ -2,6 +2,24 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.6.3] - 2026-12-06
+
+> 10회 연속 감사 3회차(차트·메타데이터·이미지 로더). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 235건, `bodycheck`, `sigcheck`), **실기 미확인**.
+
+### 인코딩 (`Loaders/TextDecoder.cs`)
+- **버그 수정:** CP949(한국어 메모장 "ANSI")로 저장한 BMS의 짧은 한글 제목(바이트가 모두 `0xA1~0xDF`, 예: `봄날`)이 Shift-JIS로도 오류 없이 풀려 반각 가타카나(`ｺｽｳｯ`)로 표시되던 문제. Shift-JIS 결과에 반각 가타카나만 있고 전각 가나·한자가 하나도 없으면 그 결과는 보류하고, 뒤 후보(시스템 ANSI → CP949 → GBK) 중 한글이 대부분(⅔ 이상)인 결과가 나오면 그것을 씀. 진짜 반각 가타카나 제목은 한글로 풀리지 않으므로 보류한 Shift-JIS 결과가 그대로 쓰임.
+- **병목:** `ReadAllText`가 `FileStream → MemoryStream → ToArray()`로 파일 내용을 두 번 복사하던 것을 크기만큼 한 번에 읽는 `ReadAllBytesShared`로. `ModConfig.ReadConfigLines`의 같은 중복 코드도 이 함수로 통일.
+
+### 자켓·노트 스킨 PNG (`Loaders/PngDecoder.cs`)
+- **병목:** 16비트 PNG(색 형식 0/2/4/6, 상위 바이트 사용)와 1/2/4비트 회색조·팔레트 PNG(`pngquant`·`optipng` 결과에 흔함)를 작업 스레드에서 해독. 전에는 모두 메인 스레드 `ImageConversion.LoadImage`로 넘어가 자켓 한 장마다 50~100ms 끊김이 있었음. 필터의 왼쪽 픽셀 간격을 채널 수가 아니라 바이트 단위(`bpp`)로 계산하도록 일반화. 인터레이스·회색조/RGB `tRNS`는 계속 `LoadImage`로 대체.
+
+### 곡 정보 (`Loaders/TrackInfoParser.cs`)
+- 주석 줄 판별 `StartsWith("#")`/`StartsWith("//")`가 문화권 비교(ICU에서 보이지 않는 문자를 건너뜀)였던 것을 서수 비교로.
+
+### 테스트·문서
+- `PngDecoderTests` 4건(16비트 RGBA/RGB/회색조/회색조+알파, 1·2비트 회색조 확대, 4비트 팔레트+`tRNS`·범위 밖 색인, 규격 밖 깊이 조합 거부), `TextDecoderTests` 14건(짧은 CP949 BMS, 진짜 반각 가타카나 유지, 판별 함수, 공유 읽기) (**217건 → 235건**).
+- [CUSTOM_TRACKS.md](docs/02-systems/CUSTOM_TRACKS.md) 인코딩 절, [MEDIA_SYSTEM.md](docs/02-systems/MEDIA_SYSTEM.md) PNG 지원 범위, [REVIEW_2026-12-06.md](docs/03-development/REVIEW_2026-12-06.md) 3장, `CODE_STRUCTURE.md`·`AGENTS.md`·`CURRENT_STATUS.md` 현행화.
+
 ## [2.6.2] - 2026-12-06
 
 > 10회 연속 감사 2회차(오프라인 보존 계층). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 217건, `bodycheck`, `sigcheck`), **실기 미확인**.

@@ -8,9 +8,11 @@ namespace SixtarGateMod.Loaders;
 /// Minimal managed PNG decoder so jackets can be decoded off the main thread. The game build strips Unity's async
 /// texture path (DownloadHandlerTexture's constructor: "Method not found"), and ImageConversion.LoadImage must run
 /// on the main thread (~50-100 ms per 1080p PNG).
-/// Supports 8-bit, non-interlaced PNGs of color type 0/2/3/4/6 (gray, RGB, palette (+tRNS), gray+alpha, RGBA).
+/// Supports non-interlaced PNGs of color type 0/2/3/4/6 (gray, RGB, palette (+tRNS), gray+alpha, RGBA) at 8 bits,
+/// plus 16 bits for 0/2/4/6 (high byte kept) and 1/2/4 bits for gray and palette (v2.6.3: these used to fall back to
+/// LoadImage on the main thread, a 50-100 ms hitch per jacket).
 /// Output is RGBA32 with rows bottom-up (Unity texture origin), optionally box-downscaled to maxWidth.
-/// Anything else returns false and the caller falls back to LoadImage.
+/// Anything else (interlaced, gray/RGB tRNS color key) returns false and the caller falls back to LoadImage.
 /// </summary>
 public static class PngDecoder
 {
@@ -29,7 +31,7 @@ public static class PngDecoder
         if (file == null || file.Length < 33) return false;
         for (int i = 0; i < 8; i++) if (file[i] != Signature[i]) return false;
 
-        int w = 0, h = 0, colorType = 0;
+        int w = 0, h = 0, colorType = 0, bitDepth = 0;
         bool sawIhdr = false;
         byte[]? palette = null, paletteAlpha = null;
         int firstIdatOff = -1, firstIdatLen = 0;
@@ -57,13 +59,13 @@ public static class PngDecoder
                     sawIhdr = true;
                     w = ReadInt(file, data);
                     h = ReadInt(file, data + 4);
-                    int bitDepth = file[data + 8];
+                    bitDepth = file[data + 8];
                     colorType = file[data + 9];
                     int compression = file[data + 10];
                     int filterMethod = file[data + 11];
                     int interlace = file[data + 12];
-                    if (bitDepth != 8 || compression != 0 || filterMethod != 0 || interlace != 0) return false;
-                    if (colorType != 0 && colorType != 2 && colorType != 3 && colorType != 4 && colorType != 6) return false;
+                    if (compression != 0 || filterMethod != 0 || interlace != 0) return false;
+                    if (!IsSupportedDepth(colorType, bitDepth)) return false;
                     if (w <= 0 || h <= 0 || w > 16384 || h > 16384 || (long)w * h > MaxPixels) return false;
                     break;
                 case ChunkPlte:
@@ -102,7 +104,9 @@ public static class PngDecoder
         if (paletteAlpha != null && (colorType == 0 || colorType == 2)) return false;
 
         int channels = colorType switch { 0 => 1, 2 => 3, 3 => 1, 4 => 2, _ => 4 };
-        long strideLong = (long)w * channels;
+        // 필터의 "왼쪽 픽셀" 간격(바이트). 8비트 미만은 1바이트, 16비트는 채널당 2바이트.
+        int bpp = Math.Max(1, channels * bitDepth / 8);
+        long strideLong = ((long)w * channels * bitDepth + 7) / 8;
         long pixLenLong = (long)w * h * 4;
         if (strideLong + 1 > int.MaxValue || pixLenLong > int.MaxValue) return false;
         int stride = (int)strideLong;
@@ -129,8 +133,8 @@ public static class PngDecoder
                     case 0:
                         break;
                     case 1:
-                        for (int x = channels; x < stride; x++)
-                            cur[x] = (byte)(cur[x] + cur[x - channels]);
+                        for (int x = bpp; x < stride; x++)
+                            cur[x] = (byte)(cur[x] + cur[x - bpp]);
                         break;
                     case 2:
                         for (int x = 0; x < stride; x++)
@@ -139,16 +143,16 @@ public static class PngDecoder
                     case 3:
                         for (int x = 0; x < stride; x++)
                         {
-                            int a = x >= channels ? cur[x - channels] : 0;
+                            int a = x >= bpp ? cur[x - bpp] : 0;
                             cur[x] = (byte)(cur[x] + ((a + prev[x]) >> 1));
                         }
                         break;
                     case 4:
                         for (int x = 0; x < stride; x++)
                         {
-                            int a = x >= channels ? cur[x - channels] : 0;
+                            int a = x >= bpp ? cur[x - bpp] : 0;
                             int b = prev[x];
-                            int c = x >= channels ? prev[x - channels] : 0;
+                            int c = x >= bpp ? prev[x - bpp] : 0;
                             int p = a + b - c, pa = Math.Abs(p - a), pb = Math.Abs(p - b), pc = Math.Abs(p - c);
                             cur[x] = (byte)(cur[x] + (pa <= pb && pa <= pc ? a : pb <= pc ? b : c));
                         }
@@ -157,7 +161,11 @@ public static class PngDecoder
 
                 // Expand to RGBA, writing rows bottom-up.
                 int o = (h - 1 - y) * w * 4;
-                switch (colorType)
+                if (bitDepth != 8)
+                {
+                    if (!ExpandRow(cur, pixels, o, w, colorType, bitDepth, palette, paletteAlpha)) return false;
+                }
+                else switch (colorType)
                 {
                     case 6:
                         // 가장 흔한 RGBA(8-bit): 픽셀당 호출 대신 행 단위로 한 번 복사한다.
@@ -219,6 +227,69 @@ public static class PngDecoder
         width = w;
         height = h;
         rgba = pixels;
+        return true;
+    }
+
+    private static bool IsSupportedDepth(int colorType, int bitDepth) => colorType switch
+    {
+        0 => bitDepth is 1 or 2 or 4 or 8 or 16,
+        3 => bitDepth is 1 or 2 or 4 or 8,
+        2 or 4 or 6 => bitDepth is 8 or 16,
+        _ => false,
+    };
+
+    /// <summary>8비트가 아닌 한 행을 RGBA로 편다: 16비트는 상위 바이트, 1/2/4비트 회색조는 0~255로 늘리고 팔레트는 색인으로 읽는다.</summary>
+    private static bool ExpandRow(byte[] cur, byte[] pixels, int o, int w, int colorType, int bitDepth, byte[]? palette, byte[]? paletteAlpha)
+    {
+        if (bitDepth == 16)
+        {
+            switch (colorType)
+            {
+                case 6:
+                    for (int x = 0, s = 0; x < w; x++, o += 4, s += 8)
+                    {
+                        pixels[o] = cur[s]; pixels[o + 1] = cur[s + 2]; pixels[o + 2] = cur[s + 4]; pixels[o + 3] = cur[s + 6];
+                    }
+                    return true;
+                case 2:
+                    for (int x = 0, s = 0; x < w; x++, o += 4, s += 6)
+                    {
+                        pixels[o] = cur[s]; pixels[o + 1] = cur[s + 2]; pixels[o + 2] = cur[s + 4]; pixels[o + 3] = 255;
+                    }
+                    return true;
+                case 4:
+                    for (int x = 0, s = 0; x < w; x++, o += 4, s += 4)
+                    {
+                        pixels[o] = pixels[o + 1] = pixels[o + 2] = cur[s]; pixels[o + 3] = cur[s + 2];
+                    }
+                    return true;
+                default: // 0
+                    for (int x = 0, s = 0; x < w; x++, o += 4, s += 2)
+                    {
+                        pixels[o] = pixels[o + 1] = pixels[o + 2] = cur[s]; pixels[o + 3] = 255;
+                    }
+                    return true;
+            }
+        }
+
+        // 1/2/4비트: 한 바이트에 여러 픽셀, 높은 비트가 왼쪽 픽셀
+        int mask = (1 << bitDepth) - 1;
+        int scale = 255 / mask; // 1비트 255, 2비트 85, 4비트 17
+        for (int x = 0; x < w; x++, o += 4)
+        {
+            int bit = x * bitDepth;
+            int v = (cur[bit >> 3] >> (8 - bitDepth - (bit & 7))) & mask;
+            if (colorType == 0)
+            {
+                pixels[o] = pixels[o + 1] = pixels[o + 2] = (byte)(v * scale); pixels[o + 3] = 255;
+            }
+            else
+            {
+                if (palette == null || v * 3 + 2 >= palette.Length) return false;
+                pixels[o] = palette[v * 3]; pixels[o + 1] = palette[v * 3 + 1]; pixels[o + 2] = palette[v * 3 + 2];
+                pixels[o + 3] = paletteAlpha != null && v < paletteAlpha.Length ? paletteAlpha[v] : (byte)255;
+            }
+        }
         return true;
     }
 

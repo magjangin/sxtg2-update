@@ -98,7 +98,8 @@ public static class TrackInfoParser
         {
             if (raw == null) continue;
             string line = raw.Trim();
-            if (line.Length == 0 || line.StartsWith("#") || line.StartsWith("//")) continue;
+            // 문화권 비교(string.StartsWith(string))는 ICU에서 보이지 않는 문자를 건너뛰므로 서수 비교로 판별한다.
+            if (line.Length == 0 || line[0] == '#' || line.StartsWith("//", StringComparison.Ordinal)) continue;
             int colon = SeparatorIndex(line);
             if (colon <= 0) continue;
             string key = line.Substring(0, colon).Trim().ToLowerInvariant();
