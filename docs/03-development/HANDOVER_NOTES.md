@@ -44,6 +44,7 @@
 
 ## 6. 실기 검증 현황 (2026-11-30, v2.4.3)
 
+- v2.6.1~v2.7.0(2026-12-06, 10회 연속 감사, [REVIEW_2026-12-06.md](REVIEW_2026-12-06.md) 총괄): 플레이 흐름·곡 종료·카테고리·출석·부팅 단계 예외 격리, Steam 미실행 저장 위치·업데이트 대기 경고(`SteamManifest`), CP949 짧은 한글·저비트 PNG, 프리뷰 반복·자켓 공유 읽기, 노트별 속도 카오스 재활용 객체 배율·키뷰어 넘패드 이름, 설정 줄 끝 메모, ICF 스텁 판정 순수화, `AtomicFile` 재시도·플러시, CI Windows 테스트·테스트 건수 문서 자동화·`release.ps1` 미러 동기화. xUnit 186→331건, 전부 **실기 미확인**(확인 목록은 REVIEW 총괄 끝).
 - v2.4.3(2026-11-30): `KeyViewer` 풀 선행 그리기로 판정바 캐시 무효화 해소, `GotoPlayScene` Prefix 설정 리로드(`CustomMarathon=1` 즉시 반영), `CustomNoteSkin` 리로드 텍스처 파괴·`HwaStamp.FoldFiles` 통일·부팅 스탬프 스냅샷, `CustomMarathon` 자동 전환 실패 1회 경고 후 중단, `PauseWatch` `_processorObj` 관리 참조 보관 및 `[Pause]` 로그 `DebugLog` 게이트, `NoteEffects` `finally` 언패치 보장, `MediaOverrideManager` fault 예외 관측, `JudgmentBar` `MakeSprite` 예외 시 `tex` 파괴, `SxtgBmsConverter.Lcm` 오버플로 시 `MaxResolution`(3072) 반환, `UpdateGuard` PE `TimeDateStamp` 대조(`26455233` vs `26945073`), 오타 허용 5곳 `paramTypes` 명시, `PatchPreflight` 외부 도우미 코루틴 `MoveNext()` 검사, `HOOK_TABLE.md` 125개(`icf_check.py` 125/125). 오프라인 검증 xUnit 115건·`bodycheck`·`sigcheck` 통과.
 - v2.4.2 & 빌드 `26945073`(`Release 1 (1028)`, 2026-11-28~30): `PauseWatch` 일시정지 중 오버레이 숨김·커스텀 곡 종료 무크래시(`ForgetAll`)·빌드 `26945073` 커스텀 곡(`il vento d'oro`, `AutoPlay=True`) `Renewal_Play` → `Result` 예외 0건 실기 완주 및 `UpdateGuard.VerifiedBuilds` 등록 완료.
 - v2.4.0~v2.4.1(2026-11-27): 판정바 메모리 이동 병목 해소, BMS 최대 해상도 3072 상한·0/극소 BPM·희소 마디 방어, CJK 인코딩 캐싱, 필드 주입 대소문자 내성, 커스텀 노트 실시간 핫리로드.
