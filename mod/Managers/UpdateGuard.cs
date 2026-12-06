@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Text.RegularExpressions;
 using MelonLoader;
 using UnityEngine;
 
@@ -278,7 +277,7 @@ public static class UpdateGuard
         try
         {
             // {steamapps}\common\{게임} → {steamapps}\appmanifest_1802720.acf
-            string? steamapps = Directory.GetParent(gameRoot)?.Parent?.FullName;
+            string? steamapps = SteamManifest.SteamAppsDir(gameRoot);
             string acf = steamapps == null ? "" : Path.Combine(steamapps, $"appmanifest_{SteamAppId}.acf");
             var ga = new FileInfo(Path.Combine(gameRoot, "GameAssembly.dll"));
             if (ga.Exists)
@@ -308,8 +307,14 @@ public static class UpdateGuard
                 return gaInfo;
             }
 
-            var m = Regex.Match(File.ReadAllText(acf), "\"buildid\"\\s+\"(\\d+)\"");
-            CurrentBuildId = m.Success ? m.Groups[1].Value : binaryMatch;
+            string acfText = File.ReadAllText(acf);
+            CurrentBuildId = SteamManifest.BuildId(acfText) ?? binaryMatch;
+            // Steam이 새 빌드를 받았거나 받을 준비가 됐는데 아직 적용 전(AutoUpdateBehavior=0은 업데이트를 막지 못함)
+            string? pending = SteamManifest.PendingBuild(acfText);
+            if (pending != null)
+                Melon<Core>.Logger.Warning(
+                    $"{LOG_PREFIX} Steam이 게임 업데이트(빌드 {pending})를 기다리고 있습니다: 다음 실행 때 게임 파일이 바뀔 수 있습니다. " +
+                    "바뀐 뒤 첫 실행에서 패치 결과 요약과 이 [UpdateGuard] 경고를 확인하세요.");
 
             // .acf가 검증된 빌드라고 해도 바이너리 크기나 PE TimeDateStamp가 기록과 다르면 실제로는 다른 빌드
             if (CurrentBuildId != null && ga.Exists

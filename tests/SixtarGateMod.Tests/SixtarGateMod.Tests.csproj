@@ -31,6 +31,7 @@
     <Compile Include="..\..\mod\Features\KeyLabel.cs" Link="Features\KeyLabel.cs" />
     <Compile Include="..\..\mod\Managers\HwaStamp.cs" Link="Managers\HwaStamp.cs" />
     <Compile Include="..\..\mod\Managers\OfflineSaveStore.cs" Link="Managers\OfflineSaveStore.cs" />
+    <Compile Include="..\..\mod\Managers\SteamManifest.cs" Link="Managers\SteamManifest.cs" />
   </ItemGroup>
 
 </Project>
