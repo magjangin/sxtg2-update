@@ -2,6 +2,21 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.7.4] - 2026-12-06
+
+> 2차 10회 연속 감사 4회차(14차, 자켓·BGA·음원 훅). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 400건, `bodycheck`, `sigcheck`), **실기 미확인**. 상세는 [REVIEW_2026-12-06_2.md](docs/03-development/REVIEW_2026-12-06_2.md) 14장.
+
+### 업데이트 내성 (`Features/CustomJackets.cs`, `Features/CustomBga.cs`, `Managers/CustomAudioManager.cs`)
+- 자켓 훅 10개·BGA 훅 3개·음원 훅 6개의 예외를 게임 메서드로 내보내지 않고 첫 번만 경고(`Core.WarnOnce`). 특히 목록 행(`TrackObject.SetTrack`, 스크롤마다)·재생 위치(`GetTimelinePosition`, 플레이 중 매 프레임)·페이드 볼륨(`set_CurrectionVolume`, 장면 전환 중 매 프레임)은 업데이트로 인터롭이 바뀌면 곡 목록이 깨지거나 `Player.log`가 프레임마다 쌓일 수 있었음.
+- 볼륨은 스트림마다 따로 적용(하나가 실패해도 나머지는 따라감).
+
+### 버그 수정 (`Managers/CustomAudioManager.cs`)
+- `Resume(time)`에 유한하지 않은 시간이 오면 위치를 못 옮긴다고 그대로 끝내, 게임 이벤트는 재개되는데 커스텀 음원만 일시정지로 남던 것을 다시 재생하도록.
+
+### 테스트·문서
+- `SourceHygieneTests.MediaHooksAreGuarded`: 세 파일의 `void` Prefix/Postfix가 `try`로 시작하는지 검사(새 훅 격리 누락 방지) (**399건 → 400건**).
+- [AUDIO_SYSTEM.md](docs/02-systems/AUDIO_SYSTEM.md)·[MEDIA_SYSTEM.md](docs/02-systems/MEDIA_SYSTEM.md) 훅 예외 격리 절, REVIEW 14장.
+
 ## [2.7.3] - 2026-12-06
 
 > 2차 10회 연속 감사 3회차(13차, 차트·메타데이터 인코딩). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 399건, `bodycheck`, `sigcheck`), **실기 미확인**. 상세는 [REVIEW_2026-12-06_2.md](docs/03-development/REVIEW_2026-12-06_2.md) 13장.
