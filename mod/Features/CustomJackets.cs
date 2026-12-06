@@ -18,6 +18,9 @@ namespace SixtarGateMod.Features;
 public static class CustomJackets
 {
     private static readonly float[] ReapplyDelays = { 0.1f, 0.4f, 1.0f };
+    // 훅 예외는 게임 메서드로 새지 않게 가두고 첫 번만 경고(v2.7.4). 업데이트로 UI 필드·인터롭이 바뀌어도
+    // 곡 선택 목록·플레이 화면이 끊기지 않고 게임 원래 동작으로 간다.
+    private static bool _hookErrorLogged;
 
     private static void SetJacketImage(Image img, Sprite sprite)
     {
@@ -38,34 +41,38 @@ public static class CustomJackets
 
         public static void Postfix(TrackInfoViewer __instance, ITrack track)
         {
-            if (__instance == null || track == null) return;
-            string? trackId = track.TrackID;
-            _shownTrackId = trackId;
-
-            var album = CustomTrackManager.FindAlbum(trackId);
-            if (album == null || !album.HasCustomJacket) return;
-
-            var img = __instance.jacket;
-            if (img == null)
+            try
             {
-                Melon<Core>.Logger.Warning("[MusicSelect] TrackInfoViewer에서 자켓 Image 컴포넌트를 찾지 못함");
-                return;
+                if (__instance == null || track == null) return;
+                string? trackId = track.TrackID;
+                _shownTrackId = trackId;
+
+                var album = CustomTrackManager.FindAlbum(trackId);
+                if (album == null || !album.HasCustomJacket) return;
+
+                var img = __instance.jacket;
+                if (img == null)
+                {
+                    Melon<Core>.Logger.Warning("[MusicSelect] TrackInfoViewer에서 자켓 Image 컴포넌트를 찾지 못함");
+                    return;
+                }
+
+                if (MediaOverrideManager.TryGetCachedSprite(album, out var cached))
+                {
+                    SetJacketImage(img, cached);
+                    Core.DebugLog($"[MusicSelect] 가운데 자켓 표시: '{album.Title}'");
+                    return;
+                }
+
+                MediaOverrideManager.RequestAlbumSprite(album, sprite =>
+                {
+                    // The selection may have moved on while the PNG was decoding.
+                    if (img == null || _shownTrackId != trackId) return;
+                    SetJacketImage(img, sprite);
+                    Core.DebugLog($"[MusicSelect] 가운데 자켓 표시: '{album.Title}'");
+                });
             }
-
-            if (MediaOverrideManager.TryGetCachedSprite(album, out var cached))
-            {
-                SetJacketImage(img, cached);
-                Core.DebugLog($"[MusicSelect] 가운데 자켓 표시: '{album.Title}'");
-                return;
-            }
-
-            MediaOverrideManager.RequestAlbumSprite(album, sprite =>
-            {
-                // The selection may have moved on while the PNG was decoding.
-                if (img == null || _shownTrackId != trackId) return;
-                SetJacketImage(img, sprite);
-                Core.DebugLog($"[MusicSelect] 가운데 자켓 표시: '{album.Title}'");
-            });
+            catch (Exception ex) { Core.WarnOnce(ref _hookErrorLogged, "[Jacket] 커스텀 자켓 적용 실패(이 화면은 게임 자켓)", ex); }
         }
     }
 
@@ -123,13 +130,26 @@ public static class CustomJackets
         }
 
         public static void Postfix(Il2CppObjectBase __instance)
-            => ApplyListThumbnail(_getOwner?.Invoke(__instance), _getTrack?.Invoke(__instance), isCallback: true);
+        {
+            try
+            {
+                ApplyListThumbnail(_getOwner?.Invoke(__instance), _getTrack?.Invoke(__instance), isCallback: true);
+            }
+            catch (Exception ex) { Core.WarnOnce(ref _hookErrorLogged, "[Jacket] 커스텀 자켓 적용 실패(이 화면은 게임 자켓)", ex); }
+        }
     }
 
     [HarmonyPatch(typeof(TrackObject), nameof(TrackObject.SetTrack), new Type[] { typeof(ITrack) })]
     public static class TrackObject_SetTrack_Patch
     {
-        public static void Postfix(TrackObject __instance, ITrack track) => ApplyListThumbnail(__instance, track, isCallback: false);
+        public static void Postfix(TrackObject __instance, ITrack track)
+        {
+            try
+            {
+                ApplyListThumbnail(__instance, track, isCallback: false);
+            }
+            catch (Exception ex) { Core.WarnOnce(ref _hookErrorLogged, "[Jacket] 커스텀 자켓 적용 실패(이 화면은 게임 자켓)", ex); }
+        }
     }
 
     private static void ApplyCurrentAlbumJacket(Image? img, string where)
@@ -161,16 +181,20 @@ public static class CustomJackets
     {
         public static void Postfix(Il2CppSixtarGate.PlayLoading.PlayLoadingManager __instance)
         {
-            if (__instance == null) return;
-            if (PatchResilience.IsApplied(typeof(PlayLoading_JacketCallback_Patch)))
-                ApplyCurrentAlbumJacket(__instance.jacketFull, "PlayLoading.jacketFull");
-            else
-                ApplyCurrentAlbumJacketDeferred(__instance.jacketFull, "PlayLoading.jacketFull");
+            try
+            {
+                if (__instance == null) return;
+                if (PatchResilience.IsApplied(typeof(PlayLoading_JacketCallback_Patch)))
+                    ApplyCurrentAlbumJacket(__instance.jacketFull, "PlayLoading.jacketFull");
+                else
+                    ApplyCurrentAlbumJacketDeferred(__instance.jacketFull, "PlayLoading.jacketFull");
 
-            if (PatchResilience.IsApplied(typeof(PlayLoading_ThumbnailCallback_Patch)))
-                ApplyCurrentAlbumJacket(__instance.trackThumbnail, "PlayLoading.trackThumbnail");
-            else
-                ApplyCurrentAlbumJacketDeferred(__instance.trackThumbnail, "PlayLoading.trackThumbnail");
+                if (PatchResilience.IsApplied(typeof(PlayLoading_ThumbnailCallback_Patch)))
+                    ApplyCurrentAlbumJacket(__instance.trackThumbnail, "PlayLoading.trackThumbnail");
+                else
+                    ApplyCurrentAlbumJacketDeferred(__instance.trackThumbnail, "PlayLoading.trackThumbnail");
+            }
+            catch (Exception ex) { Core.WarnOnce(ref _hookErrorLogged, "[Jacket] 커스텀 자켓 적용 실패(이 화면은 게임 자켓)", ex); }
         }
     }
 
@@ -186,7 +210,13 @@ public static class CustomJackets
                 matchIndex: 0, accessedOwnerFieldName: "jacketFull");
 
         public static void Postfix(Il2CppObjectBase __instance)
-            => ApplyCurrentAlbumJacket(_getOwner?.Invoke(__instance)?.jacketFull, "PlayLoading.jacketFull (callback)");
+        {
+            try
+            {
+                ApplyCurrentAlbumJacket(_getOwner?.Invoke(__instance)?.jacketFull, "PlayLoading.jacketFull (callback)");
+            }
+            catch (Exception ex) { Core.WarnOnce(ref _hookErrorLogged, "[Jacket] 커스텀 자켓 적용 실패(이 화면은 게임 자켓)", ex); }
+        }
     }
 
     [HarmonyPatch]
@@ -201,7 +231,13 @@ public static class CustomJackets
                 matchIndex: 1, accessedOwnerFieldName: "trackThumbnail");
 
         public static void Postfix(Il2CppObjectBase __instance)
-            => ApplyCurrentAlbumJacket(_getOwner?.Invoke(__instance)?.trackThumbnail, "PlayLoading.trackThumbnail (callback)");
+        {
+            try
+            {
+                ApplyCurrentAlbumJacket(_getOwner?.Invoke(__instance)?.trackThumbnail, "PlayLoading.trackThumbnail (callback)");
+            }
+            catch (Exception ex) { Core.WarnOnce(ref _hookErrorLogged, "[Jacket] 커스텀 자켓 적용 실패(이 화면은 게임 자켓)", ex); }
+        }
     }
 
     // Identical-code folding: TrackInfoViewerModule._Set_b__3_1 shares its native body with 11 other sprite
@@ -242,7 +278,11 @@ public static class CustomJackets
     {
         public static void Postfix(Il2CppSixtarGate.Play.Pause.TrackInfoViewerModule __instance)
         {
-            if (__instance != null) ApplyCurrentAlbumJacketDeferred(__instance.jacket, "Pause.jacket");
+            try
+            {
+                if (__instance != null) ApplyCurrentAlbumJacketDeferred(__instance.jacket, "Pause.jacket");
+            }
+            catch (Exception ex) { Core.WarnOnce(ref _hookErrorLogged, "[Jacket] 커스텀 자켓 적용 실패(이 화면은 게임 자켓)", ex); }
         }
     }
 
@@ -257,7 +297,13 @@ public static class CustomJackets
                 matchIndex: 0, accessedOwnerFieldName: "jacket");
 
         public static void Postfix(Il2CppObjectBase __instance)
-            => ApplyCurrentAlbumJacket(_getOwner?.Invoke(__instance)?.jacket, "Result.jacket");
+        {
+            try
+            {
+                ApplyCurrentAlbumJacket(_getOwner?.Invoke(__instance)?.jacket, "Result.jacket");
+            }
+            catch (Exception ex) { Core.WarnOnce(ref _hookErrorLogged, "[Jacket] 커스텀 자켓 적용 실패(이 화면은 게임 자켓)", ex); }
+        }
     }
 
     [HarmonyPatch]
@@ -271,7 +317,13 @@ public static class CustomJackets
                 matchIndex: 1, accessedOwnerFieldName: "thumbnail");
 
         public static void Postfix(Il2CppObjectBase __instance)
-            => ApplyCurrentAlbumJacket(_getOwner?.Invoke(__instance)?.thumbnail, "Result.thumbnail");
+        {
+            try
+            {
+                ApplyCurrentAlbumJacket(_getOwner?.Invoke(__instance)?.thumbnail, "Result.thumbnail");
+            }
+            catch (Exception ex) { Core.WarnOnce(ref _hookErrorLogged, "[Jacket] 커스텀 자켓 적용 실패(이 화면은 게임 자켓)", ex); }
+        }
     }
 
     [HarmonyPatch]
@@ -285,6 +337,12 @@ public static class CustomJackets
                 matchIndex: 0, accessedOwnerFieldName: "jacket");
 
         public static void Postfix(Il2CppObjectBase __instance)
-            => ApplyCurrentAlbumJacket(_getOwner?.Invoke(__instance)?.jacket, "Result.background jacket");
+        {
+            try
+            {
+                ApplyCurrentAlbumJacket(_getOwner?.Invoke(__instance)?.jacket, "Result.background jacket");
+            }
+            catch (Exception ex) { Core.WarnOnce(ref _hookErrorLogged, "[Jacket] 커스텀 자켓 적용 실패(이 화면은 게임 자켓)", ex); }
+        }
     }
 }

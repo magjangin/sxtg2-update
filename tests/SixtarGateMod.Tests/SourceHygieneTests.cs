@@ -24,6 +24,39 @@ public class SourceHygieneTests
     // 빈 catch는 (1) 예외 필터로 좁히거나 (2) 본문에 이유 주석을 넣거나 (3) 같은 줄 끝에 이유 주석을 달아야 한다.
     private static readonly Regex EmptyCatch = new(@"catch\s*(\(\s*Exception(?:\s+\w+)?\s*\))?\s*\{\s*\}(?!\s*//)", RegexOptions.Compiled);
 
+    // 화면 꾸밈·음원 훅은 예외를 게임 메서드로 내보내면 곡 선택 목록·일시정지·재생 위치가 끊긴다(v2.7.4 격리).
+    // 새 훅을 추가할 때 격리를 빠뜨리지 않게: 이 파일들의 void Prefix/Postfix는 본문 맨 앞이 try여야 한다
+    // (bool Prefix는 원본 실행 여부를 직접 정하므로 자체 try를 갖고, 자체 정리 함수로 바로 넘기는 한 줄 위임은 예외).
+    private static readonly string[] GuardedHookFiles =
+    {
+        "Features/CustomJackets.cs", "Features/CustomBga.cs", "Managers/CustomAudioManager.cs",
+    };
+
+    private static readonly Regex VoidHook = new(@"public static void (?:Postfix|Prefix)\([^)]*\)\s*(?<rest>=>[^;]*;|\{\s*(?<first>\w+))", RegexOptions.Compiled);
+
+    [Fact]
+    public void MediaHooksAreGuarded()
+    {
+        var offenders = new List<string>();
+        foreach (string rel in GuardedHookFiles)
+        {
+            string path = Path.Combine(RepoRoot(), "mod", rel.Replace('/', Path.DirectorySeparatorChar));
+            string text = File.ReadAllText(path);
+            int hooks = 0;
+            foreach (Match m in VoidHook.Matches(text))
+            {
+                hooks++;
+                bool ok = m.Groups["first"].Success
+                    ? m.Groups["first"].Value == "try"
+                    : m.Groups["rest"].Value.Contains("StopLocal(", StringComparison.Ordinal);
+                if (!ok)
+                    offenders.Add($"{rel}:{text.Take(m.Index).Count(c => c == '\n') + 1}");
+            }
+            Assert.True(hooks > 0, $"{rel}에서 훅을 찾지 못함(정규식이 낡음)");
+        }
+        Assert.True(offenders.Count == 0, "예외 격리 없는 훅: " + string.Join(", ", offenders));
+    }
+
     [Fact]
     public void NoUndocumentedEmptyCatchBlocks()
     {

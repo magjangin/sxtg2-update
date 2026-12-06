@@ -18,6 +18,9 @@ public static class CustomBga
 {
     // 지연 재생 코루틴(PlayAfter)이 일시정지/재초기화/재재생 뒤에도 깨어나 강제 재생하지 않도록 세대 번호로 무효화한다.
     private static int _playSeq;
+    // 훅 예외는 게임 메서드로 새지 않게 가두고 첫 번만 경고(v2.7.4). 업데이트로 UI 필드·인터롭이 바뀌어도
+    // 곡 선택 목록·플레이 화면이 끊기지 않고 게임 원래 동작으로 간다.
+    private static bool _hookErrorLogged;
 
     internal static bool IsCustomBga(BackgroundUIProcessor p)
     {
@@ -38,11 +41,15 @@ public static class CustomBga
     {
         public static void Postfix(BackgroundUIProcessor __instance)
         {
-            if (__instance == null) return;
-            _playSeq++;
-            CustomJackets.ApplyCurrentAlbumJacketDeferred(__instance.jacket, "Play.background jacket");
-            if (IsCustomBga(__instance))
-                MediaOverrideManager.OverrideBGA(__instance.bgaPlayer, CustomTrackManager.CurrentSelectedAlbum!);
+            try
+            {
+                if (__instance == null) return;
+                _playSeq++;
+                CustomJackets.ApplyCurrentAlbumJacketDeferred(__instance.jacket, "Play.background jacket");
+                if (IsCustomBga(__instance))
+                    MediaOverrideManager.OverrideBGA(__instance.bgaPlayer, CustomTrackManager.CurrentSelectedAlbum!);
+            }
+            catch (Exception ex) { Core.WarnOnce(ref _hookErrorLogged, "[BGA] 커스텀 BGA 처리 실패(게임 동작으로)", ex); }
         }
     }
 
@@ -58,9 +65,13 @@ public static class CustomBga
 
         public static void Postfix(Il2CppObjectBase __instance)
         {
-            var p = _getOwner?.Invoke(__instance);
-            if (p != null && IsCustomBga(p))
-                MediaOverrideManager.OverrideBGA(p.bgaPlayer, CustomTrackManager.CurrentSelectedAlbum!);
+            try
+            {
+                var p = _getOwner?.Invoke(__instance);
+                if (p != null && IsCustomBga(p))
+                    MediaOverrideManager.OverrideBGA(p.bgaPlayer, CustomTrackManager.CurrentSelectedAlbum!);
+            }
+            catch (Exception ex) { Core.WarnOnce(ref _hookErrorLogged, "[BGA] 커스텀 BGA 처리 실패(게임 동작으로)", ex); }
         }
     }
 
@@ -69,7 +80,11 @@ public static class CustomBga
     {
         public static void Postfix(BackgroundUIProcessor __instance, ref bool __result)
         {
-            if (!__result && IsCustomBgaPlayable(__instance)) __result = true;
+            try
+            {
+                if (!__result && IsCustomBgaPlayable(__instance)) __result = true;
+            }
+            catch (Exception ex) { Core.WarnOnce(ref _hookErrorLogged, "[BGA] 커스텀 BGA 처리 실패(게임 동작으로)", ex); }
         }
     }
 

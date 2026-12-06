@@ -39,6 +39,9 @@ public static class CustomAudioManager
         => Streams.TryGetValue(channel, out var s) ? s.LengthSeconds : 0f;
 
     private static readonly Dictionary<ISoundModule.SoundChannel, LocalStream> Streams = new();
+    // 훅 예외는 게임 메서드로 새지 않게 가두고 첫 번만 경고(v2.7.4). 업데이트로 UI 필드·FMOD 인터롭이 바뀌어도
+    // 목록 행·매 프레임 재생 위치·일시정지가 끊기지 않고 게임 원래 동작으로 간다.
+    private static bool _hookErrorLogged;
 
     /// <summary>
     /// Resolves an ISoundModule audio name ("preview_{trackID}" or "{trackID}") to a custom album file.
@@ -144,7 +147,10 @@ public static class CustomAudioManager
         if (module == null || Streams.Count == 0) return;
         float correction = GetCorrectionVolume(module);
         foreach (var pair in Streams)
-            pair.Value.Channel.setVolume(module.GetVolume(pair.Key) * correction);
+        {
+            try { pair.Value.Channel.setVolume(module.GetVolume(pair.Key) * correction); }
+            catch (Exception ex) { Core.WarnOnce(ref _hookErrorLogged, $"[CustomAudio] 볼륨 적용 실패({pair.Key})", ex); }
+        }
     }
 
     public static void StopLocal(ISoundModule.SoundChannel channel)
@@ -174,7 +180,11 @@ public static class CustomAudioManager
     {
         public static void Prefix(ISoundModule.SoundChannel channel)
         {
-            if (Streams.TryGetValue(channel, out var s)) s.Channel.setPaused(true);
+            try
+            {
+                if (Streams.TryGetValue(channel, out var s)) s.Channel.setPaused(true);
+            }
+            catch (Exception ex) { Core.WarnOnce(ref _hookErrorLogged, "[CustomAudio] 커스텀 음원 훅 실패(게임 동작으로)", ex); }
         }
     }
 
@@ -183,7 +193,11 @@ public static class CustomAudioManager
     {
         public static void Prefix(ISoundModule.SoundChannel channel)
         {
-            if (Streams.TryGetValue(channel, out var s)) s.Channel.setPaused(false);
+            try
+            {
+                if (Streams.TryGetValue(channel, out var s)) s.Channel.setPaused(false);
+            }
+            catch (Exception ex) { Core.WarnOnce(ref _hookErrorLogged, "[CustomAudio] 커스텀 음원 훅 실패(게임 동작으로)", ex); }
         }
     }
 
@@ -193,9 +207,16 @@ public static class CustomAudioManager
     {
         public static void Prefix(float time, ISoundModule.SoundChannel channel)
         {
-            if (!Streams.TryGetValue(channel, out var s) || !AudioMath.TrySeekMs(time, s.LengthMs, out uint posMs)) return;
-            s.Channel.setPosition(posMs, TIMEUNIT.MS);
-            s.Channel.setPaused(false);
+            try
+            {
+                if (!Streams.TryGetValue(channel, out var s)) return;
+                // 시간이 유한하지 않아 옮길 수 없어도 다시 재생은 한다(v2.7.4). 전에는 그대로 return해 게임 이벤트는
+                // 재개되는데 커스텀 스트림만 일시정지된 채 남았다.
+                if (AudioMath.TrySeekMs(time, s.LengthMs, out uint posMs))
+                    s.Channel.setPosition(posMs, TIMEUNIT.MS);
+                s.Channel.setPaused(false);
+            }
+            catch (Exception ex) { Core.WarnOnce(ref _hookErrorLogged, "[CustomAudio] 커스텀 음원 훅 실패(게임 동작으로)", ex); }
         }
     }
 
@@ -209,13 +230,27 @@ public static class CustomAudioManager
         public static MethodBase? TargetMethod()
             => PatchResilience.ResolvePropertySetter(typeof(SoundModuleForFMOD), "CurrectionVolume", "CorrectionVolume");
 
-        public static void Postfix(SoundModuleForFMOD __instance) => ApplyVolumes(__instance);
+        public static void Postfix(SoundModuleForFMOD __instance)
+        {
+            try
+            {
+                ApplyVolumes(__instance);
+            }
+            catch (Exception ex) { Core.WarnOnce(ref _hookErrorLogged, "[CustomAudio] 커스텀 음원 훅 실패(게임 동작으로)", ex); }
+        }
     }
 
     [HarmonyPatch(typeof(SoundModuleForFMOD), nameof(SoundModuleForFMOD.ChangeVolume), new Type[] { typeof(string), typeof(string) })]
     public static class SoundModuleForFMOD_ChangeVolume_Patch
     {
-        public static void Postfix(SoundModuleForFMOD? __instance) => ApplyVolumes(__instance);
+        public static void Postfix(SoundModuleForFMOD? __instance)
+        {
+            try
+            {
+                ApplyVolumes(__instance);
+            }
+            catch (Exception ex) { Core.WarnOnce(ref _hookErrorLogged, "[CustomAudio] 커스텀 음원 훅 실패(게임 동작으로)", ex); }
+        }
     }
 
     [HarmonyPatch(typeof(SoundModuleForFMOD), nameof(SoundModuleForFMOD.GetTimelinePosition))]
@@ -223,12 +258,16 @@ public static class CustomAudioManager
     {
         public static void Postfix(ISoundModule.SoundChannel channel, ref float __result)
         {
-            if (!Streams.TryGetValue(channel, out var s)) return;
-            var res = s.Channel.getPosition(out uint ms, TIMEUNIT.MS);
-            if (res == RESULT.OK)
-                __result = ms / 1000f;
-            else if ((res == RESULT.ERR_INVALID_HANDLE || res == RESULT.ERR_CHANNEL_STOLEN) && s.LengthSeconds > 0f)
-                __result = s.LengthSeconds;
+            try
+            {
+                if (!Streams.TryGetValue(channel, out var s)) return;
+                var res = s.Channel.getPosition(out uint ms, TIMEUNIT.MS);
+                if (res == RESULT.OK)
+                    __result = ms / 1000f;
+                else if ((res == RESULT.ERR_INVALID_HANDLE || res == RESULT.ERR_CHANNEL_STOLEN) && s.LengthSeconds > 0f)
+                    __result = s.LengthSeconds;
+            }
+            catch (Exception ex) { Core.WarnOnce(ref _hookErrorLogged, "[CustomAudio] 커스텀 음원 훅 실패(게임 동작으로)", ex); }
         }
     }
 }
