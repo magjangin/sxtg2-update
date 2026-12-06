@@ -33,6 +33,8 @@ public static class NoteEffects
     // 노트별 모드는 노트 틱(풀 객체가 다른 노트로 재활용되면 달라짐)으로 비교한다(v2.6.5).
     private static IntPtr _lastNotePtr;
     private static float _lastNoteFactor = 1f;
+    // 훅 예외는 게임 메서드로 새지 않게 가두고 첫 번만 경고(v2.7.5): 업데이트로 인터롭이 바뀌어도 판정·노트 그리기가 끊기지 않게.
+    private static bool _hookErrorLogged;
     private static System.Random _random = new();
 
     [HarmonyPatch(typeof(StartrailPatternRenderer), nameof(StartrailPatternRenderer.Register))]
@@ -40,38 +42,42 @@ public static class NoteEffects
     {
         public static void Postfix(StartrailPatternRenderer? __instance)
         {
-            if (__instance == null) return;
-            ModConfig.ReloadIfChanged();
-            // 플레이 준비 시점(노트가 나오기 전)을 함께 쓴다: 커스텀 노트 스프라이트를 이때 올림
-            CustomNoteSkin.PrepareForPlay();
-            NoteFactor.Clear();
-            LaneFactor.Clear();
-            NoteLane.Clear();
-            _lastNotePtr = IntPtr.Zero;
-            _lastNoteFactor = 1f;
-            RestoreAndClearCovers();
-            _random = new System.Random();
+            try
+            {
+                if (__instance == null) return;
+                ModConfig.ReloadIfChanged();
+                // 플레이 준비 시점(노트가 나오기 전)을 함께 쓴다: 커스텀 노트 스프라이트를 이때 올림
+                CustomNoteSkin.PrepareForPlay();
+                NoteFactor.Clear();
+                LaneFactor.Clear();
+                NoteLane.Clear();
+                _lastNotePtr = IntPtr.Zero;
+                _lastNoteFactor = 1f;
+                RestoreAndClearCovers();
+                _random = new System.Random();
 
-            if (_renderer == null || _renderer.Pointer != __instance.Pointer)
-                _baseRenderRange = __instance.renderRange;
-            _renderer = __instance;
+                if (_renderer == null || _renderer.Pointer != __instance.Pointer)
+                    _baseRenderRange = __instance.renderRange;
+                _renderer = __instance;
 
-            bool needHead = ModConfig.NoteSpeedChaos || ModConfig.AnyLaneCover;
-            bool needLength = ModConfig.NoteSpeedChaos;
-            if (needHead)
-                _laneScale = __instance._scrollSpeed * __instance._noteDistanceInterval;
-            try { SetNotePatches(needHead, needLength); }
-            catch (Exception ex) { Melon<Core>.Logger.Error($"[NoteEffects] NoteObject 위치 훅 부착/해제 실패: {ex.Message}"); }
+                bool needHead = ModConfig.NoteSpeedChaos || ModConfig.AnyLaneCover;
+                bool needLength = ModConfig.NoteSpeedChaos;
+                if (needHead)
+                    _laneScale = __instance._scrollSpeed * __instance._noteDistanceInterval;
+                try { SetNotePatches(needHead, needLength); }
+                catch (Exception ex) { Melon<Core>.Logger.Error($"[NoteEffects] NoteObject 위치 훅 부착/해제 실패: {ex.Message}"); }
 
-            bool speedChaosActive = ModConfig.NoteSpeedChaos && _headPatchActive && _lengthPatchActive;
-            float range = speedChaosActive && ModConfig.NoteSpeedChaosMin < 1f
-                ? _baseRenderRange / ModConfig.NoteSpeedChaosMin
-                : _baseRenderRange;
-            __instance.renderRange = range;
+                bool speedChaosActive = ModConfig.NoteSpeedChaos && _headPatchActive && _lengthPatchActive;
+                float range = speedChaosActive && ModConfig.NoteSpeedChaosMin < 1f
+                    ? _baseRenderRange / ModConfig.NoteSpeedChaosMin
+                    : _baseRenderRange;
+                __instance.renderRange = range;
 
-            if (_headPatchActive)
-                Melon<Core>.Logger.Msg($"[NoteEffects] SpeedChaos={speedChaosActive} ({ModConfig.NoteSpeedChaosMin}-{ModConfig.NoteSpeedChaosMax}, perLane={ModConfig.NoteSpeedChaosPerLane}), " +
-                    $"Hidden={ModConfig.Hidden}%, FadeIn={ModConfig.FadeIn}, FadeOut={ModConfig.FadeOut}, 표시 범위 {_baseRenderRange:F2} -> {range:F2}");
+                if (_headPatchActive)
+                    Melon<Core>.Logger.Msg($"[NoteEffects] SpeedChaos={speedChaosActive} ({ModConfig.NoteSpeedChaosMin}-{ModConfig.NoteSpeedChaosMax}, perLane={ModConfig.NoteSpeedChaosPerLane}), " +
+                        $"Hidden={ModConfig.Hidden}%, FadeIn={ModConfig.FadeIn}, FadeOut={ModConfig.FadeOut}, 표시 범위 {_baseRenderRange:F2} -> {range:F2}");
+            }
+            catch (Exception ex) { Core.WarnOnce(ref _hookErrorLogged, "[NoteEffects] 노트 효과 훅 실패(게임 노트 그리기대로)", ex); }
         }
     }
 
@@ -262,11 +268,15 @@ public static class NoteEffects
     {
         public static void Prefix(NoteObject __instance, ref float value)
         {
-            if (!PlayAssist.IsPlaying) return;
-            // Pointer는 GC 핸들 조회(네이티브 호출)라 노트·프레임마다 한 번만 읽어 넘긴다(전에는 최대 4번).
-            IntPtr ptr = __instance.Pointer;
-            if (ModConfig.NoteSpeedChaos && _lengthPatchActive) value *= Factor(__instance, ptr);
-            ApplyLaneCover(__instance, ptr, value);
+            try
+            {
+                if (!PlayAssist.IsPlaying) return;
+                // Pointer는 GC 핸들 조회(네이티브 호출)라 노트·프레임마다 한 번만 읽어 넘긴다(전에는 최대 4번).
+                IntPtr ptr = __instance.Pointer;
+                if (ModConfig.NoteSpeedChaos && _lengthPatchActive) value *= Factor(__instance, ptr);
+                ApplyLaneCover(__instance, ptr, value);
+            }
+            catch (Exception ex) { Core.WarnOnce(ref _hookErrorLogged, "[NoteEffects] 노트 효과 훅 실패(게임 노트 그리기대로)", ex); }
         }
     }
 
@@ -274,7 +284,11 @@ public static class NoteEffects
     {
         public static void Prefix(NoteObject __instance, ref float value)
         {
-            if (PlayAssist.IsPlaying && ModConfig.NoteSpeedChaos) value *= Factor(__instance, __instance.Pointer);
+            try
+            {
+                if (PlayAssist.IsPlaying && ModConfig.NoteSpeedChaos) value *= Factor(__instance, __instance.Pointer);
+            }
+            catch (Exception ex) { Core.WarnOnce(ref _hookErrorLogged, "[NoteEffects] 노트 효과 훅 실패(게임 노트 그리기대로)", ex); }
         }
     }
 

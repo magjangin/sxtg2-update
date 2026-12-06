@@ -15,7 +15,7 @@ using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using SixtarGateMod.Managers;
 using SixtarGateMod.Features;
 
-[assembly: MelonInfo(typeof(SixtarGateMod.Core), "SixtarGateMod", "2.7.4", "화영왕 (Hwa-young-wang)")]
+[assembly: MelonInfo(typeof(SixtarGateMod.Core), "SixtarGateMod", "2.7.5", "화영왕 (Hwa-young-wang)")]
 [assembly: MelonGame("Lyrebird Studio", "Sixtar Gate STARTRAIL")]
 // OnInitializeMelon calls PatchAll itself; without this MelonLoader auto-patches too and every hook runs twice.
 [assembly: HarmonyDontPatchAll]
@@ -471,32 +471,48 @@ public class Core : MelonMod
         public static void Prefix(ITrack track, ELevels level, EPlayStyle playStyle)
         {
             CurrentPlayStyleIsLunar = playStyle == EPlayStyle.LIGHT;
-            PlayAssist.EndPlay(resetSessionPointer: true);
-            // Null-safe: an exception thrown from this prefix would abort GotoPlayScene itself (no song starts).
-            // GetTracks와 같은 비교(대소문자 무시): 업데이트로 카테고리 문자열 대소문자가 바뀌어도 커스텀 곡이 공식 곡으로 새지 않게
-            if (track != null && (string.Equals(track.Category, CUSTOM_CATEGORY_NAME, StringComparison.OrdinalIgnoreCase)
-                                  || (track.TrackID?.StartsWith("CUSTOM_", StringComparison.OrdinalIgnoreCase) ?? false)))
+            // 곡 분류·설정 리로드 예외가 GotoPlayScene 원본(곡 시작)까지 끊지 않게 가둔다(v2.7.5). 분류를 끝내기 전에
+            // 실패하면 지난 곡의 커스텀 상태가 남지 않도록 공식 곡으로 둔다.
+            bool decided = false;
+            try
             {
-                IsCustomTrackActive = true;
-                if (CustomTrackManager.FindAlbum(track.TrackID) is { } album)
+                PlayAssist.EndPlay(resetSessionPointer: true);
+                // Null-safe: an exception thrown from this prefix would abort GotoPlayScene itself (no song starts).
+                // GetTracks와 같은 비교(대소문자 무시): 업데이트로 카테고리 문자열 대소문자가 바뀌어도 커스텀 곡이 공식 곡으로 새지 않게
+                if (track != null && (string.Equals(track.Category, CUSTOM_CATEGORY_NAME, StringComparison.OrdinalIgnoreCase)
+                                      || (track.TrackID?.StartsWith("CUSTOM_", StringComparison.OrdinalIgnoreCase) ?? false)))
                 {
-                    CustomTrackManager.CurrentSelectedAlbum = album;
-                    CustomMusicSelect.LastCustomTrackId = track.TrackID;
-                    Melon<Core>.Logger.Msg($"[CustomChart] 커스텀 곡 선택: '{album.Title}' - '{album.Artist}' (BMS: {album.BmsPath})");
+                    IsCustomTrackActive = true;
+                    if (CustomTrackManager.FindAlbum(track.TrackID) is { } album)
+                    {
+                        CustomTrackManager.CurrentSelectedAlbum = album;
+                        CustomMusicSelect.LastCustomTrackId = track.TrackID;
+                        Melon<Core>.Logger.Msg($"[CustomChart] 커스텀 곡 선택: '{album.Title}' - '{album.Artist}' (BMS: {album.BmsPath})");
+                    }
+                    else
+                    {
+                        CustomTrackManager.CurrentSelectedAlbum = null;
+                        Melon<Core>.Logger.Msg($"[CustomChart] 기본 1노트 커스텀 곡 선택 ({track.DisplayName})");
+                    }
                 }
                 else
                 {
+                    IsCustomTrackActive = false;
                     CustomTrackManager.CurrentSelectedAlbum = null;
-                    Melon<Core>.Logger.Msg($"[CustomChart] 기본 1노트 커스텀 곡 선택 ({track.DisplayName})");
+                    Melon<Core>.Logger.Msg($"[CustomChart] 일반 곡 선택 ({track?.DisplayName}), 커스텀 모드 꺼짐");
                 }
+                decided = true;
+                ModConfig.ReloadIfChanged();
             }
-            else
+            catch (Exception ex)
             {
-                IsCustomTrackActive = false;
-                CustomTrackManager.CurrentSelectedAlbum = null;
-                Melon<Core>.Logger.Msg($"[CustomChart] 일반 곡 선택 ({track?.DisplayName}), 커스텀 모드 꺼짐");
+                if (!decided)
+                {
+                    IsCustomTrackActive = false;
+                    CustomTrackManager.CurrentSelectedAlbum = null;
+                }
+                Melon<Core>.Logger.Warning($"[CustomChart] 곡 시작 준비 실패(게임 원래 흐름으로): {ex.Message}");
             }
-            ModConfig.ReloadIfChanged();
             // 마라톤 대기열 구성은 부가 기능: 여기서 예외가 새면 GotoPlayScene 원본까지 끊겨 곡이 시작되지 않는다(v2.6.1).
             if (track != null)
             {

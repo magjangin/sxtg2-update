@@ -145,13 +145,17 @@ public static class PlayAssist
     {
         public static void Prefix(JudgeProcessor? __instance)
         {
-            if (__instance == null) return;
-            EnsureSession(__instance);
-            if (ModConfig.AutoPlay && !_autoJudgeApplied)
+            try
             {
-                __instance.IsAutoJudge = true;
-                _autoJudgeApplied = true;
+                if (__instance == null) return;
+                EnsureSession(__instance);
+                if (ModConfig.AutoPlay && !_autoJudgeApplied)
+                {
+                    __instance.IsAutoJudge = true;
+                    _autoJudgeApplied = true;
+                }
             }
+            catch (Exception ex) { Core.WarnOnce(ref _hookErrorLogged, "[PlayAssist] 플레이 보조 훅 실패(게임 판정대로)", ex); }
         }
     }
 
@@ -162,18 +166,22 @@ public static class PlayAssist
     {
         public static void Prefix(JudgeProcessor? __instance, JudgeResult? result)
         {
-            if (__instance == null) return;
-            EnsureSession(__instance);
-            _suppressFlash = false;
-            if (ModConfig.AllPerfect && !ModConfig.AutoPlay && result != null)
+            try
             {
-                // 원래 RedStar(놓침)였거나, 그 노트 레인이 지금 눌려 있지 않으면 불빛만 끈다. 진짜 친 노트는 판정 시점에
-                // 레인이 눌려 있다(SetPressedState는 판정보다 먼저 오고, 게임이 떼기를 DelayReleaseLane으로 늦춤).
-                // AutoPlay는 SetPressedState를 거치지 않으므로 AutoPlay 중에는 불빛을 끄지 않는다.
-                bool miss = result.judgeID == (int)EJudge.RedStar;
-                result.judgeID = 0;
-                _suppressFlash = !__instance.IsAutoJudge && (miss || !IsTickLanePressed(result));
+                if (__instance == null) return;
+                EnsureSession(__instance);
+                _suppressFlash = false;
+                if (ModConfig.AllPerfect && !ModConfig.AutoPlay && result != null)
+                {
+                    // 원래 RedStar(놓침)였거나, 그 노트 레인이 지금 눌려 있지 않으면 불빛만 끈다. 진짜 친 노트는 판정 시점에
+                    // 레인이 눌려 있다(SetPressedState는 판정보다 먼저 오고, 게임이 떼기를 DelayReleaseLane으로 늦춤).
+                    // AutoPlay는 SetPressedState를 거치지 않으므로 AutoPlay 중에는 불빛을 끄지 않는다.
+                    bool miss = result.judgeID == (int)EJudge.RedStar;
+                    result.judgeID = 0;
+                    _suppressFlash = !__instance.IsAutoJudge && (miss || !IsTickLanePressed(result));
+                }
             }
+            catch (Exception ex) { Core.WarnOnce(ref _hookErrorLogged, "[PlayAssist] 플레이 보조 훅 실패(게임 판정대로)", ex); }
         }
 
         public static void Finalizer() => _suppressFlash = false;
@@ -195,6 +203,8 @@ public static class PlayAssist
     // an unpressed long-note tick from JudgeLongTick, a missed head from CheckMissBreak/Missbreak, or any other
     // judgement on a lane that is not held. OnNoteJudged reaches the gear synchronously.
     private static bool _suppressFlash;
+    // 훅 예외는 게임 메서드로 새지 않게 가두고 첫 번만 경고(v2.7.5): 업데이트로 인터롭이 바뀌어도 판정·노트 그리기가 끊기지 않게.
+    private static bool _hookErrorLogged;
 
     // GearObject.PlayNoteEffect -> NoteEffectObject.Play(judge) skips RedStar (no effect entry), so vanilla shows no
     // hit flash for missed ticks. Converted to BlueStar they lit the lane and the gear button as if the key were
@@ -212,9 +222,13 @@ public static class PlayAssist
     {
         public static void Postfix(JudgeProcessor __instance, int lane, bool pressed)
         {
-            EnsureSession(__instance);
-            if (lane >= 0 && lane < LanePressed.Length)
-                LanePressed[lane] = pressed;
+            try
+            {
+                EnsureSession(__instance);
+                if (lane >= 0 && lane < LanePressed.Length)
+                    LanePressed[lane] = pressed;
+            }
+            catch (Exception ex) { Core.WarnOnce(ref _hookErrorLogged, "[PlayAssist] 플레이 보조 훅 실패(게임 판정대로)", ex); }
         }
     }
 
@@ -324,11 +338,15 @@ public static class PlayAssist
     {
         public static void Postfix(GearObject __instance)
         {
-            if (!ModConfig.IsMaxScoreCustom || __instance == null) return;
-            var score = __instance.score;
-            if (score == null || Math.Abs(score.targetNumber - ScoreProcessor.MAX_SCORE) > 0.5f) return;
-            score.targetNumber = MaxScoreTotal;
-            score.StartUpdater(0f, 0f);
+            try
+            {
+                if (!ModConfig.IsMaxScoreCustom || __instance == null) return;
+                var score = __instance.score;
+                if (score == null || Math.Abs(score.targetNumber - ScoreProcessor.MAX_SCORE) > 0.5f) return;
+                score.targetNumber = MaxScoreTotal;
+                score.StartUpdater(0f, 0f);
+            }
+            catch (Exception ex) { Core.WarnOnce(ref _hookErrorLogged, "[PlayAssist] 플레이 보조 훅 실패(게임 판정대로)", ex); }
         }
     }
 
