@@ -2,6 +2,20 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.7.1] - 2026-12-06
+
+> 2차 10회 연속 감사 1회차(11차, 람다 번역 이름 규칙·번역 사전). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 376건, `bodycheck`, `sigcheck`), **실기 미확인**. 상세는 [REVIEW_2026-12-06_2.md](docs/03-development/REVIEW_2026-12-06_2.md) 11장.
+
+### 업데이트 내성 (`Managers/LambdaNames.cs` 신규, `Managers/LambdaTranslator.cs`)
+- 게임 업데이트 뒤 재번역이 기대는 이름 규칙(람다 번호, Interop/Roslyn 접두사, 클로저·상태머신 형식, 코루틴 이름)을 순수 모듈 `LambdaNames`로 옮겨 단위 테스트로 고정.
+- 코루틴 접두사를 앞 `_` 없이 `M_d__`로 주면 `M_d`로 잘라 상태머신을 못 찾던 잠재 버그 수정(4형식 모두 받음). 코루틴 이름 정규식은 메서드별로 한 번만 만듦.
+- 번역 사전 읽기가 `\uXXXX`·`\/`·`\n` 등 표준 JSON 이스케이프를 풂: 사전을 다른 JSON 도구로 다시 저장해도(`<` → `<`) 매 부팅 재번역하지 않음. 쓰기는 제어 문자도 이스케이프.
+- Roslyn 접두사 변환이 메서드 이름 안의 `_b__`까지 바꾸던 것을 첫 하나만.
+
+### 테스트·문서
+- `LambdaNamesTests` 45건 신규 (**331건 → 376건**).
+- [REVIEW_2026-12-06_2.md](docs/03-development/REVIEW_2026-12-06_2.md) 신설(11장), `CODE_STRUCTURE.md`·`AGENTS.md`·`CURRENT_STATUS.md`·`docs/README.md` 현행화.
+
 ## [2.7.0] - 2026-12-06
 
 > 10회 연속 감사 10회차(마지막: 남은 파일·전체 문서·청소). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 331건, `bodycheck`, `sigcheck`), **실기 미확인**. v2.6.1~v2.7.0 10회 감사의 총괄은 [REVIEW_2026-12-06.md](docs/03-development/REVIEW_2026-12-06.md) 맨 끝 "총괄".
