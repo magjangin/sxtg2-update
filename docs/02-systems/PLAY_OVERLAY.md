@@ -52,3 +52,7 @@ Overlay.End()             이번에 안 쓴 풀 객체 숨기기, 그리기 순�
 ## 숨기기
 
 `OnSceneWasLoaded`에서 씬이 `Renewal_Play`가 아니면 `PlayAssist.EndPlay()` → `Overlay.HideAll()`로 풀 객체를 즉시 비활성화하고, 마라톤 결과 배너도 없을 때는 `OnLateUpdate` 초입에서 바로 반환해 비플레이 씬에서 IL2CPP 호출이 일어나지 않습니다. 마라톤 결과 화면에서 Esc로 중단할 때도 `Overlay.HideAll()`을 불러 배너를 즉시 내립니다. 일시정지 메뉴가 열려 있는 동안(`PauseWatch.IsPaused`, `CommonPauseProcessor._pauseTime >= 0`)에도 판정바·키뷰어를 숨겨 메뉴를 가리지 않습니다(`_processorObj` 관리 참조 보관으로 조기 GC 방지).
+
+## 판정바 모양 스프라이트 실패 (v2.7.6)
+
+캡슐·마름모 모양(`JudgmentBarShape`·`JudgmentBarRangeShape` 1·2)은 순수 모듈 `Features/ShapeMask.cs`가 흰색 RGBA 마스크를 만들고(`ShapeMaskTests`), 원시 업로드(`MediaOverrideManager.TextureFromRgba`)로 스프라이트를 만듭니다. 한 크기에서 업로드·`Sprite.Create`가 실패하면 그 크기는 이번 플레이 동안 사각형으로 그리고(`ShapeFailed`, 플레이마다 비움) 다시 시도하지 않습니다. 전에는 실패를 기억하지 않아 매 프레임 모양마다 `w*h*4`바이트(300×24면 28KB) 버퍼를 다시 만들고 업로드를 재시도하며 경고를 남겼고, `Sprite.Create` 예외는 판정바 전체를 그리지 못하게 했습니다.

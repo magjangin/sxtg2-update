@@ -1,6 +1,6 @@
 # 코드 구조
 
-`mod/` 46개 파일, 13,289줄 (2026-12-06 v2.7.5 갱신). 순수 모듈 단위 테스트는 `tests/SixtarGateMod.Tests/`(20개 테스트 파일, 400건; 테스트 스텁 `TestStubs.cs` 포함 `.cs` 21개)에 있습니다. 모듈 관계는 [ARCHITECTURE.md](../00-overview/ARCHITECTURE.md), 훅 목록은 [HOOK_TABLE.md](../02-systems/HOOK_TABLE.md).
+`mod/` 47개 파일, 13,331줄 (2026-12-06 v2.7.6 갱신). 순수 모듈 단위 테스트는 `tests/SixtarGateMod.Tests/`(21개 테스트 파일, 414건; 테스트 스텁 `TestStubs.cs` 포함 `.cs` 22개)에 있습니다. 모듈 관계는 [ARCHITECTURE.md](../00-overview/ARCHITECTURE.md), 훅 목록은 [HOOK_TABLE.md](../02-systems/HOOK_TABLE.md).
 
 | 파일 | 줄 | 역할 |
 | --- | ---: | --- |
@@ -28,8 +28,8 @@
 | `Features/RandomNoteSkin.cs` | 248 | 랜덤 노트 스킨 (지연 `_getNoteRef`·프리팹 값 1회 읽기·빈 캐시 고착 방지, 스폰 훅은 CustomNoteSkin과 공용) |
 | `Managers/IcfScanner.cs` | 221 | 실행 중 ICF 검사: 훅 대상 주소 공유 수(미스캔 `-1`, `_base == IntPtr.Zero` 메모리 스캔 폴백), `[IcfShared]`, 원자적 캐시(불변 로케일) |
 | `Features/CustomMarathon.cs` | 218 | 마라톤 (`Queue.Count == 0` 완료 배너·`Loading` 유지·Pause→Exit·예외 가드 및 상태 복구) |
-| `Features/JudgmentBar.cs` | 216 | 판정바 (인덱스 전진·16개 일괄 정리, `maxMs <= 0` 방어, `-0.0f`·`0.0 ms (FAST)` 정리, `ShapeCache` `Reset` 일괄 정리) |
 | `Loaders/TextDecoder.cs` | 205 | 텍스트 인코딩 판별: BOM(UTF-32 캐시 LE/BE·UTF-8·UTF-16) → 엄격 UTF-8 → 코드 페이지 동시성 캐시(`FileShare.ReadWrite \| Delete`) |
+| `Features/JudgmentBar.cs` | 204 | 판정바 (인덱스 전진·16개 일괄 정리, `maxMs <= 0` 방어, `-0.0f`·`0.0 ms (FAST)` 정리, `ShapeCache` `Reset` 일괄 정리) |
 | `Managers/BuildFingerprint.cs` | 204 | 지문(크기·PE 링크 시각·메타데이터 버전/헤더 해시) 비교·`HasRequiredBinaryKeys`·`SameBuild`, `VerifiedPlayTracker`(`PlayLoading` 예외 추적 포함) 순수 로직 |
 | `Managers/NativeLambdaScan.cs` | 185 | 람다 x64 본문에서 클로저 → 소유자 → 대상 필드 로드를 명령 단위로 레지스터 추적(`DefaultScanBytes=256`, 전방 분기 `i > maxBranchTarget`, 단일 `0xCC` 정지) |
 | `Managers/OfflineSaveStore.cs` | 180 | Steam 미실행 시 Steam Cloud → `UserData\SixtarGateMod.OfflineSave\` 로컬 저장소(이름 펼침·`..` 거부·장치 이름·끝 점·180자 해시, 옛 `OfflineSave\` 읽기 보조, 원자적 쓰기), OS 언어 → Steam 언어 이름 (순수 모듈) |
@@ -47,11 +47,12 @@
 | `Managers/IcfCacheFile.cs` | 74 | `IcfScanner` 결과 캐시 형식(`fingerprint=…`, `0xRVA=개수|이름`): 지문 비교, CRLF·BOM, 깨진 줄·개수 0/-2 이하 버림, 새 훅 대상이면 다시 훑기(`Covers`) (순수 모듈) |
 | `Managers/ModLog.cs` | 67 | 작업 스레드 로그 버퍼 (`DebugLog=0` 시 메인 로거 생략, `RunCaptured` 예외 보존) |
 | `Managers/SteamManifest.cs` | 65 | Steam `appmanifest` 읽기: `buildid`(정확한 키·대소문자 무시), 업데이트 대기(`TargetBuildID` 불일치·`StateFlags` 업데이트 필요 비트), 끝 구분자 무시한 `steamapps` 경로 (순수 모듈) |
+| `Features/ShapeMask.cs` | 54 | 판정바 모양 마스크(캡슐·마름모, 흰색 RGBA·0.5px 안티에일리어싱), 모양 여부 판정 (순수 모듈) |
 | `Managers/ScoreMath.cs` | 51 | `MaxScore` 범위 맞춤(`< 1` 기본값 정규화, `double` 오버로드) 및 int 포화 점수 환산 |
 | `Managers/AudioMath.cs` | 34 | 커스텀 음원 스트림 위치 계산: `Play` 시작 비율 → ms(끝 1ms 앞까지), `Resume(time)` 이동 ms(유한성·범위) (순수 모듈) |
 | `Models/CustomAlbumInfo.cs` | 34 | 앨범 정보 |
 
-## 순수 모듈 테스트 (`tests/SixtarGateMod.Tests/`, 400건)
+## 순수 모듈 테스트 (`tests/SixtarGateMod.Tests/`, 414건)
 
 | 파일 | 건수 | 대상 |
 | --- | ---: | --- |
@@ -63,6 +64,7 @@
 | `ModConfigParserTests.cs` | 28 | `ModConfigParser` 불리언/정수/실수 경고·색상 정규화·단일 줄 적용·v7~v14 대소문자 무시 마이그레이션·챌린지 별칭 초기화·줄 끝 주석(`#`/`//`, 색 `#` 보존, 초기화 시 메모 유지) |
 | `X64DecoderTests.cs` | 36 | `X64Decoder` ICF 빈/상수 스텁 판정(`IsTrivialStub` 인식 12·거부 8)·`MovLoad64`·`0F 38`/`0F 3A`/`F3 0F 7E`·고바이트 `AH..BH`·`blsr`/`mulx`·`REX.W`+`0x66`·`cdqe`/`cdq`/`leave`/`xchg`·`cmov`/`movzx`/`cmpxchg`·잘못된 VEX 거부 |
 | `IcfCacheFileTests.cs` | 14 | `IcfCacheFile` 왕복·RVA 정렬·이름 줄바꿈, 다른 지문·빈 파일 거부, CRLF·BOM, 깨진 줄 7종 버림, 새 훅 대상 감지 |
+| `ShapeMaskTests.cs` | 14 | `ShapeMask` 모양 아님(0·모르는 값·2px 미만) null, 버퍼 크기·흰색, 가운데 불투명·모서리 투명, 캡슐 곧은 부분, 좌우·상하 대칭 |
 | `BuildFingerprintTests.cs` | 13 | `BuildFingerprint` 지문 비교·`HasRequiredBinaryKeys`·왕복·PE 타임스탬프·메타데이터 헤더·`loaderVersion`·`VerifiedPlayTracker`(`PlayLoading` 포함) |
 | `NativeLambdaScanTests.cs` | 11 | `NativeLambdaScan` 레지스터 추적·`call`/`xor`/`lea`/즉값 위장/`disp32`·전방 분기 `ret` 통과(`i > maxBranchTarget`)·단일/이중 `int3`·느슨 모드 |
 | `ScoreMathTests.cs` | 11 | `ScoreMath` `MaxScore` 범위 맞춤(`< 1` 정규화), `double` 정밀도, 상한에서 넘침 없음, 게임과 같은 내림, `NaN`/`Infinity` `0` 가드 |
