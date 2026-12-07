@@ -6,6 +6,9 @@ namespace SixtarGateMod.Managers;
 internal static class ModLog
 {
     public static readonly ConcurrentQueue<string> RecordedErrors = new();
+    public static readonly ConcurrentQueue<string> RecordedWarnings = new();
 
     public static void Error(string message) => RecordedErrors.Enqueue(message);
+    public static void Warning(string message) => RecordedWarnings.Enqueue(message);
+    public static void Debug(string message) { }
 }
