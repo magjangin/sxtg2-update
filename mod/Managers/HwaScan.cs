@@ -1,0 +1,252 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Threading.Tasks;
+using SixtarGateMod.Loaders;
+using SixtarGateMod.Models;
+
+namespace SixtarGateMod.Managers;
+
+/// <summary>
+/// hwa 폴더 스캔의 순수 부분: 곡 폴더 열거, 곡 정보·BMS 머리 해석, 미디어 파일 고르기, 곡 ID 충돌 번호, 바뀌지 않은 폴더 재사용.
+/// Unity·IL2CPP를 부르지 않아 작업 스레드에서 돌고 단위 테스트(<c>HwaScanTests</c>)로 시험한다(v2.8.5에 <see cref="CustomTrackManager"/>에서
+/// 떼어 냄 — 전에는 게임 형식과 같은 파일에 있어 스캔 규칙에 테스트가 하나도 없었다). 결과 교체·로그 출력은 <see cref="CustomTrackManager"/>가 한다.
+/// </summary>
+public static class HwaScan
+{
+    public static readonly string[] BmsExtensions = { ".bms", ".bme", ".bml" };
+    public static readonly string[] AudioExtensions = { ".ogg", ".mp3", ".wav" };
+    public static readonly string[] VideoExtensions = { ".mp4" };
+    public static readonly string[] ImageExtensions = { ".png", ".jpg", ".jpeg" };
+
+    /// <summary>곡 폴더 하나의 재사용 기록: 그 폴더의 파일 지문, 충돌 번호 붙이기 전 곡 ID, 앨범.</summary>
+    public readonly record struct CacheEntry(long Stamp, string BaseId, CustomAlbumInfo Album);
+
+    public sealed class Result
+    {
+        /// <summary>폴더 이름 순(루트 먼저). 같은 곡 ID는 뒤의 것에 <c>_2</c>, <c>_3</c>…</summary>
+        public List<CustomAlbumInfo> Albums { get; } = new();
+        public Dictionary<string, CustomAlbumInfo> ById { get; } = new(StringComparer.OrdinalIgnoreCase);
+        /// <summary>다음 스캔에 넘길 재사용 기록(폴더 전체 경로 → 기록).</summary>
+        public Dictionary<string, CacheEntry> Cache { get; } = new(StringComparer.OrdinalIgnoreCase);
+        /// <summary><see cref="HwaStamp.Compute"/>와 같은 공식의 전체 지문(변경 확인용).</summary>
+        public long Stamp { get; internal set; }
+        /// <summary>지문이 같아 다시 읽지 않은 곡 수.</summary>
+        public int Reused { get; internal set; }
+    }
+
+    /// <summary>
+    /// <paramref name="hwaFolder"/>(루트도 곡 폴더 하나로 쓰임)와 직계 하위 폴더를 훑는다. <paramref name="previous"/>에 지문이 같은
+    /// 폴더가 있으면 곡 정보·BMS를 다시 읽지 않는다. 폴더가 없으면 빈 결과, 하위 폴더 열거 자체가 실패하면 null(이전 결과 유지).
+    /// </summary>
+    public static Result? Scan(string hwaFolder, IReadOnlyDictionary<string, CacheEntry>? previous)
+    {
+        var result = new Result();
+        if (!Directory.Exists(hwaFolder)) return result;
+
+        var root = new DirectoryInfo(hwaFolder);
+        DirectoryInfo[] subDirs;
+        try
+        {
+            subDirs = HwaStamp.SortedSubDirs(root);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            ModLog.Warning($"{LogPrefix} hwa 하위 폴더 열거 실패: {ex.Message}");
+            return null;
+        }
+        var albumFolders = new List<DirectoryInfo>(1 + subDirs.Length) { root };
+        albumFolders.AddRange(subDirs);
+
+        var slots = new SlotResult[albumFolders.Count];
+        if (albumFolders.Count >= 4)
+            Parallel.For(0, albumFolders.Count, di => slots[di] = ReadFolderSlot(albumFolders[di], previous));
+        else
+        {
+            for (int di = 0; di < albumFolders.Count; di++)
+                slots[di] = ReadFolderSlot(albumFolders[di], previous);
+        }
+
+        // 단일 순회에서 HwaStamp.Compute와 같은 공식으로 전체 지문을 함께 계산해 중복 디렉터리 열거를 없앤다.
+        long totalStamp = 0;
+        for (int di = 0; di < slots.Length; di++)
+        {
+            var slot = slots[di];
+            string folder = albumFolders[di].FullName;
+            totalStamp = di == 0 ? HwaStamp.Begin(slot.Stamp, subDirs.Length) : HwaStamp.AddFolder(totalStamp, albumFolders[di].Name, slot.Stamp);
+
+            if (slot.ErrorMessage != null)
+            {
+                ModLog.Warning($"{LogPrefix} 곡 폴더 로드 실패 '{Path.GetFileName(folder)}': {slot.ErrorMessage}");
+                continue;
+            }
+            if (slot.Album == null)
+                continue;
+
+            var album = slot.Album;
+            string baseId = slot.BaseId!;
+            if (slot.Reused)
+            {
+                album.TrackId = baseId; // 충돌 번호는 아래에서 이번 스캔 순서로 다시 붙인다
+                result.Reused++;
+            }
+            result.Cache[folder] = new CacheEntry(slot.Stamp, baseId, album);
+            // "A B" and "A_B" folders map to the same ID; keep both by numbering the later one.
+            if (result.ById.ContainsKey(album.TrackId))
+            {
+                int n = 2;
+                while (result.ById.ContainsKey($"{baseId}_{n}")) n++;
+                album.TrackId = $"{baseId}_{n}";
+                ModLog.Warning($"{LogPrefix} 곡 ID '{baseId}'가 겹쳐 '{Path.GetFileName(folder)}'는 '{album.TrackId}'로 등록");
+            }
+            result.Albums.Add(album);
+            result.ById[album.TrackId] = album;
+            ModLog.Debug($"{LogPrefix} 커스텀 곡 로드: '{album.Title}' - '{album.Artist}' (BPM: {album.Bpm}, 노트 길이: {album.Duration:F1}초, 자켓: {album.JacketPath}, BGA: {album.BgaPath}, 음원: {album.BgmPath}, 프리뷰: {album.PreviewPath})");
+        }
+        result.Stamp = totalStamp;
+        return result;
+    }
+
+    private readonly record struct SlotResult(long Stamp, CustomAlbumInfo? Album, string? BaseId, bool Reused, string? ErrorMessage);
+
+    private static SlotResult ReadFolderSlot(DirectoryInfo dir, IReadOnlyDictionary<string, CacheEntry>? previous)
+    {
+        // 폴더당 1회만 디렉터리를 읽고 정렬된 파일 목록을 메모리에서 재사용(곡 정보·차트·미디어 탐색·폴더 지문 공용).
+        FileInfo[] infos = GetSortedFiles(dir);
+        long stamp = HwaStamp.FoldFiles(infos);
+
+        string[] files = new string[infos.Length];
+        for (int i = 0; i < infos.Length; i++) files[i] = infos[i].FullName;
+        string? bmsFile = FindFirstByExtension(files, BmsExtensions);
+        if (string.IsNullOrEmpty(bmsFile))
+            return new SlotResult(stamp, null, null, false, null);
+
+        try
+        {
+            if (previous != null && previous.TryGetValue(dir.FullName, out var hit) && hit.Stamp == stamp)
+                return new SlotResult(stamp, hit.Album, hit.BaseId, true, null);
+
+            var album = BuildAlbumInfo(dir.FullName, bmsFile!, files);
+            album.JacketStamp = StampOf(infos, album.JacketPath);
+            return new SlotResult(stamp, album, album.TrackId, false, null);
+        }
+        catch (Exception ex)
+        {
+            return new SlotResult(stamp, null, null, false, ex.Message);
+        }
+    }
+
+    private const string LogPrefix = "[CustomTrackManager]";
+
+    /// <summary>폴더 이름으로 만든 곡 ID(<c>CUSTOM_</c> + 대문자, 공백은 <c>_</c>). 게임 저장 기록(즐겨찾기 등)의 키라 바꾸지 않는다.</summary>
+    public static string TrackIdFor(string folderName) => "CUSTOM_" + folderName.ToUpperInvariant().Replace(" ", "_");
+
+    public static CustomAlbumInfo BuildAlbumInfo(string folder, string bmsFile, string[] files)
+    {
+        string albumName = Path.GetFileName(folder);
+        var album = new CustomAlbumInfo
+        {
+            TrackId = TrackIdFor(albumName),
+            AlbumFolder = folder,
+            BmsPath = bmsFile,
+            Title = TrackInfoParser.NormalizeMetadataText(albumName),
+            Artist = "Custom Artist"
+        };
+
+        // 1. Parse trackinfo.txt / info.txt
+        var info = TrackInfoParser.ParseTrackInfo(folder, Path.GetFileNameWithoutExtension(bmsFile), files);
+        if (!string.IsNullOrEmpty(info.Title))
+            album.Title = info.Title;
+        if (!string.IsNullOrEmpty(info.Artist))
+            album.Artist = info.Artist;
+        if (info.Difficulties != null && info.Difficulties.Count > 0)
+            album.Difficulties = new List<int>(info.Difficulties);
+
+        // 2. Parse BMS headers for BPM & Duration (and fallback Title/Artist)
+        var bmsResult = BmsParser.ParseBmsFile(bmsFile);
+        if (bmsResult != null)
+        {
+            if (bmsResult.BaseBpm > 0)
+                album.Bpm = bmsResult.BaseBpm;
+            if (bmsResult.MaxTime > 0)
+                album.Duration = bmsResult.MaxTime + 3.0f; // buffer 3s
+            // info.txt wins even when its title equals the folder name; sxtg2 charts usually carry "#TITLE test".
+            if (string.IsNullOrEmpty(info.Title) && !string.IsNullOrEmpty(bmsResult.Title))
+                album.Title = bmsResult.Title;
+            if (string.IsNullOrEmpty(info.Artist) && !string.IsNullOrEmpty(bmsResult.Artist))
+                album.Artist = bmsResult.Artist;
+        }
+
+        // 3. Resolve Media files from preloaded folder file list (demo.*는 프리뷰 전용이므로 본곡 폴백에서 제외)
+        string? demoPreview = FindNamedFile(files, "demo", AudioExtensions);
+        album.BgmPath = FindNamedFile(files, "music", AudioExtensions)
+            ?? FindFirstByExtension(files, AudioExtensions, excludedNameWithoutExt: "demo");
+        album.PreviewPath = demoPreview ?? album.BgmPath;
+        album.BgaPath = FindNamedFile(files, "bg", VideoExtensions)
+            ?? FindNamedFile(files, "video", VideoExtensions)
+            ?? FindFirstByExtension(files, VideoExtensions);
+        album.JacketPath = FindNamedFile(files, "thumbnail", ImageExtensions)
+            ?? FindNamedFile(files, "thumb", ImageExtensions)
+            ?? FindNamedFile(files, "jacket", ImageExtensions)
+            ?? FindFirstByExtension(files, ImageExtensions);
+
+        return album;
+    }
+
+    private static string StampOf(FileInfo[] infos, string? path)
+    {
+        if (path == null) return "";
+        foreach (var f in infos)
+            if (string.Equals(f.FullName, path, StringComparison.OrdinalIgnoreCase))
+                return $"{f.Length}:{f.LastWriteTimeUtc.Ticks}";
+        return "";
+    }
+
+    private static FileInfo[] GetSortedFiles(DirectoryInfo dir)
+    {
+        try
+        {
+            // 열거 결과의 FileInfo가 크기·수정 시각을 이미 들고 있어 폴더·자켓 지문에 파일별 stat이 따로 들지 않는다.
+            FileInfo[] files = dir.GetFiles("*", SearchOption.TopDirectoryOnly);
+            // Directory order is only alphabetical on NTFS (exFAT/FAT32 return creation order): sort once here.
+            Array.Sort(files, (a, b) => StringComparer.OrdinalIgnoreCase.Compare(a.FullName, b.FullName));
+            return files;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            ModLog.Warning($"{LogPrefix} 폴더 읽기 실패 '{dir.Name}': {ex.Message}");
+            return Array.Empty<FileInfo>();
+        }
+    }
+
+    public static string? FindNamedFile(string[] files, string baseName, string[] extensions)
+    {
+        foreach (var ext in extensions)
+        {
+            string targetName = baseName + ext;
+            foreach (var file in files)
+            {
+                if (string.Equals(Path.GetFileName(file), targetName, StringComparison.OrdinalIgnoreCase))
+                    return file;
+            }
+        }
+        return null;
+    }
+
+    public static string? FindFirstByExtension(string[] files, string[] extensions, string? excludedNameWithoutExt = null)
+    {
+        foreach (var ext in extensions)
+        {
+            foreach (var file in files)
+            {
+                // Exact extension match only (Windows "*.bms" wildcards also match ".bmson").
+                if (!string.Equals(Path.GetExtension(file), ext, StringComparison.OrdinalIgnoreCase)) continue;
+                if (excludedNameWithoutExt != null &&
+                    string.Equals(Path.GetFileNameWithoutExtension(file), excludedNameWithoutExt, StringComparison.OrdinalIgnoreCase))
+                    continue;
+                return file;
+            }
+        }
+        return null;
+    }
+}

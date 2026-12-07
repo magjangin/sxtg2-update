@@ -35,6 +35,8 @@
     <Compile Include="..\..\mod\Features\KeyLabel.cs" Link="Features\KeyLabel.cs" />
     <Compile Include="..\..\mod\Features\ShapeMask.cs" Link="Features\ShapeMask.cs" />
     <Compile Include="..\..\mod\Managers\HwaStamp.cs" Link="Managers\HwaStamp.cs" />
+    <Compile Include="..\..\mod\Managers\HwaScan.cs" Link="Managers\HwaScan.cs" />
+    <Compile Include="..\..\mod\Models\CustomAlbumInfo.cs" Link="Models\CustomAlbumInfo.cs" />
     <Compile Include="..\..\mod\Managers\OfflineSaveStore.cs" Link="Managers\OfflineSaveStore.cs" />
     <Compile Include="..\..\mod\Managers\SteamManifest.cs" Link="Managers\SteamManifest.cs" />
     <Compile Include="..\..\mod\Managers\LambdaNames.cs" Link="Managers\LambdaNames.cs" />
