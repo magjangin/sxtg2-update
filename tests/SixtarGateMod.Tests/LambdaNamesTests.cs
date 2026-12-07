@@ -85,4 +85,16 @@ public class LambdaNamesTests
     [InlineData("end\\", "end\\")]
     public void UnescapeJson_HandlesStandardEscapes(string escaped, string expected)
         => Assert.Equal(expected, LambdaNames.UnescapeJson(escaped));
+
+    [Fact]
+    public void NullOrEmptyInputs_DoNotThrow()
+    {
+        Assert.False(LambdaNames.MatchesPrefix(null, "_M_b__"));
+        Assert.False(LambdaNames.MatchesPrefix("_M_b__0", null));
+        Assert.False(LambdaNames.IsClosureTypeName(null));
+        Assert.False(LambdaNames.IsStateMachineTypeName(null));
+        Assert.Null(LambdaNames.StateMachineOrdinal(null, "_M_d__"));
+        Assert.Null(LambdaNames.StateMachineOrdinal("_M_d__0", null));
+        Assert.Equal("", LambdaNames.UnescapeJson(null));
+    }
 }

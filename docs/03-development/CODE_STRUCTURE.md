@@ -1,11 +1,11 @@
 # 코드 구조
 
-`mod/` 49개 파일, 13,709줄 (2026-12-07 v2.8.7 갱신). 순수 모듈 단위 테스트는 `tests/SixtarGateMod.Tests/`(24개 테스트 파일, 466건; 테스트 스텁 `TestStubs.cs` 포함 `.cs` 25개)에 있습니다. 모듈 관계는 [ARCHITECTURE.md](../00-overview/ARCHITECTURE.md), 훅 목록은 [HOOK_TABLE.md](../02-systems/HOOK_TABLE.md).
+`mod/` 49개 파일, 13,720줄 (2026-12-07 v2.8.8 갱신). 순수 모듈 단위 테스트는 `tests/SixtarGateMod.Tests/`(24개 테스트 파일, 468건; 테스트 스텁 `TestStubs.cs` 포함 `.cs` 25개)에 있습니다. 모듈 관계는 [ARCHITECTURE.md](../00-overview/ARCHITECTURE.md), 훅 목록은 [HOOK_TABLE.md](../02-systems/HOOK_TABLE.md).
 
 | 파일 | 줄 | 역할 |
 | --- | ---: | --- |
 | `Features/OfflineBypass.cs` | 1245 | 완전 오프라인·서버 종료 우회 (리뉴얼 BACKND 45개 + Steam/FSForSteam 7개 + 레거시 24개, 총 76개 훅, Travel 랭킹 `[CriticalPatch]`, Steam Cloud 4종은 `OfflineSaveStore` 위임·`AsSpan` 일괄 복사, 언어는 OS UI 언어, 세션 커넥터 조회 격리) |
-| `Managers/LambdaTranslator.cs` | 1089 | 이중래퍼 람다 번역가: 통합 지문 캐시 직행(RVA 대조) + 후보 수집·거르기 + 기계어 대조(`SafeReadableBytes` 검증·`RtlLookupFunctionEntry`·`UnverifiedCount` 추적) |
+| `Managers/LambdaTranslator.cs` | 1094 | 이중래퍼 람다 번역가: 통합 지문 캐시 직행(RVA 대조) + 후보 수집·거르기 + 기계어 대조(`SafeReadableBytes` 검증·`RtlLookupFunctionEntry`·`UnverifiedCount` 추적) |
 | `Core.cs` | 859 | 진입점. `DebugLog`(`[InterpolatedStringHandler]`), CUSTOM 탭(`GetTracks` 가드), 플레이 진입(`ModConfig.ReloadIfChanged`), 차트 주입, 씬 복귀·Retry 상태 정리, `OnLateUpdate` 모듈별 격리·`KeyViewer` 선행 그리기, 마라톤·1노트 대체 해석 예외 격리, 씬 로드 단계별 격리(`RunSceneStep`)·`bool` Prefix `try` |
 | `Managers/PatchResilience.cs` | 853 | 업데이트 내성: 패치 찾기 `IsDefined`·패치별 준비 격리(게임 형식이 없어져도 나머지 적용), `SameNameMethods`/`InstanceDeclared`, `IsApplied`, `BaseType` 체인 순회, `PatchPreflight` → `PatchSignatureCheck` → `IcfScanner` → `Harmony`, ICF/스텁 가드, 캐시된 Expression 접근자·복제기 |
 | `Managers/UpdateGuard.cs` | 452 | Steam 빌드 확인(크기+PE `TimeDateStamp`, 매니페스트를 못 읽으면 바이너리로 판별), `HasRequiredBinaryKeys` 신뢰 지문 비교, `Il2CppDataDirectory` 우선 탐색, 패치 점검 요약 한 줄, Unity 예외 포워딩 |
@@ -29,14 +29,14 @@
 | `Features/RandomNoteSkin.cs` | 248 | 랜덤 노트 스킨 (지연 `_getNoteRef`·프리팹 값 1회 읽기·빈 캐시 고착 방지, 스폰 훅은 CustomNoteSkin과 공용) |
 | `Managers/OfflineSaveStore.cs` | 225 | Steam 미실행 시 Steam Cloud → `UserData\SixtarGateMod.OfflineSave\` 로컬 저장소(이름 펼침·`..` 거부·장치 이름·끝 점·180자 해시, 옛 `OfflineSave\` 읽기 보조, 원자적 쓰기·같은 내용이면 쓰기 생략), OS 언어 → Steam 언어 이름 (순수 모듈) |
 | `Features/CustomMarathon.cs` | 224 | 마라톤 (`Queue.Count == 0` 완료 배너·`Loading` 유지·Pause→Exit·예외 가드, 중단 정리는 `Abort()` 하나) |
-| `Managers/IcfScanner.cs` | 221 | 실행 중 ICF 검사: 훅 대상 주소 공유 수(미스캔 `-1`, `_base == IntPtr.Zero` 메모리 스캔 폴백), `[IcfShared]`, 원자적 캐시(불변 로케일) |
+| `Managers/IcfScanner.cs` | 223 | 실행 중 ICF 검사: 훅 대상 주소 공유 수(미스캔 `-1`, `_base == IntPtr.Zero` 메모리 스캔 폴백), `[IcfShared]`, 원자적 캐시(불변 로케일) |
 | `Loaders/TextDecoder.cs` | 205 | 텍스트 인코딩 판별: BOM(UTF-32 캐시 LE/BE·UTF-8·UTF-16) → 엄격 UTF-8 → 코드 페이지 동시성 캐시(`FileShare.ReadWrite \| Delete`) |
 | `Features/JudgmentBar.cs` | 205 | 판정바 (인덱스 전진·16개 일괄 정리, `maxMs <= 0` 방어, `-0.0f`·`0.0 ms (FAST)` 정리, `ShapeCache` `Reset` 일괄 정리) |
 | `Managers/BuildFingerprint.cs` | 204 | 지문(크기·PE 링크 시각·메타데이터 버전/헤더 해시) 비교·`HasRequiredBinaryKeys`·`SameBuild`, `VerifiedPlayTracker`(`PlayLoading` 예외 추적 포함) 순수 로직 |
 | `Managers/NativeLambdaScan.cs` | 185 | 람다 x64 본문에서 클로저 → 소유자 → 대상 필드 로드를 명령 단위로 레지스터 추적(`DefaultScanBytes=256`, 전방 분기 `i > maxBranchTarget`, 단일 `0xCC` 정지) |
 | `Loaders/TrackInfoParser.cs` | 172 | info.txt / trackinfo.txt (한/영/중/일 키, `LevelKeys` 우선순위, 첫 값 채택), `NormalizeMetadataText` Fast-Path(`:`/`-` 예외) |
 | `Features/CustomBga.cs` | 172 | 인게임 BGA URL 오버라이드 (`BackgroundUIProcessor` 초기화·콜백·예외 가드·`bgaPlayer` 캐시·`VideoSource.Url` 확인 후 PlayBGA/PauseBGA/IsVideoPlayable 대체) |
-| `Managers/LambdaNames.cs` | 142 | 람다·클로저·코루틴 상태머신 이름 규칙(람다 번호, Interop/Roslyn 접두사, `M_d__`까지 받는 코루틴 이름, 메서드별 정규식 캐시)과 번역 사전 JSON 이스케이프(`\uXXXX`·제어 문자) (순수 모듈) |
+| `Managers/LambdaNames.cs` | 146 | 람다·클로저·코루틴 상태머신 이름 규칙(람다 번호, Interop/Roslyn 접두사, `M_d__`까지 받는 코루틴 이름, 메서드별 정규식 캐시)과 번역 사전 JSON 이스케이프(`\uXXXX`·제어 문자) (순수 모듈) |
 | `Features/KeyViewer.cs` | 139 | 키뷰어 (`InputListenerForUnityNewInputSystem` 우선, `SixtarInputAction` `NoInlining` 격리, `ResetBindings` `Array.Clear`) |
 | `Features/PauseWatch.cs` | 139 | 일시정지 상태 추적(`_pauseTime`, `_processorObj` 관리 참조 + `CommonPauseProcessor.IsPaused` 폴백)으로 오버레이 숨김, `PlayStyle` 동기화 (5개 훅) |
 | `Features/KeyLabel.cs` | 111 | 키뷰어 키 이름 축약: 긴/짧은 표시 이름(`Left Shift`/`LShift`) 모두, 넘패드 `N4`/`NENT`, 마우스 `LMB`, 문자 요소 단위 4글자 자르기 (순수 모듈) |
@@ -54,11 +54,11 @@
 | `Managers/ScoreMath.cs` | 51 | `MaxScore` 범위 맞춤(`< 1` 기본값 정규화, `double` 오버로드) 및 int 포화 점수 환산 |
 | `Models/CustomAlbumInfo.cs` | 34 | 앨범 정보 |
 
-## 순수 모듈 테스트 (`tests/SixtarGateMod.Tests/`, 466건)
+## 순수 모듈 테스트 (`tests/SixtarGateMod.Tests/`, 468건)
 
 | 파일 | 건수 | 대상 |
 | --- | ---: | --- |
-| `LambdaNamesTests.cs` | 45 | `LambdaNames` 람다 번호·Interop/Roslyn 접두사·클로저/상태머신 형식 판정, 코루틴 접두사 4형식(`M_d__` 포함)·정확한 이름만, JSON 이스케이프 왕복·`\u003C`·잘린 `\u` |
+| `LambdaNamesTests.cs` | 46 | `LambdaNames` 람다 번호·Interop/Roslyn 접두사·클로저/상태머신 형식 판정, 코루틴 접두사 4형식(`M_d__` 포함)·정확한 이름만, JSON 이스케이프 왕복·`\u003C`·잘린 `\u` |
 | `PatchSignatureCheckTests.cs` | 26 | `PatchSignatureCheck` 정상 통과·인자/값/구조체/포인터 변경·위치 인자(`__0`)·`__instance`/`__result`(`CompareResult`, 열거형 반환을 같은 크기 정수로)·정확 `FieldInfo`+`___0`·인덱서·`PickOverload`·`PickChangedSignature`·`SameNameMethods` |
 | `PngDecoderTests.cs` | 26 | `PngDecoder` 필터 1·2·3·4·팔레트+tRNS(길이 가드)·16비트(0/2/4/6, `bpp` 8바이트 Sub)·1/2/4비트 회색조·팔레트·규격 밖 깊이 조합 거부·박스 축소(가로/세로)·null 입력·`IHDR`/`PLTE`/`MaxPixels`/손상 zlib |
 | `BmsParserTests.cs` | 20 | `BmsParser` BPM·`#BPM0xx`·0/극소·위치 0 BPM·변속·변박(상한 1000)·네이티브 `03`/`05` WAV 키·3자리 차트 2자리 BPM·롱노트·`Span` |
@@ -69,7 +69,7 @@
 | `ShapeMaskTests.cs` | 14 | `ShapeMask` 모양 아님(0·모르는 값·2px 미만) null, 버퍼 크기·흰색, 가운데 불투명·모서리 투명, 캡슐 곧은 부분, 좌우·상하 대칭 |
 | `NoteCoverMathTests.cs` | 11 | `NoteCoverMath` `Hidden` 경계/소프트니스, `FadeIn`/`FadeOut`, 길이 `0`/음수/`NaN` 무오염 |
 | `BuildFingerprintTests.cs` | 13 | `BuildFingerprint` 지문 비교·`HasRequiredBinaryKeys`·왕복·PE 타임스탬프·메타데이터 헤더·`loaderVersion`·`VerifiedPlayTracker`(`PlayLoading` 포함) |
-| `NativeLambdaScanTests.cs` | 11 | `NativeLambdaScan` 레지스터 추적·`call`/`xor`/`lea`/즉값 위장/`disp32`·전방 분기 `ret` 통과(`i > maxBranchTarget`)·단일/이중 `int3`·느슨 모드 |
+| `NativeLambdaScanTests.cs` | 12 | `NativeLambdaScan` 레지스터 추적·`call`/`xor`/`lea`/즉값 위장/`disp32`·전방 분기 `ret` 통과(`i > maxBranchTarget`)·단일/이중 `int3`·느슨 모드 |
 | `ScoreMathTests.cs` | 11 | `ScoreMath` `MaxScore` 범위 맞춤(`< 1` 정규화), `double` 정밀도, 상한에서 넘침 없음, 게임과 같은 내림, `NaN`/`Infinity` `0` 가드 |
 | `AudioMathTests.cs` | 24 | `AudioMath` `Play` 시작 비율 → ms(0 이하·NaN·1 이상·길이 0·uint 끝 근처), `Resume(time)` 이동 ms(음수·길이 초과·길이 모름·비유한 거부) |
 | `KeyLabelTests.cs` | 30 | `KeyLabel` 이름 있는 키(긴/짧은 형식)·넘패드 구분(`Num Lock` 제외)·빈 값·첫 바인딩·서로게이트 쌍 보존 자르기 |

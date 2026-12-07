@@ -24,8 +24,9 @@ public static class LambdaNames
     }
 
     /// <summary>Il2CppInterop 이름(<c>_M_b__</c>)과 원래 이름(<c>&lt;M&gt;b__</c>) 둘 다 받는다.</summary>
-    public static bool MatchesPrefix(string name, string methodPrefix)
+    public static bool MatchesPrefix(string? name, string? methodPrefix)
     {
+        if (string.IsNullOrEmpty(name) || string.IsNullOrEmpty(methodPrefix)) return false;
         if (name.StartsWith(methodPrefix, StringComparison.Ordinal)) return true;
         if (!methodPrefix.StartsWith("_", StringComparison.Ordinal)) return false;
         int b = methodPrefix.IndexOf("_b__", 1, StringComparison.Ordinal);
@@ -36,12 +37,13 @@ public static class LambdaNames
     }
 
     /// <summary>클로저 형식(<c>&lt;&gt;c</c>, <c>&lt;&gt;c__DisplayClass…</c>, Interop 이름은 <c>__c…</c>)인지.</summary>
-    public static bool IsClosureTypeName(string name)
-        => name.StartsWith("__c", StringComparison.Ordinal) || name.StartsWith("<>c", StringComparison.Ordinal);
+    public static bool IsClosureTypeName(string? name)
+        => !string.IsNullOrEmpty(name) &&
+           (name.StartsWith("__c", StringComparison.Ordinal) || name.StartsWith("<>c", StringComparison.Ordinal));
 
     /// <summary>코루틴·비동기 상태머신 형식(<c>_M_d__N</c>, <c>&lt;M&gt;d__N</c>)인지.</summary>
-    public static bool IsStateMachineTypeName(string name)
-        => !IsClosureTypeName(name) &&
+    public static bool IsStateMachineTypeName(string? name)
+        => !string.IsNullOrEmpty(name) && !IsClosureTypeName(name) &&
            (name.Contains("_d__", StringComparison.Ordinal) || name.Contains(">d__", StringComparison.Ordinal));
 
     /// <summary>
@@ -67,8 +69,9 @@ public static class LambdaNames
     /// 이름이 정확히 "접두사 + 번호"인 상태머신의 번호(예: <c>_WaitUpdateCheck_d__6</c> → 6). 아니면 null.
     /// 정규식은 메서드 이름마다 한 번만 만든다.
     /// </summary>
-    public static int? StateMachineOrdinal(string typeName, string coroutinePrefix)
+    public static int? StateMachineOrdinal(string? typeName, string? coroutinePrefix)
     {
+        if (string.IsNullOrEmpty(typeName) || string.IsNullOrEmpty(coroutinePrefix)) return null;
         string core = CoroutineCore(coroutinePrefix);
         if (core.Length == 0) return null;
         Regex rx;
@@ -112,8 +115,9 @@ public static class LambdaNames
     /// 사전 파일을 다른 JSON 도구로 다시 저장하면 <c>&lt;</c>가 <c><</c>로 바뀌어(System.Text.Json 기본값)
     /// 전에는 항목 이름이 어긋나 매 부팅 재번역했다. 모르는 이스케이프는 그대로 둔다.
     /// </summary>
-    public static string UnescapeJson(string s)
+    public static string UnescapeJson(string? s)
     {
+        if (string.IsNullOrEmpty(s)) return "";
         int bs = s.IndexOf('\\');
         if (bs < 0) return s;
         var sb = new StringBuilder(s.Length);
