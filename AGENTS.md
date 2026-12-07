@@ -44,7 +44,7 @@
   dotnet build mod/SixtarGateMod.csproj
   ```
   - 빌드 후 `$(GameDir)\Mods\`가 있으면 `SixtarGateMod.dll`을 자동 복사함(게임 실행 중 잠겨 있으면 경고만 출력). 복사 생략 시 `-p:SkipDeploy=true`.
-- **순수 모듈 단위 테스트 (게임 DLL 불필요, 22개 테스트 파일 426건, GitHub Actions CI `ubuntu-latest` .NET 8 Release 연동, CI는 이어서 `tools/bodycheck`·`dumpdiff`·`lambdascan` 빌드도 실행):**
+- **순수 모듈 단위 테스트 (게임 DLL 불필요, 22개 테스트 파일 426건, GitHub Actions CI `ubuntu-latest` .NET 8 Release 연동, CI는 이어서 `tools/bodycheck`·`dumpdiff`·`lambdascan` 빌드도 실행, MelonLoader와 같은 **세계화 고정 모드**(`InvariantGlobalization`)로 실행 — 게임 안에서 `CultureInfo.Current*`는 늘 고정 문화권(v2.7.8)):**
   ```powershell
   dotnet test tests/SixtarGateMod.Tests/SixtarGateMod.Tests.csproj
   ```
@@ -57,12 +57,13 @@
   ```powershell
   dotnet run --project tools/sigcheck -- [mod/bin/Release/net6.0/SixtarGateMod.dll] [게임 폴더]
   ```
-  `PatchSignatureCheck` + `PatchPreflight.CheckTokens`를 함께 실행한다. 빌드 `26945073` 기준(v2.7.0, 2026-12-06): 통과 133, 오류 0, 경고 0, 런타임대조필요 6(클로저 콜백 6개 — IL2CPP 런타임 필요, 파라미터·IL 토큰은 오프라인에서도 검사). 이전 빌드 `26455233` 기준(2026-11-23): 통과 114, 오류 0, 경고 0, 대상 미확인 4, 오버로드로 고름 0, 바뀐 시그니처로 고름 0.
+  `PatchSignatureCheck` + `PatchPreflight.CheckTokens`를 함께 실행한다. 빌드 `26945073` 기준(v2.7.9, 2026-12-07 릴리즈 게시 때): 통과 133, 오류 0, 경고 0, 런타임대조필요 6(클로저 콜백 6개 — IL2CPP 런타임 필요, 파라미터·IL 토큰은 오프라인에서도 검사). 이전 빌드 `26455233` 기준(2026-11-23): 통과 114, 오류 0, 경고 0, 대상 미확인 4, 오버로드로 고름 0, 바뀐 시그니처로 고름 0.
 - **릴리즈 (`tools/release.ps1`, 게임 설치 PC에서 실행 — 빌드에 게임 DLL이 필요해 GitHub Actions에서는 불가):**
   ```powershell
   .\tools\release.ps1            # 드라이런: 버전 일치 확인 + Release 빌드 + 단위 테스트 + sigcheck → dist\SixtarGateMod.dll, 노트 초안
   .\tools\release.ps1 -Publish   # 실제 게시: 위 + main=origin/main·깨끗한 트리 확인 → 태그 v<버전> 푸시 → gh release create
   ```
+  버전 올리기·문서 수치는 `python -I tools/docs_sync.py --bump X.Y.Z`(낮은 버전 거부, v2.7.9), `--check --trx <결과.trx>`로 문서 테스트 건수를 실제 실행 건수와 대조(CI·`release.ps1`).
   버전 기준은 csproj `<Version>`이며 `Core.cs` `MelonInfo`·`CHANGELOG.md` `## [<버전>]`이 다르면 중단. 릴리즈 노트 = CHANGELOG 해당 항목 + 설치 안내(게임 빌드는 1절에서 읽음) + SHA256. 이미 있는 태그면 중단하므로 먼저 세 곳의 버전을 올릴 것.
 - **로그:** `{GameDir}\MelonLoader\Latest.log` (정상 기동: `[Harmony] 패치 137개 모두 적용 완료`), Unity 예외는 `%USERPROFILE%\AppData\LocalLow\Lyrebird Studio\Sixtar Gate STARTRAIL\Player.log`.
 

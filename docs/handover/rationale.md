@@ -16,4 +16,8 @@
    - `Overlay`는 풀링된 uGUI `Image`/`Text` 값 캐싱 및 비플레이 씬 `OnLateUpdate` 조기 반환.
    - `NoteEffects`는 기능이 켜져 있을 때만 `NoteObject.set_HeadPosition/set_NoteLength`를 동적 패치.
    - Unity 객체 `== null`도 `op_Equality` IL2CPP 호출: 매 프레임·매 노트 경로는 `is null`(관리 비교) + 경계에서만 Unity 비교(`Overlay`는 30프레임마다 캔버스 생존·화면 크기 재조회).
-
+7. **훅 예외 격리와 테스트 런타임 일치 (v2.7.4~v2.7.9, 2차 10회 감사):**
+   - `void` Prefix/Postfix는 본문 전체를 `try` + `Core.WarnOnce(ref 플래그, 라벨, ex)`로 감싼다. 예외가 Il2CppInterop 트램펄린으로 새면 게임 원본 메서드가 반쯤 실행된 채 끝나고(목록 행·판정·노트 그리기·곡 시작), 매 프레임 훅이면 `Player.log`가 프레임마다 쌓인다. 실패하면 그 호출만 게임 원래 동작으로 둔다. `bool` Prefix는 원본 실행 여부를 직접 정하므로 자체 `try`로 `true`(원본 실행)를 돌려준다. `SourceHygieneTests.MediaHooksAreGuarded`가 자켓·BGA·음원·플레이 보조·노트 효과·해금 파일을 검사한다.
+   - 실패를 기억하지 않는 재시도는 매 프레임 병목이 된다(판정바 모양 스프라이트, v2.7.6): 실패한 키는 그 플레이 동안 대체 경로로 두고 플레이마다 비운다.
+   - MelonLoader .NET 런타임은 `System.Globalization.Invariant=true`다. OS 언어·로캘은 Windows API(`GetUserDefaultUILanguage`, `GetACP`)로 읽고 문화권은 보조 값으로만 쓴다. 단위 테스트도 같은 고정 모드로 돌려(`RuntimeParityTests`) 문화권 의존 코드가 테스트에서만 통과하지 않게 한다(v2.7.7 언어 버그가 이 차이로 숨어 있었음).
+   - 문서 수치(줄 수·테스트 건수·버전 5곳)는 사람이 고치지 않는다: `tools/docs_sync.py`가 맞추고 `SourceHygieneTests`·CI(`--check --trx`)·`release.ps1`이 확인한다.
