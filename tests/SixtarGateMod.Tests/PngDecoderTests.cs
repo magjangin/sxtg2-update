@@ -351,4 +351,25 @@ public class PngDecoderTests
         Assert.True(PngDecoder.TryDecode(Png(4, 2, 0, raw), 2, out int w, out int h, out _));
         Assert.Equal((2, 1), (w, h));
     }
+
+    [Fact]
+    public void EmptyLeadingIdat_AndExactMaxWidth_DecodeWithoutDownscale()
+    {
+        var raw = new byte[] { 0, 10, 20, 0, 30, 40 };
+        var ihdr = new byte[13];
+        ihdr[3] = 2; ihdr[7] = 2; ihdr[8] = 8; ihdr[9] = 0;
+        var z = new MemoryStream();
+        using (var zs = new ZLibStream(z, CompressionLevel.Fastest, leaveOpen: true)) zs.Write(raw);
+
+        var png = new MemoryStream();
+        png.Write(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 });
+        png.Write(Chunk("IHDR", ihdr));
+        png.Write(Chunk("IDAT", Array.Empty<byte>()));
+        png.Write(Chunk("IDAT", z.ToArray()));
+        png.Write(Chunk("IEND", Array.Empty<byte>()));
+
+        Assert.True(PngDecoder.TryDecode(png.ToArray(), 2, out int w, out int h, out var rgba));
+        Assert.Equal((2, 2), (w, h));
+        Assert.Equal(30, rgba[0]);
+    }
 }

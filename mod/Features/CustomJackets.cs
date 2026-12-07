@@ -29,7 +29,11 @@ public static class CustomJackets
         img.enabled = true;
     }
 
-    public static void ClearRowCache() => _rowTrackIds.Clear();
+    public static void ClearRowCache()
+    {
+        _rowTrackIds.Clear();
+        TrackInfoViewer_Set_Patch.Reset();
+    }
 
     // MusicSelect Jacket Hook: Show Custom Jacket in Center TrackInfoViewer.
     // Jackets decode asynchronously (MediaOverrideManager.RequestAlbumSprite): a synchronous LoadImage of a 1080p PNG
@@ -38,6 +42,8 @@ public static class CustomJackets
     public static class TrackInfoViewer_Set_Patch
     {
         private static string? _shownTrackId;
+
+        internal static void Reset() => _shownTrackId = null;
 
         public static void Postfix(TrackInfoViewer __instance, ITrack track)
         {
@@ -87,8 +93,9 @@ public static class CustomJackets
         // thumbnail 필드 읽기(래퍼 생성)와 Unity null 비교(IL2CPP 호출)는 커스텀 자켓이 있을 때만 한다(2026-11-23).
         // 빠른 스크롤 중 재활용된 행에 이전 곡의 지연 콜백이 도착하면 덮어쓰지 않고 무시한다(2026-12-01).
         if (owner is null || track is null) return;
-        string trackId = track.TrackID ?? "";
         IntPtr ownerPtr = owner.Pointer;
+        if (ownerPtr == IntPtr.Zero) return;
+        string trackId = track.TrackID ?? "";
         if (isCallback)
         {
             if (!_rowTrackIds.TryGetValue(ownerPtr, out var currentId) || currentId != trackId) return;
