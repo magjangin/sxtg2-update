@@ -78,6 +78,86 @@ public class SourceHygieneTests
         Assert.True(offenders.Count == 0, "예외 격리 없는 훅: " + string.Join(", ", offenders));
     }
 
+    // bool Prefix는 원본 실행 여부를 직접 정하므로 자체 try를 갖는다(rationale 7항). v2.8.1 전에는 곡 시작·결과 화면 복귀·
+    // 음원 재생·BGA 재생 Prefix가 try 밖에서 게임 객체를 읽어(클로저 필드, bgaPlayer.url, 다음 마라톤 곡 이름 등) 예외가
+    // 게임 메서드로 샜다. try 앞에는 관리 코드 플래그만 보는 가드(`if (...) return true;`, 결과를 정해 원본을 건너뛰는
+    // `if (...) { __result = 값; return false; }`)만 둘 수 있고, 그 조건에서 게임 객체(__instance 멤버, __instance를 넘기는 도우미,
+    // 클로저 접근자 델리게이트)를 읽지 않는다.
+    private static readonly string[] GuardedBoolPrefixFiles =
+    {
+        "Core.cs", "Features/CustomBga.cs", "Features/Unlock.cs", "Features/PlayAssist.cs", "Features/AttendancePopup.cs",
+    };
+
+    // try가 필요 없는 Prefix(관리 코드 플래그와 MelonLogger만 씀)와 그 이유. 예외 시 원본을 돌리면 안 되는 것도 여기에.
+    private static readonly Dictionary<string, string> PureBoolPrefixes = new()
+    {
+        ["PlayRecordModule_RecordPlayData_Patch"] = "ShouldBlockRecord 플래그와 로그만 — 예외 시 원본(기록 저장)을 돌리면 안 됨",
+    };
+
+    private static readonly Regex BoolPrefix = new(@"public static class (?<cls>\w+)[^{]*\{(?:(?!public static class)[\s\S])*?public static bool Prefix\([^)]*\)\s*(?<body>=>|\{)", RegexOptions.Compiled);
+    private static readonly Regex PureExpressionPrefix = new(@"^=>\s*(?:!?[\w.]+|\w+\(ref __result\))\s*;", RegexOptions.Compiled);
+    private static readonly Regex GuardStatement = new(@"^if\s*\((?<cond>[^;{}]*)\)\s*(?:return true;|\{\s*__result\s*=\s*[\w.]+;\s*return false;\s*\})", RegexOptions.Compiled);
+    private static readonly Regex GameAccessInGuard = new(@"__instance\s*[?!]?\.|\w\s*\(\s*__instance\b|\b_(?:get|set|invoke)\w*\s*[(?]|\.Invoke\(|\bnew\s", RegexOptions.Compiled);
+
+    [Fact]
+    public void BoolPrefixesAreGuarded()
+    {
+        var offenders = new List<string>();
+        foreach (string rel in GuardedBoolPrefixFiles)
+        {
+            string text = StripCommentsAndStrings(File.ReadAllText(Path.Combine(RepoRoot(), "mod", rel.Replace('/', Path.DirectorySeparatorChar))));
+            int prefixes = 0;
+            foreach (Match m in BoolPrefix.Matches(text))
+            {
+                prefixes++;
+                string cls = m.Groups["cls"].Value;
+                int start = m.Groups["body"].Index;
+                if (m.Groups["body"].Value == "=>")
+                {
+                    int eol = text.IndexOf('\n', start);
+                    if (!PureExpressionPrefix.IsMatch(text[start..(eol < 0 ? text.Length : eol)].Trim()))
+                        offenders.Add($"{rel} {cls}: 식 본문 Prefix는 플래그 읽기나 순수 도우미 위임만(그 밖에는 블록 + try)");
+                    continue;
+                }
+                if (PureBoolPrefixes.ContainsKey(cls)) continue;
+                string body = BlockBody(text, start);
+                var tryAt = Regex.Match(body, @"\btry\b");
+                if (!tryAt.Success || !Regex.IsMatch(body, @"\bcatch\b"))
+                {
+                    offenders.Add($"{rel} {cls}: try/catch 없음");
+                    continue;
+                }
+                string before = body[..tryAt.Index].Trim();
+                while (before.Length > 0)
+                {
+                    var g = GuardStatement.Match(before);
+                    if (!g.Success)
+                    {
+                        offenders.Add($"{rel} {cls}: try 앞에 가드가 아닌 문장: {before.Split('\n')[0].Trim()}");
+                        break;
+                    }
+                    if (GameAccessInGuard.IsMatch(g.Groups["cond"].Value))
+                        offenders.Add($"{rel} {cls}: try 앞 가드에서 게임 객체를 읽음: {g.Groups["cond"].Value.Trim()}");
+                    before = before[g.Length..].Trim();
+                }
+            }
+            Assert.True(prefixes > 0, $"{rel}에서 bool Prefix를 찾지 못함(정규식이 낡음)");
+        }
+        Assert.True(offenders.Count == 0, "예외 격리 없는 bool Prefix:\n" + string.Join("\n", offenders));
+    }
+
+    /// <summary><paramref name="open"/>의 '{'에 짝이 맞는 '}'까지의 안쪽(주석·문자열을 지운 텍스트 기준).</summary>
+    private static string BlockBody(string text, int open)
+    {
+        int depth = 0;
+        for (int i = open; i < text.Length; i++)
+        {
+            if (text[i] == '{') depth++;
+            else if (text[i] == '}' && --depth == 0) return text.Substring(open + 1, i - open - 1);
+        }
+        throw new InvalidOperationException("짝이 맞지 않는 중괄호");
+    }
+
     [Fact]
     public void NoUndocumentedEmptyCatchBlocks()
     {

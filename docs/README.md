@@ -3,7 +3,7 @@
 Sixtar Gate: STARTRAIL(Unity IL2CPP)용 MelonLoader 모드 **SixtarGateMod** 문서 모음입니다.
 Mono 시절 모드 `sxtg2`의 문서 구성(`sxtg2 커스텀 리드미`)을 따라 나눴습니다.
 
-기준 시점: 2026-12-07, Steam Build `26945073` (v2.8.0), 모드 소스 `mod/`.
+기준 시점: 2026-12-07, Steam Build `26945073` (v2.8.1), 모드 소스 `mod/`.
 
 ## 먼저 볼 문서
 
@@ -84,6 +84,7 @@ docs/
 - [REVIEW_2026-12-05.md](03-development/REVIEW_2026-12-05.md): 2026-12-05 전수 감사 및 오프라인 보존(Steam Cloud/DLC)·패치 인프라·도구·테스트(184건) 보강 (v2.6.0)
 - [REVIEW_2026-12-06.md](03-development/REVIEW_2026-12-06.md): 2026-12-06 10회 연속 감사 (v2.6.1 ~ v2.7.0) — 회차별 장
 - [REVIEW_2026-12-06_2.md](03-development/REVIEW_2026-12-06_2.md): 2026-12-06~07 2차 10회 연속 감사 (v2.7.1 ~ v2.8.0) — 11~20장, 끝에 총괄
+- [REVIEW_2026-12-07.md](03-development/REVIEW_2026-12-07.md): 2026-12-07 3차 10회 연속 감사 (v2.8.1 ~ ) — 21장~
 
 **handover**
 - [rationale.md](handover/rationale.md): 설계 의도 및 우회 전략 (Rationale)

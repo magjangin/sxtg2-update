@@ -59,8 +59,17 @@ public static class Unlock
         public static bool Prefix(TrackLoader? __instance)
         {
             if (!Core.UnlockAllTracks) return true;
-            __instance?.HideTracks?.Clear();
-            return false;
+            try
+            {
+                __instance?.HideTracks?.Clear();
+                return false;
+            }
+            catch (Exception ex)
+            {
+                // 업데이트로 HideTracks를 못 비우면 게임 원래 숨김 판정대로(숨김 곡만 가려지고 나머지는 정상, v2.8.1).
+                Core.WarnOnce(ref _hookErrorLogged, "[Unlock] 숨김 곡 목록 비우기 실패(게임 숨김 판정대로)", ex);
+                return true;
+            }
         }
     }
 
@@ -71,8 +80,19 @@ public static class Unlock
         public static bool Prefix(ref bool __result)
         {
             if (Core.UnlockAllTracks) { __result = true; return false; }
-            if (!SteamClient.IsValid) { __result = false; return false; }
-            return true;
+            try
+            {
+                if (!SteamClient.IsValid) { __result = false; return false; }
+                return true;
+            }
+            catch (Exception ex)
+            {
+                // 여기서만은 원본으로 넘기지 않는다: 원본은 Steam이 준비되지 않으면 게임을 끈다(RequestApplicationQuit).
+                // Steam 상태를 못 읽으면 "소유 안 함"으로 답해 게임은 계속 돈다(v2.8.1).
+                Core.WarnOnce(ref _hookErrorLogged, "[Unlock] Steam 상태 확인 실패(콘텐츠 미소유로 답함, 게임 종료 방지)", ex);
+                __result = false;
+                return false;
+            }
         }
     }
 

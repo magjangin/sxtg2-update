@@ -15,7 +15,7 @@ using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using SixtarGateMod.Managers;
 using SixtarGateMod.Features;
 
-[assembly: MelonInfo(typeof(SixtarGateMod.Core), "SixtarGateMod", "2.8.0", "화영왕 (Hwa-young-wang)")]
+[assembly: MelonInfo(typeof(SixtarGateMod.Core), "SixtarGateMod", "2.8.1", "화영왕 (Hwa-young-wang)")]
 [assembly: MelonGame("Lyrebird Studio", "Sixtar Gate STARTRAIL")]
 // OnInitializeMelon calls PatchAll itself; without this MelonLoader auto-patches too and every hook runs twice.
 [assembly: HarmonyDontPatchAll]
@@ -161,6 +161,9 @@ public class Core : MelonMod
         string sName = sceneName ?? "";
         LoggerInstance.Msg($"[Scene] 씬 로드: '{sName}'");
         _inRenewalPlay = string.Equals(sName, "Renewal_Play", StringComparison.OrdinalIgnoreCase);
+        // 단계마다 예외를 가둔다(v2.8.1). 전에는 한 단계(세션 정리·목록 행 캐시·마라톤)가 던지면 MelonLoader가 이 콜백
+        // 전체를 끊어, 뒤 단계 — 커스텀 상태 해제, 마라톤 상태, 실기 확인 기록(UpdateGuard) — 가 그 씬에서 통째로 빠졌다.
+        // 커스텀 상태 해제는 정리 실패와 무관하게 먼저 한다(남으면 다음 공식 곡이 커스텀으로 취급될 수 있음).
         if (!_inRenewalPlay)
         {
             bool leavingToMenu = sName.IndexOf("ModeSelect", StringComparison.OrdinalIgnoreCase) >= 0
@@ -175,26 +178,38 @@ public class Core : MelonMod
             bool definiteBoundary = leavingCustomFlow
                 || string.Equals(sName, "Result", StringComparison.OrdinalIgnoreCase)
                 || sName.IndexOf("PlayLoading", StringComparison.OrdinalIgnoreCase) >= 0;
-            PlayAssist.EndPlay(resetSessionPointer: definiteBoundary);
             if (leavingCustomFlow)
             {
                 IsCustomTrackActive = false;
                 CustomTrackManager.CurrentSelectedAlbum = null;
             }
+            RunSceneStep(ref _sceneEndPlayErrorLogged, "[Scene] 플레이 세션 정리",
+                () => PlayAssist.EndPlay(resetSessionPointer: definiteBoundary));
         }
         else
         {
             // Retry/FastRestart(Renewal_Play -> Loading -> Renewal_Play)는 Loading에서 CurrentJudge=null이라
             // PlayAssist.IsPlaying==false라도 _currentJudgePtr가 남아 있어 Boehm GC 주소 재사용 시 EnsureSession을 건너뛸 수 있다.
-            PlayAssist.EndPlay(resetSessionPointer: true);
+            RunSceneStep(ref _sceneEndPlayErrorLogged, "[Scene] 플레이 세션 정리",
+                () => PlayAssist.EndPlay(resetSessionPointer: true));
         }
         if (sName.IndexOf("MusicSelect", StringComparison.OrdinalIgnoreCase) < 0)
-            CustomJackets.ClearRowCache();
-        CustomMarathon.OnSceneLoaded(sName);
+            RunSceneStep(ref _sceneRowCacheErrorLogged, "[Scene] 목록 행 자켓 캐시 정리", CustomJackets.ClearRowCache);
+        RunSceneStep(ref _sceneMarathonErrorLogged, "[Scene] 마라톤 씬 처리", () => CustomMarathon.OnSceneLoaded(sName));
         // 커스텀 곡 Renewal_Play → Result를 게임 내부 예외 없이 지나면 이 빌드를 실기 확인으로 기록
         // (IsCustomTrackActive는 결과 화면을 떠나는 GotoMusicSelect Postfix까지 유지됨)
-        UpdateGuard.OnSceneLoaded(sName, IsCustomTrackActive,
-            CustomTrackManager.CurrentSelectedAlbum?.Title ?? (IsCustomTrackActive ? "기본 1노트 곡" : null));
+        bool custom = IsCustomTrackActive;
+        string? title = CustomTrackManager.CurrentSelectedAlbum?.Title ?? (custom ? "기본 1노트 곡" : null);
+        RunSceneStep(ref _sceneUpdateGuardErrorLogged, "[Scene] 실기 확인 기록",
+            () => UpdateGuard.OnSceneLoaded(sName, custom, title));
+    }
+
+    private bool _sceneEndPlayErrorLogged, _sceneRowCacheErrorLogged, _sceneMarathonErrorLogged, _sceneUpdateGuardErrorLogged;
+
+    private void RunSceneStep(ref bool logged, string label, Action step)
+    {
+        try { step(); }
+        catch (Exception ex) { LogOnce(ref logged, label + " 실패(나머지 씬 처리는 계속)", ex); }
     }
 
     public override void OnLateUpdate()
@@ -398,8 +413,10 @@ public class Core : MelonMod
 
         public static bool Prefix(TrackSelectController __instance, string category, ref Il2CppSystem.Collections.Generic.List<ITrack> __result)
         {
-            if (__instance == null) return true;
-            if (string.Equals(category, CUSTOM_CATEGORY_NAME, StringComparison.OrdinalIgnoreCase))
+            // For ALL TRACKS or any official category: Let original code execute untouched.
+            // Custom tracks will NOT appear in ALL TRACKS or other categories!
+            if (__instance == null || !string.Equals(category, CUSTOM_CATEGORY_NAME, StringComparison.OrdinalIgnoreCase)) return true;
+            try
             {
                 try
                 {
@@ -426,11 +443,15 @@ public class Core : MelonMod
                 __result = cachedCustomTracks ?? new Il2CppSystem.Collections.Generic.List<ITrack>();
                 return false; // Skip original filtering, return our isolated custom list
             }
-
-            // For ALL TRACKS or any official category: Let original code execute untouched.
-            // Custom tracks will NOT appear in ALL TRACKS or other categories!
-            return true;
+            catch (Exception ex)
+            {
+                // 빈 목록조차 못 만들면(인터롭 문제) 원본 필터에 맡긴다: CUSTOM 카테고리 공식 곡은 없어 빈 탭이 된다.
+                WarnOnce(ref _resultErrorLogged, "[CustomCategory] CUSTOM 탭 목록 반환 실패(원본 필터로)", ex);
+                return true;
+            }
         }
+
+        private static bool _resultErrorLogged;
 
         private static bool _templateFallbackWarned;
 
@@ -573,13 +594,13 @@ public class Core : MelonMod
         public static bool Prefix(Il2CppObjectBase __instance)
         {
             if (!IsCustomTrackActive || _getTrack == null || _invokePatternReady == null) return true;
-            var track = _getTrack(__instance);
-            if (track == null) return true;
-
-            string bmsContent = LoadCurrentAlbumBmsOrDefault("플레이 씬용 BMS 읽기 실패", logSelection: false);
-
             try
             {
+                // 클로저 필드 읽기도 IL2CPP 호출이다(v2.8.1: 전에는 try 밖이라 예외가 번들 콜백 원본까지 끊었다).
+                var track = _getTrack(__instance);
+                if (track == null) return true;
+
+                string bmsContent = LoadCurrentAlbumBmsOrDefault("플레이 씬용 BMS 읽기 실패", logSelection: false);
                 var args = _getArgs?.Invoke(__instance);
                 if (args != null)
                     _setBankName?.Invoke(args, track.TrackID);
@@ -599,8 +620,24 @@ public class Core : MelonMod
     [CriticalPatch("곡 선택 복귀 시 커스텀 곡 활성 상태 및 플레이 세션 정리")]
     public static class SixtarGlobal_GotoMusicSelect_Patch
     {
+        private static bool _errorLogged;
+
         // Marathon: the result screen leaves through GotoMusicSelect; start the next queued custom song instead.
-        public static bool Prefix() => !CustomMarathon.TryContinue();
+        public static bool Prefix()
+        {
+            try
+            {
+                return !CustomMarathon.TryContinue();
+            }
+            catch (Exception ex)
+            {
+                // 다음 곡 이름 읽기 등 GotoPlayScene 밖의 IL2CPP 호출이 던져도 결과 화면에서 나갈 수 있게(v2.8.1):
+                // 마라톤을 접고 원래대로 곡 목록으로.
+                CustomMarathon.Abort();
+                WarnOnce(ref _errorLogged, "[Marathon] 다음 곡 준비 실패(마라톤 중단, 곡 목록으로)", ex);
+                return true;
+            }
+        }
 
         public static void Postfix()
         {
@@ -620,14 +657,15 @@ public class Core : MelonMod
     {
         public static bool Prefix(ref Pattern __result)
         {
-            if (IsCustomTrackActive)
+            if (!IsCustomTrackActive) return true;
+            try
             {
-                var bms = new BMSConverter();
                 string bmsContent = LoadCurrentAlbumBmsOrDefault("BMS 파일 읽기 실패 (1노트 BMS로 대체)", logSelection: true);
-
+                // 해석기 생성도 try 안에서(v2.8.1): 전에는 new BMSConverter()가 try 밖이라 업데이트로 생성자가 바뀌어 던지면
+                // 1노트 대체·원본 위임 없이 예외가 PatternConverter로 새어 로딩 화면이 멈췄다.
                 try
                 {
-                    __result = bms.Parse(bmsContent);
+                    __result = new BMSConverter().Parse(bmsContent);
                 }
                 catch (Exception ex)
                 {
@@ -643,11 +681,21 @@ public class Core : MelonMod
                         return true;
                     }
                 }
-                Melon<Core>.Logger.Msg($"[CustomChart] BMS 패턴 해석 완료: 마커 {__result?.Markers?.Count}개, 블록 {__result?.Blocks?.Count}개");
+                try
+                {
+                    Melon<Core>.Logger.Msg($"[CustomChart] BMS 패턴 해석 완료: 마커 {__result?.Markers?.Count}개, 블록 {__result?.Blocks?.Count}개");
+                }
+                catch (Exception ex) { WarnOnce(ref _summaryErrorLogged, "[CustomChart] 해석 결과 요약 로그 실패(결과는 그대로 씀)", ex); }
                 return false;
             }
-            return true;
+            catch (Exception ex)
+            {
+                WarnOnce(ref _errorLogged, "[CustomChart] 커스텀 차트 주입 실패(원본 해석기로)", ex);
+                return true;
+            }
         }
+
+        private static bool _summaryErrorLogged, _errorLogged;
     }
 
     // 5. FinishProcessor Hook: Extend track play duration for custom tracks
@@ -774,17 +822,18 @@ public class Core : MelonMod
     {
         public static bool Prefix(SoundModuleForFMOD __instance, string audioName, ISoundModule.SoundChannel channel, float position)
         {
-            if (channel == ISoundModule.SoundChannel.Game)
-                FinishProcessor_UpdatePatternTime_Patch.InvalidateCache();
-            if (!CustomAudioManager.TryResolve(audioName, out var album, out var filePath, out var isPreview))
-            {
-                CustomAudioManager.StopLocal(channel);
-                return true;
-            }
-
-            DebugLog($"[CustomAudio] Play('{audioName}', {channel}, {position:F2}) -> '{album!.Title}'의 {(isPreview ? "프리뷰" : "본곡")}");
             try
             {
+                if (channel == ISoundModule.SoundChannel.Game)
+                    FinishProcessor_UpdatePatternTime_Patch.InvalidateCache();
+                // 곡 해석(첫 호출이면 hwa 스캔 대기)도 try 안에서(v2.8.1): 모든 공식 곡 재생이 이 훅을 지난다.
+                if (!CustomAudioManager.TryResolve(audioName, out var album, out var filePath, out var isPreview))
+                {
+                    CustomAudioManager.StopLocal(channel);
+                    return true;
+                }
+
+                DebugLog($"[CustomAudio] Play('{audioName}', {channel}, {position:F2}) -> '{album!.Title}'의 {(isPreview ? "프리뷰" : "본곡")}");
                 if (filePath == null)
                 {
                     Melon<Core>.Logger.Warning($"[CustomAudio] '{album!.AlbumFolder}'에 음원 파일이 없음. {channel} 채널 정지");

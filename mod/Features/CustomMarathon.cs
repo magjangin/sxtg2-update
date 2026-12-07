@@ -92,6 +92,22 @@ public static class CustomMarathon
         }
     }
 
+    /// <summary>
+    /// 마라톤을 접고 상태를 모두 비운다(Esc 중단, 다음 곡 시작 실패, Core의 GotoMusicSelect Prefix 예외). 전에는 세 곳이
+    /// 각자 일부만 비워, 예컨대 Esc 중단 뒤 <c>_startingNext</c>·<c>DivertingMusicSelect</c>가 남을 여지가 있었다(v2.8.1).
+    /// </summary>
+    public static void Abort()
+    {
+        IsActive = false;
+        _transitioning = false;
+        _startingNext = false;
+        _resultShownAt = -1f;
+        DivertingMusicSelect = false;
+        Queue.Clear();
+        try { Overlay.HideAll(); }
+        catch (Exception ex) { Core.DebugLog($"[Marathon] 배너 숨기기 실패: {ex.Message}"); }
+    }
+
     /// <summary>GotoMusicSelect prefix: returns true when the next marathon song was started instead.</summary>
     public static bool TryContinue()
     {
@@ -120,24 +136,18 @@ public static class CustomMarathon
         var next = Queue[0];
         Queue.RemoveAt(0);
         _played++;
-        Melon<Core>.Logger.Msg($"[Marathon] 다음 곡 ({_played}/{_total}): '{next.DisplayName}'");
         _transitioning = true;
         _startingNext = true;
         DivertingMusicSelect = true;
         try
         {
+            Melon<Core>.Logger.Msg($"[Marathon] 다음 곡 ({_played}/{_total}): '{next.DisplayName}'");
             SixtarGlobal.GotoPlayScene(next, _level, _style);
             return true;
         }
         catch (Exception ex)
         {
-            IsActive = false;
-            _transitioning = false;
-            _startingNext = false;
-            _resultShownAt = -1f;
-            DivertingMusicSelect = false;
-            Queue.Clear();
-            Overlay.HideAll();
+            Abort();
             Melon<Core>.Logger.Warning($"[Marathon] 다음 곡 시작 실패: {ex.Message}");
             return false;
         }
@@ -153,11 +163,7 @@ public static class CustomMarathon
             var kb = Keyboard.current;
             if (kb?.escapeKey?.wasPressedThisFrame == true)
             {
-                IsActive = false;
-                _transitioning = false;
-                _resultShownAt = -1f;
-                Queue.Clear();
-                Overlay.HideAll();
+                Abort();
                 Melon<Core>.Logger.Msg("[Marathon] 결과 화면에서 Esc로 중단");
                 return;
             }

@@ -2,6 +2,23 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.8.1] - 2026-12-07
+
+> 3차 10회 연속 감사 1회차(21차, 곡 선택 → 플레이 진입 흐름의 `bool` Prefix 격리). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 427건, `bodycheck`, `sigcheck`, `docs_sync --check --trx`), **실기 미확인**. 상세는 [REVIEW_2026-12-07.md](docs/03-development/REVIEW_2026-12-07.md) 21장.
+
+### 안정성 (`Core.cs`, `Features/CustomMarathon.cs`, `Features/CustomBga.cs`, `Features/Unlock.cs`)
+- 결과 화면 → 곡 목록(`GotoMusicSelect`) Prefix에 `try`가 없어, 마라톤 다음 곡 준비 중 예외가 나면 결과 화면에서 나갈 수 없던 것: 예외 시 마라톤을 접고 곡 목록으로.
+- 곡 시작 번들 콜백(클로저 `track` 읽기)·차트 주입(`new BMSConverter()`)·음원 재생(곡 해석)·CUSTOM 탭 목록 반환·BGA 재생/일시정지(재생 가능 판정) Prefix가 `try` 밖에서 게임 객체를 읽던 것을 `try` 안으로. 예외 시 게임 원래 동작.
+- 해금 `FindHideTracks`·`IsContentOwned` Prefix 격리. `IsContentOwned`는 원본이 Steam 미준비 시 게임을 끄므로 예외 시에도 원본으로 넘기지 않고 "미소유"로 답함.
+- 씬 로드 처리를 단계별로 격리: 한 단계가 던지면 뒤 단계(커스텀 상태 해제·마라톤·`UpdateGuard` 실기 확인 기록)가 그 씬에서 통째로 빠지던 것. 커스텀 상태 해제는 맨 앞에서.
+- 마라톤 중단 정리를 `CustomMarathon.Abort()` 하나로(Esc·다음 곡 시작 실패·새 예외 경로 공용).
+
+### 테스트
+- `SourceHygieneTests.BoolPrefixesAreGuarded`: `bool` Prefix는 자체 `try`/`catch`, `try` 앞에는 게임 객체를 읽지 않는 가드만. v2.8.0 소스의 7곳을 모두 잡는 것 확인 (**426건 → 427건**).
+
+### 문서
+- 3차 감사 기록 [REVIEW_2026-12-07.md](docs/03-development/REVIEW_2026-12-07.md) 시작(21장), [docs/README.md](docs/README.md) 링크, [rationale.md](docs/handover/rationale.md) 7항에 `bool` Prefix 검사.
+
 ## [2.8.0] - 2026-12-07
 
 > 2차 10회 연속 감사 10회차(20차, 최종 문서 정리). 모드 DLL 동작 변경 없음(v2.7.9와 같은 코드, 버전만 올림). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 426건, `bodycheck`, `sigcheck`, `docs_sync --check --trx`), **실기 미확인**. 상세는 [REVIEW_2026-12-06_2.md](docs/03-development/REVIEW_2026-12-06_2.md) 20장·총괄.
