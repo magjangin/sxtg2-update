@@ -2,6 +2,19 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.8.6] - 2026-12-07
+
+> 3차 10회 연속 감사 6회차(26차, 미디어: 오디오·BGA·자켓·PNG 디코더). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 455건, `bodycheck`, `sigcheck`, `docs_sync --check --trx`), **실기 미확인**. 상세는 [REVIEW_2026-12-07.md](docs/03-development/REVIEW_2026-12-07.md) 26장.
+
+### 안정성 (`Managers/MediaOverrideManager.cs`, `Managers/CustomAudioManager.cs`, `Managers/AudioMath.cs`, `Features/CustomJackets.cs`, `Features/CustomBga.cs`)
+- `CustomAudioManager.TryResolve`의 `preview_`/`CUSTOM_` 접두사 분리(`AudioMath.TryParseAudioName`)와 음원 경로 선택(`AudioMath.SelectAudioPath`)을 순수 모듈 `AudioMath`로 분리해 단위 테스트 가능하게 정리. `PlayLocal`에 `module`/경로 null 가드 및 비유한 볼륨(`NaN`/`Infinity`) `1f` 폴백 추가.
+- `MediaOverrideManager`: `RequestAlbumSprite` `onReady` null 가드, `PreloadAll` `albums` null 가드, `PreloadRoutine`에서 `SpriteCache.ContainsKey` 대신 `TryCached`로 파괴된/null 항목 건너뜀 방지, `OverrideBGA`에서 `File.Exists(url)` 확인으로 `hwa\` 스캔 이후 삭제된 BGA 파일로 `VideoPlayer`를 덮어쓰지 않도록 방어.
+- `CustomJackets`: `ApplyListThumbnail`에서 파괴된 IL2CPP `TrackObject`(`owner.Pointer == IntPtr.Zero`)의 `_rowTrackIds` 등록 차단, `ClearRowCache()` 호출 시 `TrackInfoViewer_Set_Patch._shownTrackId`도 함께 초기화해 곡 선택 이탈 후 잔류 ID 비교 방지.
+- `CustomBga.PlayAfter`: 지연 BGA `player.Play()` 호출을 `try/catch`(`Core.WarnOnce`)로 격리.
+
+### 테스트
+- `AudioMathTests` +8건(`TryParseAudioName` 7종, `SelectAudioPath`), `PngDecoderTests` +1건(선행 빈 `IDAT` + `maxWidth` 정확 일치 무축소) (**446건 → 455건**).
+
 ## [2.8.5] - 2026-12-07
 
 > 3차 10회 연속 감사 5회차(25차, hwa 폴더 스캔 분리·병렬 읽기·테스트). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 446건, `sigcheck`), **실기 미확인**.

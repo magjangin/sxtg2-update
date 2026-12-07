@@ -1,10 +1,46 @@
 using SixtarGateMod.Managers;
+using SixtarGateMod.Models;
 using Xunit;
 
 namespace SixtarGateMod.Tests;
 
 public class AudioMathTests
 {
+    [Theory]
+    [InlineData("CUSTOM_song1", true, "CUSTOM_song1", false)]
+    [InlineData("preview_CUSTOM_song1", true, "CUSTOM_song1", true)]
+    [InlineData("PREVIEW_custom_Song1", true, "custom_Song1", true)]
+    [InlineData("official_song1", false, "", false)]
+    [InlineData("preview_official_song1", false, "", false)]
+    [InlineData("", false, "", false)]
+    [InlineData(null, false, "", false)]
+    public void TryParseAudioName_SeparatesPreviewAndCustomPrefix(
+        string? input, bool expectedOk, string expectedId, bool expectedPreview)
+    {
+        bool ok = AudioMath.TryParseAudioName(input, out string trackId, out bool isPreview);
+        Assert.Equal(expectedOk, ok);
+        Assert.Equal(expectedId, trackId);
+        Assert.Equal(expectedPreview, isPreview);
+    }
+
+    [Fact]
+    public void SelectAudioPath_PrefersPreviewThenFallsBackToBgm()
+    {
+        var withBoth = new CustomAlbumInfo { PreviewPath = "p.ogg", BgmPath = "b.ogg" };
+        Assert.Equal("p.ogg", AudioMath.SelectAudioPath(withBoth, isPreview: true));
+        Assert.Equal("b.ogg", AudioMath.SelectAudioPath(withBoth, isPreview: false));
+
+        var bgmOnly = new CustomAlbumInfo { BgmPath = "b.ogg" };
+        Assert.Equal("b.ogg", AudioMath.SelectAudioPath(bgmOnly, isPreview: true));
+        Assert.Equal("b.ogg", AudioMath.SelectAudioPath(bgmOnly, isPreview: false));
+
+        var previewOnly = new CustomAlbumInfo { PreviewPath = "p.ogg" };
+        Assert.Equal("p.ogg", AudioMath.SelectAudioPath(previewOnly, isPreview: true));
+        Assert.Null(AudioMath.SelectAudioPath(previewOnly, isPreview: false));
+
+        Assert.Null(AudioMath.SelectAudioPath(null, isPreview: true));
+    }
+
     [Theory]
     [InlineData(0f, 180_000u, 0u)]
     [InlineData(-0.5f, 180_000u, 0u)]
