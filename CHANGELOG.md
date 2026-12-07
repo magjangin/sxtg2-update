@@ -2,6 +2,14 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.9.0] - 2026-12-07
+
+> 3차 10회 연속 감사 10회차(30차, 총괄·인수인계 문서 정리). 모드 DLL 동작 변경 없음(v2.8.9와 같은 코드, 버전만 올림). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 469건, `bodycheck`, `sigcheck`, `dumpdiff --self-test`, `lambdascan` 빌드, `py_compile`, `docs_sync --check --trx`), **실기 미확인**. 상세는 [REVIEW_2026-12-07.md](docs/03-development/REVIEW_2026-12-07.md) 30장·총괄.
+
+### 문서
+- [REVIEW_2026-12-07.md](docs/03-development/REVIEW_2026-12-07.md) 30장과 3차 10회 감사 총괄(21~30차 회차별 표·다음 실기 확인 체크리스트), 제목 범위 `v2.8.1 ~ v2.9.0`.
+- [CURRENT_STATUS.md](docs/CURRENT_STATUS.md) 25~30차 변경 이력 보완 및 [HANDOVER_NOTES.md](docs/03-development/HANDOVER_NOTES.md) 실기 검증 현황에 `v2.8.1~v2.9.0` 요약 추가.
+
 ## [2.8.9] - 2026-12-07
 
 > 3차 10회 연속 감사 9회차(29차, 도구·CI·위생 검사). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 469건, `bodycheck`, `sigcheck`, `dumpdiff --self-test`, `lambdascan` 빌드, `py_compile`, `docs_sync --check --trx`), **실기 미확인**. 상세는 [REVIEW_2026-12-07.md](docs/03-development/REVIEW_2026-12-07.md) 29장.
