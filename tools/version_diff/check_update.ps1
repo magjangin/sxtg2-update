@@ -4,6 +4,7 @@
 1. 기준 Cpp2IL 출력(repo cpp2il_out)과 MelonLoader가 새로 만든 Cpp2IL 출력을 비교
    → 형식·필드 오프셋·메서드 시그니처·RVA 차이 개수.
 2. 차이 중 모드가 훅하는 형식(mod 소스의 typeof(...))에 걸린 줄만 따로 출력.
+   2b. 새 빌드에만 있는 서버·Steam 의존 형식·메서드(오프라인 보존 점검 후보, dumpdiff --offline-candidates). 있으면 경고.
 3. slices/에 남은 이전 바이너리 함수와 새 GameAssembly.dll 바이트 비교(python+pefile 있을 때).
 4. -ScriptJson을 주면 훅 대상의 ICF(주소 공유) 개수를 새 빌드 기준으로 다시 셈(icf_check.py).
 5. 빌드된 모드 DLL이 있으면 모든 패치의 인자를 새 인터롭 어셈블리의 훅 대상 시그니처와 대조(tools/sigcheck).
@@ -63,11 +64,11 @@ $metaFile = Get-ChildItem -Path $Game -Directory -Filter "*_Data" -ErrorAction S
     Where-Object { Test-Path $_ } | Select-Object -First 1
 if ($metaFile) { Write-Host "global-metadata.dat: $((Get-Item $metaFile).LastWriteTime)" }
 
-$toolSrc = Join-Path $PSScriptRoot "Program.cs"
 $toolCsproj = Join-Path $PSScriptRoot "dumpdiff.csproj"
-$needsBuild = -not (Test-Path $tool) -or
-    ((Get-Item $toolSrc).LastWriteTimeUtc -gt (Get-Item $tool).LastWriteTimeUtc) -or
-    ((Get-Item $toolCsproj).LastWriteTimeUtc -gt (Get-Item $tool).LastWriteTimeUtc)
+# 소스가 여러 파일(Program.cs, OfflineCandidates.cs)이라 폴더의 .cs 전부와 csproj 중 가장 새것을 본다(v2.8.2).
+$newestToolSrc = @(Get-ChildItem $PSScriptRoot -Filter *.cs -File) + @(Get-Item $toolCsproj) |
+    Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
+$needsBuild = -not (Test-Path $tool) -or ($newestToolSrc.LastWriteTimeUtc -gt (Get-Item $tool).LastWriteTimeUtc)
 if ($needsBuild) {
     Write-Host "dumpdiff 빌드 중..."
     $dotnet = (Get-Command dotnet -ErrorAction SilentlyContinue).Source
@@ -130,9 +131,21 @@ if ($diff.Count -gt 0) {
     Write-Host "    전체 차이: $(Join-Path $work 'diff.txt')"
 }
 
+$stepWarn = @()
+# [2b] 오프라인 보존: 모드가 아직 훅하지 않는 새 서버·Steam 의존 형식·메서드(v2.8.2). [2]는 이미 훅한 형식의 차이만 보므로,
+# 업데이트가 BACKND 호출을 새 서비스·새 메서드로 옮기면 서버 종료 뒤 콜백 대기 멈춤을 여기서만 미리 알 수 있다.
+Write-Host ""
+Write-Host "[2b] 오프라인 보존 점검 후보 (새로 생긴 서버·Steam 의존 멤버, RVA 이동·람다 제외):"
+& $tool --offline-candidates $oldFile $newFile
+if ($LASTEXITCODE -eq 1) {
+    $stepWarn += "새 서버·Steam 의존 멤버 있음([2b])"
+    Write-Host "    위 멤버가 BACKND·Steam을 부르는지 확인하고, 부르면 Features/OfflineBypass.cs에 콜백 즉시 호출 훅을 추가하세요(docs/02-systems/OFFLINE_AND_UNLOCK.md)."
+} elseif ($LASTEXITCODE -ne 0) {
+    $stepWarn += "오프라인 후보 검사 실패($LASTEXITCODE)"
+}
+
 $py = Get-Command python -ErrorAction SilentlyContinue
 $slices = Join-Path $Repo "slices"
-$stepWarn = @()
 if ($py -and (Test-Path $slices)) {
     Write-Host ""
     Write-Host "[3] slices/ 함수 바이트 비교:"

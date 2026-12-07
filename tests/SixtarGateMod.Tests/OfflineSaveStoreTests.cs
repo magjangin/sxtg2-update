@@ -106,6 +106,55 @@ public class OfflineSaveStoreTests : IDisposable
         Assert.False(OfflineSaveStore.Exists(Primary, Legacy, "opt.json"));
     }
 
+    // v2.8.2: 게임 FlagModule.Set은 같은 값도 매번 FileWrite → 같은 내용이면 임시 파일·플러시·교체를 건너뛴다.
+    [Fact]
+    public void Write_SkipsIdenticalContent_ButWritesChanges()
+    {
+        Assert.True(OfflineSaveStore.Write(Primary, "flag_guide", new byte[] { 1, 2, 3 }));
+        string path = Path.Combine(Primary, "flag_guide");
+        var old = new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        File.SetLastWriteTimeUtc(path, old);
+
+        Assert.True(OfflineSaveStore.Write(Primary, "flag_guide", new byte[] { 1, 2, 3 }));
+        Assert.Equal(old, File.GetLastWriteTimeUtc(path)); // 다시 쓰지 않음
+
+        Assert.True(OfflineSaveStore.Write(Primary, "flag_guide", new byte[] { 1, 2, 4 })); // 같은 길이, 다른 내용
+        Assert.Equal(new byte[] { 1, 2, 4 }, File.ReadAllBytes(path));
+        Assert.True(OfflineSaveStore.Write(Primary, "flag_guide", new byte[] { 1, 2 })); // 다른 길이
+        Assert.Equal(new byte[] { 1, 2 }, File.ReadAllBytes(path));
+        Assert.Empty(Directory.GetFiles(Primary, "*.tmp"));
+    }
+
+    [Fact]
+    public void Write_MovesIdenticalLegacyContentToPrimary()
+    {
+        Directory.CreateDirectory(Legacy);
+        File.WriteAllBytes(Path.Combine(Legacy, "opt.json"), new byte[] { 5, 6 });
+        Assert.True(OfflineSaveStore.Write(Primary, "opt.json", new byte[] { 5, 6 }));
+        Assert.Equal(new byte[] { 5, 6 }, File.ReadAllBytes(Path.Combine(Primary, "opt.json"))); // 옛 위치와 같아도 새 위치에 씀
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(64 * 1024)]
+    [InlineData(64 * 1024 + 1)]
+    [InlineData(200_000)]
+    public void HasSameContent_ComparesWholeFileAcrossBufferBoundaries(int length)
+    {
+        Directory.CreateDirectory(Primary);
+        string path = Path.Combine(Primary, "big.bin");
+        var data = new byte[length];
+        new Random(length).NextBytes(data);
+        Assert.False(OfflineSaveStore.HasSameContent(path, data)); // 없음
+        File.WriteAllBytes(path, data);
+        Assert.True(OfflineSaveStore.HasSameContent(path, data));
+        if (length == 0) return;
+        var changed = (byte[])data.Clone();
+        changed[^1] ^= 0xFF; // 마지막 바이트(버퍼 경계 뒤)만 다름
+        Assert.False(OfflineSaveStore.HasSameContent(path, changed));
+    }
+
     [Theory]
     [InlineData("ko-KR", "koreana")]
     [InlineData("ko", "koreana")]
