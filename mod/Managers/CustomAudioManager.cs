@@ -24,7 +24,6 @@ namespace SixtarGateMod.Managers;
 public static class CustomAudioManager
 {
     private const string LOG_PREFIX = "[CustomAudio]";
-    private const string PREVIEW_PREFIX = "preview_";
 
     private sealed class LocalStream
     {
@@ -51,27 +50,15 @@ public static class CustomAudioManager
     {
         album = null;
         filePath = null;
-        isPreview = false;
-        if (string.IsNullOrEmpty(audioName))
-            return false;
-
-        string trackId = audioName;
-        if (trackId.StartsWith(PREVIEW_PREFIX, StringComparison.OrdinalIgnoreCase))
-        {
-            trackId = trackId.Substring(PREVIEW_PREFIX.Length);
-            isPreview = true;
-        }
-
-        if (!trackId.StartsWith("CUSTOM_", StringComparison.OrdinalIgnoreCase))
+        if (!AudioMath.TryParseAudioName(audioName, out string trackId, out isPreview))
             return false;
 
         album = CustomTrackManager.FindAlbum(trackId);
         if (album == null)
             return false;
 
-        filePath = isPreview && album.HasCustomPreview ? album.PreviewPath : (album.HasCustomBgm ? album.BgmPath : null);
-        if (filePath != null)
-            filePath = Path.GetFullPath(filePath);
+        string? selected = AudioMath.SelectAudioPath(album, isPreview);
+        filePath = selected != null ? Path.GetFullPath(selected) : null;
         return true;
     }
 
@@ -88,6 +75,7 @@ public static class CustomAudioManager
     /// </param>
     public static void PlayLocal(SoundModuleForFMOD module, string filePath, ISoundModule.SoundChannel channel, float position, bool loop = false)
     {
+        if (module == null || string.IsNullOrEmpty(filePath)) return;
         StopLocal(channel);
         module.Stop(channel);
 
@@ -118,6 +106,7 @@ public static class CustomAudioManager
         try
         {
             volume = module.GetVolume(channel) * GetCorrectionVolume(module);
+            if (!float.IsFinite(volume)) volume = 1f;
             ch.setVolume(volume);
             uint lengthMs = 0;
             if (sound.getLength(out uint len, TIMEUNIT.MS) == RESULT.OK) lengthMs = len;

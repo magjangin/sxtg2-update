@@ -136,7 +136,10 @@ public static class CustomBga
         {
             yield return new WaitForSeconds(delay);
             if (seq == _playSeq && player != null && player.isActiveAndEnabled && Core.IsCustomTrackActive)
-                player.Play();
+            {
+                try { player.Play(); }
+                catch (Exception ex) { Core.WarnOnce(ref _hookErrorLogged, "[BGA] 커스텀 BGA 지연 재생 실패(게임 동작으로)", ex); }
+            }
         }
     }
 
