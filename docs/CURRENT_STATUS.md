@@ -1,6 +1,6 @@
-# 현재 상태 (2026-12-06, v2.7.8)
+# 현재 상태 (2026-12-07, v2.7.9)
 
-게임 Steam Build `26945073`(`Release 1 (1028)`, v2.4.3 커스텀 곡 플레이~결과 화면 실기 검증), MelonLoader 0.7.3, 정적 패치 클래스 137개 + 동적 훅 2개 = 139개(`[Harmony] 패치 137개 모두 적용 완료`). v2.4.4~v2.7.8 변경분은 오프라인 검증 완료(실기 미확인). 시작 로그의 `[UpdateGuard] 게임 빌드 … (실기 검증된 빌드)`로 빌드 확인.
+게임 Steam Build `26945073`(`Release 1 (1028)`, v2.4.3 커스텀 곡 플레이~결과 화면 실기 검증), MelonLoader 0.7.3, 정적 패치 클래스 137개 + 동적 훅 2개 = 139개(`[Harmony] 패치 137개 모두 적용 완료`). v2.4.4~v2.7.9 변경분은 오프라인 검증 완료(실기 미확인). 시작 로그의 `[UpdateGuard] 게임 빌드 … (실기 검증된 빌드)`로 빌드 확인.
 
 ## 기능별 상태
 
@@ -117,6 +117,7 @@
 73. 16차·플레이 오버레이·v2.7.6 (2026-12-06, [상세](03-development/REVIEW_2026-12-06_2.md) 16장): **병목** 판정바 모양 스프라이트 실패를 기억하지 않아 매 프레임 버퍼 재생성·업로드 재시도·경고. **버그** `Sprite.Create` 예외로 판정바 전체가 안 그려지던 것. **리팩터링** 순수 모듈 `ShapeMask`(xUnit **414건**). **검증:** Release 빌드, xUnit 414건, `bodycheck`, `sigcheck` (**실기 미확인**).
 74. 17차·오프라인 세이브·해금·v2.7.7 (2026-12-06, [상세](03-development/REVIEW_2026-12-06_2.md) 17장): **버그** Steam 미실행 시 언어가 늘 `"english"`(MelonLoader .NET 세계화 고정 모드라 `CurrentUICulture`가 늘 고정 문화권) → `GetUserDefaultUILanguage` 우선. **테스트** LANGID 8건(xUnit **422건**). **검증:** Release 빌드, xUnit 422건, `bodycheck`, `sigcheck` (**실기 미확인**).
 75. 18차·업데이트 감시·테스트 런타임 일치·v2.7.8 (2026-12-06, [상세](03-development/REVIEW_2026-12-06_2.md) 18장): **테스트 신뢰성** 단위 테스트를 MelonLoader와 같은 세계화 고정 모드로(17차 언어 버그를 놓친 원인), `RuntimeParityTests`, `CurrentCultureIsOnlyAFallback`(xUnit **426건**). `UpdateGuard`·`BuildFingerprint`·`ModConfig` 검토(고칠 것 없음). **검증:** Release 빌드, xUnit 426건, `bodycheck`, `sigcheck` (**실기 미확인**).
+76. 19차·도구·CI·v2.7.9 (2026-12-07, [상세](03-development/REVIEW_2026-12-06_2.md) 19장): **도구** `docs_sync --trx`(문서 건수 정적 집계를 실제 xUnit 실행 건수와 대조, CI·`release.ps1` 연동), `--bump` 버전 역행 거부, 릴리즈 노트 테스트 건수를 TRX에서(로캘 무관). 모드 DLL 동작 변경 없음. **검증:** Release 빌드, xUnit 426건, `bodycheck`, `sigcheck`, `docs_sync --check --trx` (**실기 미확인**).
 
 ## 알려진 한계
 
