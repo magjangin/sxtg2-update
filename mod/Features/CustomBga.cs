@@ -93,9 +93,11 @@ public static class CustomBga
     {
         public static bool Prefix(BackgroundUIProcessor __instance)
         {
-            if (!IsCustomBgaPlayable(__instance)) return true;
+            if (!Core.IsCustomTrackActive) return true;
             try
             {
+                // 재생 가능 판정(bgaPlayer·source·url 읽기)도 IL2CPP 호출이라 try 안에서(v2.8.1).
+                if (!IsCustomBgaPlayable(__instance)) return true;
                 // Same as the original body minus the clip == null early return.
                 __instance._isPlayStarted = true;
                 if (__instance._isReservedPause)
@@ -143,9 +145,10 @@ public static class CustomBga
     {
         public static bool Prefix(BackgroundUIProcessor __instance)
         {
-            if (!IsCustomBgaPlayable(__instance)) return true;
+            if (!Core.IsCustomTrackActive) return true;
             try
             {
+                if (!IsCustomBgaPlayable(__instance)) return true;
                 _playSeq++;
                 if (!__instance._isPlayStarted)
                 {
