@@ -56,6 +56,7 @@ mod/
 Core.OnInitializeMelon
   ├─ CustomTrackManager.Initialize: hwa 스캔을 작업 스레드에서 시작 (CustomNoteSkin PNG 해독도 작업 스레드)
   ├─ PatchResilience.ApplyAllPatches(HarmonyInstance, LoggerInstance, gameRoot)
+       → 패치 클래스 찾기는 IsDefined (속성 인자 typeof(게임 형식)를 해석하지 않음 — 형식이 없어져도 나머지 패치는 붙음), 준비는 패치별 try
        → PatchPreflight.Check: 패치 코드·호출 그래프 사전 JIT (사라진 인터롭 멤버면 건너뜀)
        → 대상 해석(TargetMethod / [HarmonyPatch], 오버로드·바뀐 시그니처는 패치 인자로 골라 ManualTargets)
        → PatchSignatureCheck.Check: 패치 인자 ↔ 대상 시그니처 (값 형식 불일치면 건너뜀)
