@@ -281,6 +281,7 @@ public static class LambdaTranslator
         string[]? requiredClosureMembers = null,
         Type? ownerType = null)
     {
+        if (outerType == null) return null;
         _requestedKeys.Add(key);
         // 같은 프로세스 내 반복 호출(ICF 검사 -> Harmony 패치)은 메모리 캐시로 즉시 반환
         if (_resolvedMethods.TryGetValue(key, out var inMemory))
@@ -606,6 +607,7 @@ public static class LambdaTranslator
     /// </summary>
     public static MethodInfo? TranslateMethodInType(string key, Type closureType, string methodPrefix, Type[] paramTypes)
     {
+        if (closureType == null) return null;
         _requestedKeys.Add(key);
         if (_resolvedMethods.TryGetValue(key, out var inMemory)) return inMemory;
 
@@ -675,6 +677,9 @@ public static class LambdaTranslator
         out Func<Il2CppObjectBase, int>? getState,
         out Action<Il2CppObjectBase, int>? setState)
     {
+        getState = null;
+        setState = null;
+        if (outerType == null) return null;
         _requestedKeys.Add(key);
         _stopwatch.Start();
         try { return TranslateCoroutineMoveNextCore(key, outerType, coroutinePrefix, out getState, out setState); }
@@ -992,7 +997,7 @@ public static class LambdaTranslator
             $"(RVA={rvaHex}, how={how}, 후보 {candidateCount}개{(targetFieldOffset > 0 ? $", FieldOffset=0x{targetFieldOffset:X}" : "")})");
     }
 
-    private static readonly Regex EntryRx = new("\"(?<key>[^\"]+)\"\\s*:\\s*\\{(?<body>[^{}]*)\\}", RegexOptions.Compiled);
+    private static readonly Regex EntryRx = new("\"(?<key>(?:[^\"\\\\]|\\\\.)+)\"\\s*:\\s*\\{(?<body>[^{}]*)\\}", RegexOptions.Compiled);
 
     private static void LoadCache()
     {
@@ -1054,7 +1059,7 @@ public static class LambdaTranslator
         var sb = new StringBuilder();
         sb.AppendLine("{");
         sb.AppendLine($"  \"buildFingerprint\": \"{EscapeJson(_currentBuildFingerprint)}\",");
-        sb.AppendLine($"  \"updatedAt\": \"{DateTime.Now:yyyy-MM-dd HH:mm:ss}\",");
+        sb.AppendLine($"  \"updatedAt\": \"{DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)}\",");
         sb.AppendLine("  \"entries\": {");
 
         var keys = new List<string>(_entries.Keys);

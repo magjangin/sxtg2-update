@@ -2,6 +2,18 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.8.8] - 2026-12-07
+
+> 3차 10회 연속 감사 8회차(28차, 람다 번역·x64 해독기). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 468건, `bodycheck`, `sigcheck`, `docs_sync --check --trx`), **실기 미확인**. 상세는 [REVIEW_2026-12-07.md](docs/03-development/REVIEW_2026-12-07.md) 28장.
+
+### 안정성 (`Managers/LambdaNames.cs`, `Managers/LambdaTranslator.cs`, `Managers/IcfScanner.cs`)
+- `LambdaNames`: `MatchesPrefix`·`IsClosureTypeName`·`IsStateMachineTypeName`·`StateMachineOrdinal`·`UnescapeJson`에 null/빈 문자열 입력 가드 추가.
+- `LambdaTranslator`: `TranslateClosureMethod`·`TranslateMethodInType`·`TranslateCoroutineMoveNext`의 null 형식 인자 가드, `EntryRx` 키 이스케이프 지원(`(?:[^"\\]|\\.)+`), `SaveCache` `updatedAt` `InvariantCulture` 명시.
+- `IcfScanner`: `Prepare` `targets == null` 가드 및 `Scan`의 `il2cpp_domain_get`/`il2cpp_domain_get_assemblies` `IntPtr.Zero`/`null` 포인터 역참조 방지.
+
+### 테스트
+- `LambdaNamesTests` +1건(null/빈 입력 가드), `NativeLambdaScanTests` +1건(전방 무조건 `jmp` `ret` 건너뜀 + `MovLoad64` 레지스터 복사) (**466건 → 468건**).
+
 ## [2.8.7] - 2026-12-07
 
 > 3차 10회 연속 감사 7회차(27차, 플레이 기능·오버레이). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 466건, `bodycheck`, `sigcheck`, `docs_sync --check --trx`), **실기 미확인**. 상세는 [REVIEW_2026-12-07.md](docs/03-development/REVIEW_2026-12-07.md) 27장.
