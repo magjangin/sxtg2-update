@@ -735,4 +735,28 @@ public class SourceHygieneTests
         // 리터럴이었던 new Color가 하나만 남아야 함
         Assert.Single(Regex.Matches(stripped, @"new Color\(1,\s*1,\s*1\)"));
     }
+
+    [Fact]
+    public void CriticalPatchesHaveNonEmptyImpactAndHarmonyPatch()
+    {
+        var offenders = new List<string>();
+        var rx = new Regex(@"\[CriticalPatch\((?<arg>[^)]*)\)\]\s*(?:\[[^\]]+\]\s*)*public static class\s+(?<cls>\w+)", RegexOptions.Compiled);
+        foreach (string path in ModSources())
+        {
+            string text = File.ReadAllText(path);
+            foreach (Match m in rx.Matches(text))
+            {
+                string arg = m.Groups["arg"].Value.Trim();
+                string cls = m.Groups["cls"].Value;
+                if (arg.Length < 3 || arg == "\"\"")
+                    offenders.Add($"{Path.GetFileName(path)} {cls}: [CriticalPatch] 사유가 비어 있음");
+                // 같은 클래스 바로 앞/뒤 어트리뷰트 묶음에 HarmonyPatch가 있어야 함
+                int start = Math.Max(0, m.Index - 200);
+                string around = text.Substring(start, m.Index + m.Length - start);
+                if (!around.Contains("[HarmonyPatch", StringComparison.Ordinal))
+                    offenders.Add($"{Path.GetFileName(path)} {cls}: [CriticalPatch]가 [HarmonyPatch] 클래스에 없음");
+            }
+        }
+        Assert.True(offenders.Count == 0, "[CriticalPatch] 규칙 위반:\n" + string.Join("\n", offenders));
+    }
 }
