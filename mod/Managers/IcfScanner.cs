@@ -42,7 +42,7 @@ public static class IcfScanner
         Available = false;
         _byRva.Clear();
         _base = LambdaTranslator.GameAssemblyBase;
-        if (targets.Count == 0)
+        if (targets == null || targets.Count == 0)
         {
             Melon<Core>.Logger.Warning($"{LOG_PREFIX} 검사할 훅 대상 주소가 0개입니다 — 주소 공유 검사를 건너뜁니다.");
             return;
@@ -114,8 +114,10 @@ public static class IcfScanner
         int total = 0;
 
         IntPtr domain = IL2CPP.il2cpp_domain_get();
+        if (domain == IntPtr.Zero) return 0;
         uint assemblyCount = 0;
         IntPtr* assemblies = IL2CPP.il2cpp_domain_get_assemblies(domain, ref assemblyCount);
+        if (assemblies == null) return 0;
         for (uint a = 0; a < assemblyCount; a++)
         {
             IntPtr image = IL2CPP.il2cpp_assembly_get_image(assemblies[a]);
