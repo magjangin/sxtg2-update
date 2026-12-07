@@ -44,6 +44,7 @@ public static class JudgmentBar
 
     public static void RegisterHit(float deltaTimeSeconds, int judge)
     {
+        if (!float.IsFinite(deltaTimeSeconds)) return;
         float offsetMs = -deltaTimeSeconds * 1000f;
         if (offsetMs == 0f) offsetMs = 0f; // IEEE-754 -0.0f 부호 비트 제거 (AutoPlay 0ms 시 "+-0.0 ms" 방지)
         float now = Time.time;
@@ -110,7 +111,7 @@ public static class JudgmentBar
 
         var ranges = PlayAssist.RangeMs;
         float maxMs = ranges[3];
-        if (maxMs <= 0f) maxMs = 187f;
+        if (!(maxMs > 0f) || !float.IsFinite(maxMs)) maxMs = 187f;
         float pxPerMs = (vertical ? barH / 2f : barW / 2f) / maxMs;
 
         DrawShape(shape, new Box(cx - barW / 2f, cy - barH / 2f, barW, barH), Background);
