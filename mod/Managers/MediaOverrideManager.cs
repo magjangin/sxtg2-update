@@ -74,7 +74,7 @@ public static class MediaOverrideManager
     /// </summary>
     public static void RequestAlbumSprite(CustomAlbumInfo album, Action<Sprite> onReady)
     {
-        if (album == null || !album.HasCustomJacket) return;
+        if (album == null || !album.HasCustomJacket || onReady == null) return;
         string key = KeyOf(album);
         if (TryCached(key, out var cached))
         {
@@ -106,6 +106,7 @@ public static class MediaOverrideManager
     /// <summary>Decodes every custom jacket in the background, one request at a time, so browsing never waits.</summary>
     public static void PreloadAll(IEnumerable<CustomAlbumInfo> albums)
     {
+        if (albums == null) return;
         var list = new List<CustomAlbumInfo>(albums);
         if (_preloading)
         {
@@ -136,12 +137,12 @@ public static class MediaOverrideManager
             {
                 if (album == null || !album.HasCustomJacket) continue;
                 string key = KeyOf(album);
-                if (SpriteCache.ContainsKey(key) || Failed.Contains(key)) continue;
+                if (TryCached(key, out _) || Failed.Contains(key)) continue;
                 bool done = false;
                 RequestAlbumSprite(album, _ => done = true);
                 float waitUntil = Time.realtimeSinceStartup + 10f;
                 while (!done && Pending.ContainsKey(key) && Time.realtimeSinceStartup < waitUntil) yield return null;
-                if (SpriteCache.ContainsKey(key)) loaded++;
+                if (TryCached(key, out _)) loaded++;
             }
             Core.DebugLog($"{LOG_PREFIX} 자켓 {loaded}장 미리 로드 ({(DateTime.Now - started).TotalSeconds:F1}초)");
         }
@@ -370,6 +371,11 @@ public static class MediaOverrideManager
             // Called from Initialize and again after the game's async VideoClip callback; keep an already-loaded URL.
             if (videoPlayer.source == VideoSource.Url && videoPlayer.url == url)
                 return true;
+            if (!File.Exists(url))
+            {
+                Melon<Core>.Logger.Warning($"{LOG_PREFIX} BGA 파일이 없어 교체 생략: '{url}'");
+                return false;
+            }
 
             if (videoPlayer.isPlaying)
                 videoPlayer.Stop();
