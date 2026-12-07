@@ -119,7 +119,7 @@ public static class PlayAssist
         for (int i = 0; i < timings.Count; i++)
         {
             var unit = timings[i];
-            if (unit != null && unit.id >= 0 && unit.id < RangeMs.Length && unit.range > 0f)
+            if (unit != null && unit.id >= 0 && unit.id < RangeMs.Length && float.IsFinite(unit.range) && unit.range > 0f)
                 RangeMs[unit.id] = unit.range * 1000f;
         }
     }
@@ -254,29 +254,37 @@ public static class PlayAssist
         public static void Prefix(ScoreProcessor __instance, out (Il2CppSystem.Action<int>? score, Il2CppSystem.Action<int>? reverse) __state)
         {
             __state = (null, null);
-            if (__instance == null) return;
-            bool customMax = ModConfig.IsMaxScoreCustom;
-            bool wantCountdown = ModConfig.ScoreInvertCountdown;
-            if (!customMax && !wantCountdown) return;
+            try
+            {
+                if (__instance == null) return;
+                bool customMax = ModConfig.IsMaxScoreCustom;
+                bool wantCountdown = ModConfig.ScoreInvertCountdown;
+                if (!customMax && !wantCountdown) return;
 
-            var reverse = __instance.OnReverseScoreUpdate;
-            if (!customMax && reverse == null) return;
+                var reverse = __instance.OnReverseScoreUpdate;
+                if (!customMax && reverse == null) return;
 
-            var score = __instance.OnScoreUpdate;
-            bool countdown = wantCountdown && reverse != null && score != null;
-            if (!customMax && !countdown) return;
+                var score = __instance.OnScoreUpdate;
+                bool countdown = wantCountdown && reverse != null && score != null;
+                if (!customMax && !countdown) return;
 
-            __state = (score, reverse);
-            _scored = false;
-            if (score != null) __instance.OnScoreUpdate = ScoreWrapper(score);
-            if (reverse != null)
-                __instance.OnReverseScoreUpdate = countdown ? NoOp() : ReverseWrapper(reverse);
+                __state = (score, reverse);
+                _scored = false;
+                if (score != null) __instance.OnScoreUpdate = ScoreWrapper(score);
+                if (reverse != null)
+                    __instance.OnReverseScoreUpdate = countdown ? NoOp() : ReverseWrapper(reverse);
+            }
+            catch (Exception ex) { Core.WarnOnce(ref _hookErrorLogged, "[PlayAssist] 점수 훅 실패(게임 점수대로)", ex); }
         }
 
         public static void Postfix((Il2CppSystem.Action<int>? score, Il2CppSystem.Action<int>? reverse) __state)
         {
-            if (ModConfig.ScoreInvertCountdown && __state.reverse != null && _scored)
-                __state.reverse.Invoke(Math.Max(0, MaxScoreTotal - _lastScore));
+            try
+            {
+                if (ModConfig.ScoreInvertCountdown && __state.reverse != null && _scored)
+                    __state.reverse.Invoke(Math.Max(0, MaxScoreTotal - _lastScore));
+            }
+            catch (Exception ex) { Core.WarnOnce(ref _hookErrorLogged, "[PlayAssist] 점수 훅 실패(게임 점수대로)", ex); }
         }
 
         public static void Finalizer(ScoreProcessor __instance, (Il2CppSystem.Action<int>? score, Il2CppSystem.Action<int>? reverse) __state)
