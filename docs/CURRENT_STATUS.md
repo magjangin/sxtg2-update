@@ -1,4 +1,4 @@
-# 현재 상태 (2026-12-07, v2.8.2)
+# 현재 상태 (2026-12-07, v2.8.3)
 
 게임 Steam Build `26945073`(`Release 1 (1028)`, v2.4.3 커스텀 곡 플레이~결과 화면 실기 검증), MelonLoader 0.7.3, 정적 패치 클래스 137개 + 동적 훅 2개 = 139개(`[Harmony] 패치 137개 모두 적용 완료`). v2.4.4~v2.8.0 변경분은 오프라인 검증 완료(실기 미확인). 시작 로그의 `[UpdateGuard] 게임 빌드 … (실기 검증된 빌드)`로 빌드 확인.
 
@@ -121,6 +121,7 @@
 77. 20차·최종 문서 정리·v2.8.0 (2026-12-07, [상세](03-development/REVIEW_2026-12-06_2.md) 20장·총괄): 2차 10회 감사(v2.7.1~v2.8.0) 총괄, `rationale.md` 7항(훅 예외 격리·세계화 고정 모드 원칙), `HANDOVER_NOTES`·`AGENTS.md` 갱신. 모드 DLL 동작은 v2.7.9와 같음. **검증:** Release 빌드, xUnit 426건, `bodycheck`, `sigcheck`, `docs_sync --check --trx` (**실기 미확인**).
 78. 21차·곡 선택 → 플레이 진입 `bool` Prefix 격리·v2.8.1 (2026-12-07, [상세](03-development/REVIEW_2026-12-07.md) 21장): **안정성** `GotoMusicSelect` Prefix에 `try`가 없어 마라톤 다음 곡 준비 예외 시 결과 화면에서 못 나가던 것, 곡 시작 번들 콜백·차트 주입·음원 재생·CUSTOM 탭·BGA·해금 Prefix의 `try` 밖 게임 객체 읽기, 씬 로드 처리 단계별 격리(실기 확인 기록이 빠지던 것), 마라톤 `Abort()`. **테스트** `BoolPrefixesAreGuarded`(xUnit **427건**). **검증:** Release 빌드, xUnit 427건, `bodycheck`, `sigcheck`, `docs_sync --check --trx` (**실기 미확인**).
 79. 22차·오프라인 보존 계층·v2.8.2 (2026-12-07, [상세](03-development/REVIEW_2026-12-07.md) 22장): **병목** Steam 미실행 시 게임이 같은 플래그를 반복 저장(`FlagModule.Set`은 값 비교 없이 `FileWrite`)할 때마다 메인 스레드에서 임시 파일 쓰기·플러시하던 것 → 같은 내용이면 생략. **업데이트 내성** `check_update.ps1` [2b]: 새 빌드에만 있는 서버·Steam 의존 형식·메서드(RVA 이동·람다 제외) 목록과 경고(`dumpdiff --offline-candidates`, CI `--self-test`). **안정성** 세션 커넥터(`IsConnect`·`InitailizeViewItem`) Prefix 격리, Arkk 보상 계산 실패 `WarnOnce`. **검증:** Release 빌드, xUnit 434건, `bodycheck`, `sigcheck`, `check_update.ps1`([2b] 0개), `docs_sync --check --trx` (**실기 미확인**).
+80. 23차·패치 인프라·v2.8.3 (2026-12-07, [상세](03-development/REVIEW_2026-12-07.md) 23장): **업데이트 내성(치명)** `[HarmonyPatch(typeof(X))]`의 `X`가 업데이트로 없어지면 패치 클래스를 찾던 `GetCustomAttributes`가 `TypeLoadException`을 던져 부팅 패치가 **하나도** 붙지 않던 것(오프라인 우회 포함) → `IsDefined`로 찾고 패치별 준비·ICF 준비 격리, `tools/sigcheck`도 같은 이유로 죽던 것. **거짓 건너뜀** 반환형 int → 같은 크기 열거형 변경 시 `__result` 대조가 오류로 보던 것. **테스트** `HarmonyPatchAttributesAreReadOnlyInsideTry`·전제 시험·열거형 반환(xUnit **437건**). **검증:** Release 빌드, xUnit 437건, 돌연변이 시험(옛 코드 2곳 검출), `bodycheck`, `sigcheck`, `docs_sync --check --trx` (**실기 미확인**).
 
 ## 알려진 한계
 

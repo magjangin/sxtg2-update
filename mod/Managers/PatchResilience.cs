@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.IO;
 using System.Linq.Expressions;
 using System.Reflection;
 using System.Runtime.InteropServices;
@@ -85,53 +86,67 @@ public static class PatchResilience
         var signatureWarnings = new List<string>();
         foreach (var type in AccessTools.GetTypesFromAssembly(typeof(Core).Assembly))
         {
-            if (type.GetCustomAttributes(typeof(HarmonyPatch), false).Length == 0) continue;
+            // 패치 클래스 찾기는 IsDefined로(v2.8.3): GetCustomAttributes(typeof(HarmonyPatch))는 속성 인자 typeof(게임 형식)를
+            // 해석하므로, 업데이트로 그 형식이 없어지거나 이름이 바뀌면 TypeLoadException을 던진다. 전에는 이 예외가 이 반복문
+            // 밖으로 나가 패치가 하나도 붙지 않았다(오프라인 우회 포함). IsDefined는 속성 형식만 본다(실험으로 확인).
+            if (!type.IsDefined(typeof(HarmonyPatch), false)) continue;
 
-            preflightTime.Start();
-            string? broken = PatchPreflight.Check(type);
-            preflightTime.Stop();
-            if (broken != null)
+            // 준비 단계(사전 JIT·대상 해석·시그니처 대조)의 예상 밖 예외는 그 패치만 건너뛴다.
+            try
             {
-                skippedPreflight++;
-                logger.Error($"[Harmony/Preflight] '{type.Name}' 건너뜀: 게임 업데이트로 모드가 쓰는 멤버가 바뀜 — {broken}");
-                NoteCritical(type, criticalMissing);
-                continue;
-            }
-
-            var targets = new List<(MethodBase, IntPtr)>();
-            var resolved = new List<MethodBase>();
-            foreach (var target in ResolveDeclaredTargets(type, logger))
-            {
-                if (target == null) continue;
-                resolved.Add(target);
-            }
-
-            // 패치 인자 ↔ 대상 시그니처 대조(2026-11-19): Harmony는 인자를 이름으로만 묶어, 업데이트로 형식이 바뀌면
-            // 그대로 붙은 뒤 첫 호출에서 잘못된 값을 읽거나 크래시한다.
-            if (resolved.Count > 0)
-            {
-                signatureWarnings.Clear();
-                string? mismatch;
-                try { mismatch = PatchSignatureCheck.Check(type, resolved, signatureWarnings); }
-                catch (Exception ex) { mismatch = null; logger.Warning($"[Harmony/Signature] '{type.Name}' 대조 중 예외(건너뛰지 않음): {ex.Message}"); }
-                foreach (var w in signatureWarnings)
-                    logger.Warning($"[Harmony/Signature] '{type.Name}' {w} — 업데이트로 형식이 바뀌었을 수 있음");
-                if (mismatch != null)
+                preflightTime.Start();
+                string? broken;
+                try { broken = PatchPreflight.Check(type); }
+                finally { preflightTime.Stop(); }
+                if (broken != null)
                 {
                     skippedPreflight++;
-                    logger.Error($"[Harmony/Signature] '{type.Name}' 건너뜀: 게임 업데이트로 훅 대상 시그니처가 바뀜 — {mismatch}");
+                    logger.Error($"[Harmony/Preflight] '{type.Name}' 건너뜀: 게임 업데이트로 모드가 쓰는 멤버가 바뀜 — {broken}");
                     NoteCritical(type, criticalMissing);
                     continue;
                 }
-            }
 
-            foreach (var target in resolved)
-            {
-                IntPtr code = GetNativeCodePointer(target);
-                targets.Add((target, code));
-                if (code != IntPtr.Zero) addresses.Add(code);
+                var targets = new List<(MethodBase, IntPtr)>();
+                var resolved = new List<MethodBase>();
+                foreach (var target in ResolveDeclaredTargets(type, logger))
+                {
+                    if (target == null) continue;
+                    resolved.Add(target);
+                }
+
+                // 패치 인자 ↔ 대상 시그니처 대조(2026-11-19): Harmony는 인자를 이름으로만 묶어, 업데이트로 형식이 바뀌면
+                // 그대로 붙은 뒤 첫 호출에서 잘못된 값을 읽거나 크래시한다.
+                if (resolved.Count > 0)
+                {
+                    signatureWarnings.Clear();
+                    string? mismatch;
+                    try { mismatch = PatchSignatureCheck.Check(type, resolved, signatureWarnings); }
+                    catch (Exception ex) { mismatch = null; logger.Warning($"[Harmony/Signature] '{type.Name}' 대조 중 예외(건너뛰지 않음): {ex.Message}"); }
+                    foreach (var w in signatureWarnings)
+                        logger.Warning($"[Harmony/Signature] '{type.Name}' {w} — 업데이트로 형식이 바뀌었을 수 있음");
+                    if (mismatch != null)
+                    {
+                        skippedPreflight++;
+                        logger.Error($"[Harmony/Signature] '{type.Name}' 건너뜀: 게임 업데이트로 훅 대상 시그니처가 바뀜 — {mismatch}");
+                        NoteCritical(type, criticalMissing);
+                        continue;
+                    }
+                }
+
+                foreach (var target in resolved)
+                {
+                    IntPtr code = GetNativeCodePointer(target);
+                    targets.Add((target, code));
+                    if (code != IntPtr.Zero) addresses.Add(code);
+                }
+                plan.Add((type, targets));
             }
-            plan.Add((type, targets));
+            catch (Exception ex)
+            {
+                skippedPreflight++;
+                logger.Error($"[Harmony/Preflight] '{type.Name}' 건너뜀: 패치 준비 중 예외 — {ex.GetType().Name}: {ex.Message}{MissingTypeHint(ex)}");
+                NoteCritical(type, criticalMissing);
+            }
         }
         foreach (var resolve in DynamicPatchTargets)
         {
@@ -146,8 +161,10 @@ public static class PatchResilience
             }
         }
 
-        // 2) 그 주소들을 다른 메서드가 같이 쓰는지 런타임에서 센다(같은 빌드면 캐시).
-        IcfScanner.Prepare(addresses, gameRoot);
+        // 2) 그 주소들을 다른 메서드가 같이 쓰는지 런타임에서 센다(같은 빌드면 캐시). 실패해도 빈 스텁 검사는 남으므로
+        //    패치 적용은 계속한다(전에는 여기서 예외가 나면 패치가 하나도 붙지 않았다).
+        try { IcfScanner.Prepare(addresses, gameRoot); }
+        catch (Exception ex) { logger.Warning($"[Harmony/ICFGuard] 주소 공유 검사 준비 실패 — 빈 스텁 검사만 함: {ex.GetType().Name}: {ex.Message}"); }
 
         // 3) 대상별로 검사하고 패치
         foreach (var (type, targets) in plan)
@@ -208,6 +225,12 @@ public static class PatchResilience
         UpdateGuard.ReportPatchSummary(applied, skippedIcf, skippedPreflight, failed, criticalMissing.Count, FallbackResolved, LambdaTranslator.UnverifiedCount);
         PatchPreflight.TrimStartupCaches();
     }
+
+    /// <summary>형식 로드 실패면 업데이트로 게임 형식이 없어지거나 이름이 바뀐 것이라는 안내.</summary>
+    private static string MissingTypeHint(Exception ex)
+        => ex is TypeLoadException or FileNotFoundException or FileLoadException
+            ? " (게임 업데이트로 [HarmonyPatch]·패치 코드가 가리키는 게임 형식이 없어지거나 이름이 바뀜)"
+            : "";
 
     private static void NoteCritical(Type patchType, List<string> criticalMissing)
     {
@@ -355,7 +378,7 @@ public static class PatchResilience
             var inner = ex is TargetInvocationException tie && tie.InnerException != null ? tie.InnerException : ex;
             string hint = inner is AmbiguousMatchException
                 ? " (게임 업데이트로 같은 이름의 오버로드가 생김: [HarmonyPatch]에 인자 형식을 지정해야 함)"
-                : "";
+                : MissingTypeHint(inner);
             logger.Warning($"[Harmony] '{patchType.Name}' 대상 메서드 탐색 중 예외: {inner.GetType().Name}: {inner.Message}{hint}");
         }
         return list;

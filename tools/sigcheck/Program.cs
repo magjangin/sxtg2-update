@@ -51,7 +51,9 @@ const BindingFlags Flags = BindingFlags.Static | BindingFlags.Public | BindingFl
 int ok = 0, errors = typeLoadFailed ? 1 : 0, warnings = 0, runtimeNeeded = 0, overloaded = 0, changed = 0, resolveFallbacks = 0;
 foreach (var t in types.OrderBy(t => t.FullName, StringComparer.Ordinal))
 {
-    if (t.GetCustomAttributes(typeof(HarmonyPatch), false).Length == 0) continue;
+    // IsDefined는 속성 인자 typeof(게임 형식)를 해석하지 않는다. 업데이트로 그 형식이 없어지면 GetCustomAttributes가
+    // TypeLoadException을 던져 이 도구가 통째로 죽었다(v2.8.3). 그런 패치는 아래 '대상 탐색 실패' 오류로 보고된다.
+    if (!t.IsDefined(typeof(HarmonyPatch), false)) continue;
     if (checkTokens != null)
     {
         try

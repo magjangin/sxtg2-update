@@ -1,3 +1,5 @@
+using System.Reflection;
+using System.Reflection.Emit;
 using System.Text.RegularExpressions;
 using Xunit;
 
@@ -149,13 +151,72 @@ public class SourceHygieneTests
     /// <summary><paramref name="open"/>의 '{'에 짝이 맞는 '}'까지의 안쪽(주석·문자열을 지운 텍스트 기준).</summary>
     private static string BlockBody(string text, int open)
     {
+        int close = BlockEnd(text, open);
+        return text.Substring(open + 1, close - open - 1);
+    }
+
+    /// <summary><paramref name="open"/>의 '{'에 짝이 맞는 '}'의 위치.</summary>
+    private static int BlockEnd(string text, int open)
+    {
         int depth = 0;
         for (int i = open; i < text.Length; i++)
         {
             if (text[i] == '{') depth++;
-            else if (text[i] == '}' && --depth == 0) return text.Substring(open + 1, i - open - 1);
+            else if (text[i] == '}' && --depth == 0) return i;
         }
         throw new InvalidOperationException("짝이 맞지 않는 중괄호");
+    }
+
+    // [HarmonyPatch(typeof(게임 형식), …)]의 형식 인자는 GetCustomAttributes 때 해석된다. 업데이트로 그 형식이 없어지면
+    // TypeLoadException이라, 패치 찾기는 IsDefined로 하고 속성 읽기는 패치별 try 안에서만 한다(v2.8.3: 전에는 형식 하나가
+    // 없어지면 부팅 패치 적용이 통째로 끝나 패치 0개, tools/sigcheck도 죽음).
+    [Fact]
+    public void HarmonyPatchAttributesAreReadOnlyInsideTry()
+    {
+        var files = ModSources().Append(Path.Combine(RepoRoot(), "tools", "sigcheck", "Program.cs"));
+        var offenders = new List<string>();
+        int reads = 0;
+        foreach (string file in files)
+        {
+            string text = StripCommentsAndStrings(File.ReadAllText(file));
+            var tries = Regex.Matches(text, @"\btry\s*\{")
+                .Select(m => (Open: m.Index + m.Length - 1, Close: BlockEnd(text, m.Index + m.Length - 1)))
+                .ToList();
+            foreach (Match m in Regex.Matches(text, @"GetCustomAttributes\s*\(\s*typeof\s*\(\s*HarmonyPatch\s*\)"))
+            {
+                reads++;
+                if (!tries.Any(t => t.Open < m.Index && m.Index < t.Close))
+                    offenders.Add($"{Path.GetRelativePath(RepoRoot(), file)}:{text.Take(m.Index).Count(c => c == '\n') + 1}");
+            }
+        }
+        Assert.True(reads > 0, "HarmonyPatch 속성 읽기를 하나도 찾지 못함(정규식이 낡음)");
+        Assert.True(offenders.Count == 0, "try 밖에서 HarmonyPatch 속성 인자를 해석함(IsDefined를 쓸 것): " + string.Join(", ", offenders));
+    }
+
+    [AttributeUsage(AttributeTargets.Class)]
+    public sealed class TypeArgAttribute : Attribute
+    {
+        public TypeArgAttribute(Type type) => Type = type;
+        public Type Type { get; }
+    }
+
+    /// <summary>위 규칙의 전제: 없는 형식을 가리키는 속성은 IsDefined로는 보이고, 인자를 해석할 때만 던진다.</summary>
+    [Fact]
+    public void AttributeNamingRemovedType_ThrowsOnlyWhenDecoded()
+    {
+        var tb = AssemblyBuilder.DefineDynamicAssembly(new AssemblyName("PatchAttrProbe"), AssemblyBuilderAccess.Run)
+            .DefineDynamicModule("PatchAttrProbe")
+            .DefineType("Probe", TypeAttributes.Public | TypeAttributes.Class);
+        // ECMA-335 II.23.3 사용자 지정 특성 blob: 머리 0x0001, Type 인자 = SerString(어셈블리 한정 이름), 이름 붙은 인자 0개.
+        // 인터롭 어셈블리는 그대로인데 업데이트로 형식만 없어진 경우와 같게, 있는 어셈블리의 없는 형식을 가리킨다.
+        byte[] name = System.Text.Encoding.UTF8.GetBytes("Il2CppGame.RemovedByUpdate, " + typeof(SourceHygieneTests).Assembly.FullName);
+        Assert.True(name.Length < 0x80, "SerString 길이를 1바이트로 쓰는 전제");
+        byte[] blob = new byte[] { 0x01, 0x00, (byte)name.Length }.Concat(name).Concat(new byte[] { 0x00, 0x00 }).ToArray();
+        tb.SetCustomAttribute(typeof(TypeArgAttribute).GetConstructor(new[] { typeof(Type) })!, blob);
+        Type probe = tb.CreateType()!;
+
+        Assert.True(probe.IsDefined(typeof(TypeArgAttribute), false));
+        Assert.Throws<TypeLoadException>(() => probe.GetCustomAttributes(typeof(TypeArgAttribute), false));
     }
 
     [Fact]
