@@ -67,4 +67,31 @@ public class SteamManifestTests
         Assert.Null(SteamManifest.SteamAppsDir(""));
         Assert.Null(SteamManifest.SteamAppsDir(null));
     }
+
+    [Fact]
+    public void ReadText_MissingFileOrDirectory_IsNull()
+    {
+        string dir = Path.Combine(Path.GetTempPath(), "sxtg-acf-" + Guid.NewGuid().ToString("N"));
+        Assert.Null(SteamManifest.ReadText(Path.Combine(dir, "appmanifest_1802720.acf")));
+        Assert.Null(SteamManifest.ReadText(""));
+        Assert.Null(SteamManifest.ReadText(null));
+    }
+
+    // Steam이 매니페스트를 쓰기로 열어 둔 동안에도 읽는다(v2.8.4: 전에는 File.ReadAllText의 공유 위반으로 빌드 확인이 통째로 빠짐).
+    [Fact]
+    public void ReadText_ReadsWhileAnotherHandleHoldsTheFileForWriting()
+    {
+        string path = Path.Combine(Path.GetTempPath(), "sxtg-acf-" + Guid.NewGuid().ToString("N") + ".acf");
+        File.WriteAllText(path, "\uFEFF" + Installed);
+        try
+        {
+            using (new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete))
+            {
+                string? text = SteamManifest.ReadText(path);
+                Assert.Equal(Installed, text); // BOM은 떼고 읽음
+                Assert.Equal("26945073", SteamManifest.BuildId(text));
+            }
+        }
+        finally { File.Delete(path); }
+    }
 }

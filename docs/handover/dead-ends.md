@@ -33,7 +33,7 @@
 - **일시정지를 `CommonPauseProcessor.Pause` 훅으로만 감지 (2026-11-27):** Esc 입력 람다 `<SetInput>b__27_0`이 `Pause()` 본문을 인라인으로 품고 있어 훅을 안 거침 → 메뉴가 열려도 판정바·키뷰어가 남음. 경로를 쫓지 말고 상태 필드(`_pauseTime`)를 읽을 것.
 - **종료 시(`OnDeinitializeMelon`) FMOD 핸들 해제 (2026-11-27 이전):** 커스텀 곡 재생 중 창을 닫으면 FMOD가 이미 정리되는 중이라 `Sound.release`가 coreclr 접근 위반 크래시(덤프 `%LOCALAPPDATA%\CrashDumps`) → 종료 중엔 FMOD를 부르지 않고 관리 목록만 비움(`CustomAudioManager.ForgetAll`).
 - **"곡 시작 시 저절로 일시정지"를 모드 버그로 단정:** 게임 원래 동작으로, 곡 시작 전(`_startTime < 0`) 창 포커스를 잃으면 `Started`에 `StartAndPause`를 걸어 시작 즉시 일시정지함. `[Pause] 창 포커스 잃음 (곡 시작 전=True)` 로그로 구분.
-- **Steam 매니페스트를 정규식 한 줄로 `buildid`만 읽기 (2026-12-06 이전):** 업데이트를 받았지만 적용 전인 상태(`TargetBuildID` ≠ `buildid`)를 몰랐고, `Directory.GetParent("…\게임\")`는 끝 구분자 때문에 한 단계 덜 올라가 `steamapps`를 잘못 잡을 수 있었음 → 순수 모듈 `SteamManifest`(v2.6.8).
+- **Steam 매니페스트를 정규식 한 줄로 `buildid`만 읽기 (2026-12-06 이전):** 업데이트를 받았지만 적용 전인 상태(`TargetBuildID` ≠ `buildid`)를 몰랐고, `Directory.GetParent("…\게임\")`는 끝 구분자 때문에 한 단계 덜 올라가 `steamapps`를 잘못 잡을 수 있었음 → 순수 모듈 `SteamManifest`(v2.6.8). 그 뒤에도 `File.ReadAllText`(쓰기 공유 안 함)로 읽어, Steam이 게임 실행 때 매니페스트를 고쳐 쓰는 순간과 겹치면 빌드 확인 전체가 예외로 끝났음 → 공유 읽기·재시도, 끝내 못 읽으면 바이너리로 판별(v2.8.4).
 - **부팅 초기화 단계를 한 `try` 없이 나열 (2026-12-06 이전):** 한 단계 예외가 `OnInitializeMelon`을 끝내 Harmony 패치(오프라인 우회 포함)가 하나도 안 붙은 채 게임이 뜰 수 있었음 → `RunBootStep` 단계별 격리(v2.6.8).
 - **임시 파일 → `File.Move` 단발 교체 (2026-12-06 이전):** 백신·색인·클라우드 동기화·편집기가 대상 파일을 잠깐 열면 공유 위반으로 세이브/설정 저장이 그 한 번 사라짐 → 일시 실패만 짧게 재시도, 세이브·설정은 디스크 플러시(v2.6.8).
 - **게임 메서드 안 Postfix/매 프레임 Prefix를 격리 없이 두기:** 업데이트로 IL2CPP 속성 접근이 깨지면 예외가 게임 메서드로 새어 씬 초기화가 끊기거나 프레임마다 `Player.log`가 넘침 → `try` + `Core.WarnOnce`(v2.6.1·v2.6.6·v2.7.0).

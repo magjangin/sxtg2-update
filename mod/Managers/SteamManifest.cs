@@ -1,6 +1,8 @@
 using System;
 using System.IO;
+using System.Text;
 using System.Text.RegularExpressions;
+using System.Threading;
 
 namespace SixtarGateMod.Managers;
 
@@ -25,6 +27,34 @@ public static class SteamManifest
         var m = Regex.Match(acfText, "\"" + Regex.Escape(key) + "\"[ \\t]+\"([^\"\\r\\n]*)\"",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         return m.Success ? m.Groups[1].Value : null;
+    }
+
+    /// <summary>
+    /// 매니페스트 파일 텍스트. 없으면 null. Steam은 게임을 켤 때(마지막 실행 시각·상태 등) 이 파일을 고쳐 쓰므로, 다른 프로세스가
+    /// 쓰기로 열어 둬도 읽고(<see cref="FileShare.ReadWrite"/> | <see cref="FileShare.Delete"/>) 공유 위반이면 잠깐 뒤 다시 읽는다
+    /// (v2.8.4). 전에는 <see cref="File.ReadAllText(string)"/>(쓰기 공유 안 함)이 실패하면 빌드 확인 전체가 끝나 검증된 빌드도
+    /// "검증되지 않은 빌드 ?"로 찍혔다. 끝내 못 읽으면 마지막 <see cref="IOException"/>을 그대로 던진다(호출자가 바이너리로 판별).
+    /// </summary>
+    public static string? ReadText(string? path, int attempts = 3, int retryDelayMs = 50)
+    {
+        if (string.IsNullOrEmpty(path)) return null;
+        for (int attempt = 1; ; attempt++)
+        {
+            try
+            {
+                using var fs = new FileStream(path!, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                using var reader = new StreamReader(fs, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+                return reader.ReadToEnd();
+            }
+            catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+            {
+                return null;
+            }
+            catch (IOException) when (attempt < attempts)
+            {
+                Thread.Sleep(retryDelayMs);
+            }
+        }
     }
 
     /// <summary>설치된 빌드 ID(숫자만). 없거나 숫자가 아니면 null.</summary>
