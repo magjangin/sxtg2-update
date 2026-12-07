@@ -2,6 +2,17 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.8.4] - 2026-12-07
+
+> 3차 10회 연속 감사 4회차(24차, 업데이트 감시·빌드 지문). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 440건, `bodycheck`, `sigcheck`, `docs_sync --check --trx`), **실기 미확인**. 상세는 [REVIEW_2026-12-07.md](docs/03-development/REVIEW_2026-12-07.md) 24장.
+
+### 안정성 (`Managers/SteamManifest.cs`, `Managers/UpdateGuard.cs`)
+- Steam이 게임을 켤 때 `appmanifest_1802720.acf`를 고쳐 쓰는 순간과 부팅이 겹치면 `File.ReadAllText`(쓰기 공유 안 함)가 공유 위반으로 실패해 빌드 확인이 통째로 빠지던 것(검증된 빌드도 "검증되지 않은 게임 빌드 ?"): 쓰기 공유를 허용해 읽고 공유 위반이면 두 번 더 시도(`SteamManifest.ReadText`). 끝내 못 읽으면 매니페스트 없는 설치와 같게 GameAssembly 크기·PE로 판별.
+- 패치 점검 요약의 "사전 JIT" 문구를 "사전 검사(JIT·시그니처·준비)"로(v2.8.3부터 준비 단계 예외도 이 수에 들어감).
+
+### 테스트
+- `SourceHygieneTests.DocumentedGameBuildIsVerifiedInUpdateGuard`: AGENTS.md 1절의 현재 게임 빌드(`tools/release.ps1`이 릴리즈 노트에 쓰는 값)가 `UpdateGuard` 검증 목록과 GameAssembly 기록에 있는지. `SteamManifestTests`: 쓰기로 열린 파일·BOM·없는 파일 (**437건 → 440건**).
+
 ## [2.8.3] - 2026-12-07
 
 > 3차 10회 연속 감사 3회차(23차, 패치 인프라). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 437건, `bodycheck`, `sigcheck`, `docs_sync --check --trx`), **실기 미확인**. 상세는 [REVIEW_2026-12-07.md](docs/03-development/REVIEW_2026-12-07.md) 23장.

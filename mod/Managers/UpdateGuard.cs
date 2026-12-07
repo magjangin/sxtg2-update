@@ -221,7 +221,7 @@ public static class UpdateGuard
             if (criticalMissing > 0)
                 verdict = $"문제 있음: 필수 패치 {criticalMissing}개가 빠졌습니다. 게임 업데이트로 모드가 깨졌을 가능성이 큽니다 (모드 수정 필요)";
             else if (!allApplied)
-                verdict = $"일부 패치 빠짐 (ICF {skippedIcf}, 사전 JIT {skippedPreflight}, 실패 {failed}): 해당 기능만 동작하지 않습니다";
+                verdict = $"일부 패치 빠짐 (ICF {skippedIcf}, 사전 검사(JIT·시그니처·준비) {skippedPreflight}, 실패 {failed}): 해당 기능만 동작하지 않습니다";
             else if (fallbackResolved > 0)
                 verdict = $"패치는 전부 붙었지만 {fallbackResolved}개는 업데이트로 바뀐 대상을 대체 해석으로 찾았습니다([Harmony/Resolve] 경고): " +
                           "커스텀 곡 1곡을 결과 화면까지 플레이해 확인하고 해당 [HarmonyPatch]를 새 시그니처로 고치세요";
@@ -299,15 +299,20 @@ public static class UpdateGuard
                 }
             }
 
-            if (!File.Exists(acf))
+            // 매니페스트는 Steam이 게임 실행 때 고쳐 쓰므로 공유 읽기·재시도(SteamManifest.ReadText). 그래도 못 읽으면
+            // 매니페스트 없는 설치와 같게 바이너리로 판별한다(전에는 예외로 빌드 ID 없이 끝나 검증된 빌드도 경고, v2.8.4).
+            string? acfText = null, acfError = null;
+            try { acfText = steamapps == null ? null : SteamManifest.ReadText(acf); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { acfError = ex.Message; }
+            if (acfText == null)
             {
                 // DepotDownloader 등 매니페스트 없는 설치: 바이너리 크기·PE TimeDateStamp로 판별
                 CurrentBuildId = binaryMatch;
-                gaInfo = $"Steam 매니페스트 없음 → GameAssembly 크기·PE로 판별, {gaInfo}";
+                gaInfo = (acfError != null ? $"Steam 매니페스트 읽기 실패({acfError})" : "Steam 매니페스트 없음") +
+                         $" → GameAssembly 크기·PE로 판별, {gaInfo}";
                 return gaInfo;
             }
 
-            string acfText = File.ReadAllText(acf);
             CurrentBuildId = SteamManifest.BuildId(acfText) ?? binaryMatch;
             // Steam이 새 빌드를 받았거나 받을 준비가 됐는데 아직 적용 전(AutoUpdateBehavior=0은 업데이트를 막지 못함)
             string? pending = SteamManifest.PendingBuild(acfText);
