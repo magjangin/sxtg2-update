@@ -2,6 +2,16 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.8.9] - 2026-12-07
+
+> 3차 10회 연속 감사 9회차(29차, 도구·CI·위생 검사). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 469건, `bodycheck`, `sigcheck`, `dumpdiff --self-test`, `lambdascan` 빌드, `py_compile`, `docs_sync --check --trx`), **실기 미확인**. 상세는 [REVIEW_2026-12-07.md](docs/03-development/REVIEW_2026-12-07.md) 29장.
+
+### 도구 · 위생 (`tools/sigcheck/Program.cs`, `tools/release.ps1`, `tests/SixtarGateMod.Tests/SourceHygieneTests.cs`)
+- `tools/sigcheck`: 동적 패치(`NoteEffects`)의 `CheckTokens`·`Check` 호출도 `TargetInvocationException` 포착으로 감싸 한 패치 예외가 전체 검증을 중단하지 않도록 보강.
+- `tools/release.ps1`: 임시 TRX 디렉터리(`sxtg-release-trx-$PID`)를 `try/finally`로 항상 정리하도록 개선.
+- `SourceHygieneTests`: `CriticalPatchesHaveNonEmptyImpactAndHarmonyPatch` 추가(`[CriticalPatch]` 사유 공백·비패치 클래스 부착 방지) (**468건 → 469건**).
+- `tools/bodycheck`·`tools/lambdascan`·`tools/version_diff`·CI(`.github/workflows/ci.yml`) 점검 및 전체 빌드/문법 검증 통과.
+
 ## [2.8.8] - 2026-12-07
 
 > 3차 10회 연속 감사 8회차(28차, 람다 번역·x64 해독기). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 468건, `bodycheck`, `sigcheck`, `docs_sync --check --trx`), **실기 미확인**. 상세는 [REVIEW_2026-12-07.md](docs/03-development/REVIEW_2026-12-07.md) 28장.

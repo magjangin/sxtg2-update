@@ -219,14 +219,35 @@ foreach (var (nestedName, propName) in new[]
         errors++;
         continue;
     }
-    if (checkTokens?.Invoke(null, new object[] { pt }) is string tokErr)
+    if (checkTokens != null)
     {
-        Console.WriteLine($"  오류        {pt.Name}: 토큰/멤버 검사 실패 {tokErr}");
+        try
+        {
+            if (checkTokens.Invoke(null, new object[] { pt }) is string tokErr)
+            {
+                Console.WriteLine($"  오류        {pt.Name}: 토큰/멤버 검사 실패 {tokErr}");
+                errors++;
+                continue;
+            }
+        }
+        catch (Exception ex)
+        {
+            var inner = ex is TargetInvocationException { InnerException: { } ie } ? ie : ex;
+            Console.WriteLine($"  오류        {pt.Name}: 토큰/멤버 검사 예외 {inner.GetType().Name}: {inner.Message}");
+            errors++;
+            continue;
+        }
+    }
+    var dynWarn = new List<string>();
+    string? dynRes;
+    try { dynRes = (string?)check.Invoke(null, new object[] { pt, new MethodBase[] { setter }, dynWarn }); }
+    catch (Exception ex)
+    {
+        var inner = ex is TargetInvocationException { InnerException: { } ie } ? ie : ex;
+        Console.WriteLine($"  오류        {pt.Name}: 형식 로드 실패 {inner.GetType().Name}: {inner.Message}");
         errors++;
         continue;
     }
-    var dynWarn = new List<string>();
-    var dynRes = (string?)check.Invoke(null, new object[] { pt, new MethodBase[] { setter }, dynWarn });
     foreach (var w in dynWarn) { Console.WriteLine($"  경고        {pt.Name}: {w}"); warnings++; }
     if (dynRes != null) { Console.WriteLine($"  오류        {pt.Name}: {dynRes}"); errors++; continue; }
     ok++;
