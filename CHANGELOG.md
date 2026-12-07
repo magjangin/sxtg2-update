@@ -2,6 +2,19 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.7.9] - 2026-12-07
+
+> 2차 10회 연속 감사 9회차(19차, 도구·CI). 모드 DLL 동작 변경 없음. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 426건, `bodycheck`, `sigcheck`, `docs_sync --check --trx`), **실기 미확인**. 상세는 [REVIEW_2026-12-06_2.md](docs/03-development/REVIEW_2026-12-06_2.md) 19장.
+
+### 도구 (`tools/docs_sync.py`, `tools/release.ps1`, `.github/workflows/ci.yml`)
+- `docs_sync.py --trx`: 문서 테스트 건수의 근거인 정적 집계(`[Fact]`+`[InlineData]` 줄 수)를 실제 xUnit 실행 건수(TRX `Counters total`)와 대조. 주석 처리한 특성·테스트가 아닌 클래스의 `[Fact]` 등으로 어긋나면 실패(전에는 문서 건수가 조용히 틀릴 수 있었음). `[MemberData]`·`[ClassData]`가 생기면 정적 집계 불가로 알림(`SourceHygieneTests`와 같은 전제).
+- `docs_sync.py --bump`: 지금 버전보다 낮으면 거부(`2.7.10`을 `2.7.1`로 잘못 치면 버전 표기 5곳이 뒤로 갔음). 일부러 내릴 때만 `--allow-downgrade`.
+- CI(ubuntu): 단위 테스트가 TRX를 남기고 문서 대조 단계가 `--trx`로 실행 건수까지 확인.
+- `release.ps1`: 테스트 통과 건수를 로캘 의존 콘솔 출력 대신 TRX에서 읽고, 게시 전에 `docs_sync --check --trx` 실행(문서 수치가 틀리면 태그 전에 중단, `python` 없으면 경고).
+
+### 문서
+- [BUILD_AND_DEPLOY.md](docs/03-development/BUILD_AND_DEPLOY.md) `docs_sync` 새 옵션·릴리즈 노트 건수 출처, REVIEW 19장.
+
 ## [2.7.8] - 2026-12-06
 
 > 2차 10회 연속 감사 8회차(18차, 업데이트 감시·테스트 런타임 일치). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 426건, `bodycheck`, `sigcheck`), **실기 미확인**. 상세는 [REVIEW_2026-12-06_2.md](docs/03-development/REVIEW_2026-12-06_2.md) 18장.

@@ -6,6 +6,7 @@
   python -I tools/docs_sync.py --bump 2.6.2         # 위 + 버전 표기 5곳(csproj·Core.cs MelonInfo·PROJECT_OVERVIEW·
                                                     #   docs/README 기준 시점·CURRENT_STATUS 첫 줄)을 새 버전으로
   python -I tools/docs_sync.py --bump 2.6.2 --date 2026-12-06
+  python -I tools/docs_sync.py --check --trx TestResults/unit.trx   # + 실제 xUnit 실행 건수와 정적 집계 대조(CI)
 
 CHANGELOG.md 항목과 REVIEW 문서는 사람이 쓴다(이 스크립트는 만들지 않음). 같은 검사는
 tests/SixtarGateMod.Tests/SourceHygieneTests.cs 의 DocsVersionHeadersMatchCsproj·CodeStructureLineCountsMatchSources·
@@ -14,6 +15,11 @@ TestCountsInDocsMatchSources 가 CI에서 한다.
 v2.6.9: 단위 테스트 건수(테스트 파일별 [Fact] + [InlineData] 줄 수, xUnit이 세는 값과 같음)도 맞춘다 —
 CODE_STRUCTURE.md 테스트 표·머리·절 제목과 AGENTS.md 의 "N개 테스트 파일 M건". 전에는 회차마다 손으로 고쳤다.
 파일은 UTF-8(BOM 없음)·원래 줄바꿈 그대로 다시 쓴다.
+
+v2.7.9: (1) 정적 집계의 전제(`[MemberData]`·`[ClassData]` 없음)를 SourceHygieneTests처럼 직접 확인하고, `--trx`로 받은
+실제 xUnit 실행 결과(TRX `Counters total`)와 대조한다 — 주석 처리한 `[InlineData]`, 테스트가 아닌 클래스의 `[Fact]` 등으로
+정적 집계가 실제와 어긋나면 문서 건수가 조용히 틀렸다. (2) `--bump`가 지금 csproj 버전보다 낮은 버전이면 거부한다
+(`2.7.10`을 `2.7.1`로 잘못 치면 버전 표기 5곳이 뒤로 갔다). 일부러 내릴 때만 `--allow-downgrade`.
 """
 from __future__ import annotations
 
@@ -29,6 +35,7 @@ CODE_STRUCTURE = ROOT / "docs" / "03-development" / "CODE_STRUCTURE.md"
 AGENTS = ROOT / "AGENTS.md"
 TESTS = ROOT / "tests" / "SixtarGateMod.Tests"
 TEST_CASE = re.compile(r"(?m)^[ \t]*\[(?:Fact|InlineData)\b")
+DYNAMIC_DATA = re.compile(r"\[(?:MemberData|ClassData)\b")
 SEMVER = re.compile(r"^\d+\.\d+\.\d+$")
 MANUAL = "[직접 수정] "
 
@@ -64,6 +71,9 @@ def test_counts() -> tuple[dict[str, int], int]:
 def sync_tests(text: str, agents: str, problems: list[str]) -> tuple[str, str]:
     counts, cs_files = test_counts()
     total = sum(counts.values())
+    for f in sorted(TESTS.glob("*.cs")):
+        if DYNAMIC_DATA.search(read(f)):
+            problems.append(f"{MANUAL}{f.name}: [MemberData]/[ClassData]는 정적으로 셀 수 없음(InlineData로 바꾸거나 집계 방식을 고칠 것)")
     row = re.compile(r"(?m)^(\|\s*`)([A-Za-z0-9_]+Tests\.cs)(`\s*\|\s*)(\d+)(\s*\|)")
     seen: set[str] = set()
 
@@ -172,6 +182,23 @@ def sub_once(path: pathlib.Path, pattern: str, repl, problems: list[str], label:
             write(path, new)
 
 
+def current_version() -> str | None:
+    m = re.search(r"<Version>([^<]+)</Version>", read(MOD / "SixtarGateMod.csproj"))
+    return m.group(1).strip() if m else None
+
+
+def semver_key(v: str) -> tuple[int, ...]:
+    return tuple(int(x) for x in v.split("."))
+
+
+def trx_total(path: pathlib.Path) -> int:
+    """TRX(Visual Studio 테스트 결과)의 실행 건수. <Counters total="N" .../>."""
+    m = re.search(r"<Counters\b[^>]*\btotal=\"(\d+)\"", read(path))
+    if not m:
+        raise SystemExit(f"오류: {path} 에서 <Counters total=...>를 찾지 못함")
+    return int(m.group(1))
+
+
 def bump(version: str, date: str, problems: list[str], dry: bool) -> None:
     sub_once(MOD / "SixtarGateMod.csproj", r"<Version>[^<]+</Version>", f"<Version>{version}</Version>", problems, "<Version>", dry)
     sub_once(MOD / "Core.cs", r'(MelonInfo\(typeof\(SixtarGateMod\.Core\), "SixtarGateMod", ")[^"]+(")',
@@ -189,6 +216,8 @@ def main() -> int:
     ap.add_argument("--check", action="store_true", help="쓰지 않고 차이만 보고(차이 있으면 종료 코드 1)")
     ap.add_argument("--bump", metavar="X.Y.Z", help="버전 표기 5곳을 이 버전으로")
     ap.add_argument("--date", metavar="YYYY-MM-DD", help="문서 날짜(기본: 오늘)")
+    ap.add_argument("--allow-downgrade", action="store_true", help="--bump 가 지금 버전보다 낮아도 진행")
+    ap.add_argument("--trx", metavar="PATH", help="dotnet test --logger trx 결과: 실제 실행 건수를 정적 집계와 대조")
     args = ap.parse_args()
 
     if args.bump and not SEMVER.match(args.bump):
@@ -198,6 +227,18 @@ def main() -> int:
         ap.error(f"--date 는 YYYY-MM-DD 형식이어야 함: {date}")
 
     problems: list[str] = []
+    if args.bump and not args.allow_downgrade:
+        cur = current_version()
+        if cur and SEMVER.match(cur) and semver_key(args.bump) < semver_key(cur):
+            ap.error(f"--bump {args.bump} 이(가) 지금 버전 {cur} 보다 낮음(오타가 아니면 --allow-downgrade)")
+    if args.trx:
+        ran = trx_total(pathlib.Path(args.trx))
+        counted = sum(test_counts()[0].values())
+        if ran != counted:
+            problems.append(f"{MANUAL}xUnit 실제 실행 {ran}건 / 정적 집계 {counted}건: [Fact]·[InlineData] 줄 수 집계가 실제와 다름"
+                            "(주석 처리한 특성, 테스트가 아닌 클래스의 [Fact] 등)")
+        else:
+            print(f"xUnit 실제 실행 건수 {ran}건 = 정적 집계")
     if args.bump:
         bump(args.bump, date, problems, args.check)
 

@@ -160,15 +160,33 @@ Step '단위 테스트'
 $prevEap = $ErrorActionPreference
 $ErrorActionPreference = 'Continue'
 try {
-    $testOut = & dotnet test 'tests\SixtarGateMod.Tests\SixtarGateMod.Tests.csproj' -c Release -nologo 2>&1 | ForEach-Object { "$_" }
+    # TRX(결과 파일)도 남겨 건수를 로캘과 무관하게 읽고 문서 건수와 대조한다(v2.7.9).
+    $trxDir = Join-Path ([System.IO.Path]::GetTempPath()) "sxtg-release-trx-$PID"
+    if (Test-Path $trxDir) { Remove-Item -Recurse -Force $trxDir }
+    $testOut = & dotnet test 'tests\SixtarGateMod.Tests\SixtarGateMod.Tests.csproj' -c Release -nologo --logger 'trx;LogFileName=unit.trx' --results-directory $trxDir 2>&1 | ForEach-Object { "$_" }
     $testExit = $LASTEXITCODE
 } finally {
     $ErrorActionPreference = $prevEap
 }
 $testOut | ForEach-Object { Write-Host $_ }
 if ($testExit -ne 0) { throw "단위 테스트 실패 (종료 코드 $testExit)" }
-$testSummary = $testOut | Where-Object { $_ -match '(?:통과|Passed):\s+(\d+)' } | Select-Object -Last 1
-$testLine = if ($testSummary -and $testSummary -match '(?:통과|Passed):\s+(?<n>\d+)') { "단위 테스트 $($Matches['n'])건 통과" } else { '단위 테스트 통과' }
+$trx = Join-Path $trxDir 'unit.trx'
+$testLine = '단위 테스트 통과'
+if (Test-Path $trx) {
+    $passed = ([xml](Get-Content -Raw -Encoding UTF8 $trx)).TestRun.ResultSummary.Counters.passed
+    if ($passed) { $testLine = "단위 테스트 ${passed}건 통과" }
+    # 문서 수치·버전 표기 + 실제 실행 건수 대조. 파이썬이 없으면 건너뛴다(CI가 같은 검사를 함).
+    $py = Get-Command python -ErrorAction SilentlyContinue
+    if ($py) {
+        Invoke-Native 'docs_sync 대조' $py.Source @('-I', 'tools\docs_sync.py', '--check', '--trx', $trx)
+    } else {
+        Write-Warning 'python이 없어 문서 수치 대조(tools\docs_sync.py --check --trx)를 건너뜁니다.'
+    }
+} else {
+    # TRX를 못 만들었으면 예전처럼 콘솔 출력에서 읽는다.
+    $testSummary = $testOut | Where-Object { $_ -match '(?:통과|Passed):\s+(\d+)' } | Select-Object -Last 1
+    if ($testSummary -and $testSummary -match '(?:통과|Passed):\s+(?<n>\d+)') { $testLine = "단위 테스트 $($Matches['n'])건 통과" }
+}
 
 Step '본체 컴파일 검사 (tools\bodycheck)'
 Invoke-Native 'bodycheck' dotnet @('run', '--project', 'tools\bodycheck', '-c', 'Release')

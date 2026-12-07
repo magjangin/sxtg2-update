@@ -29,7 +29,7 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-nuget-
       - name: Run pure module unit tests
-        run: dotnet test tests/SixtarGateMod.Tests/SixtarGateMod.Tests.csproj --configuration Release
+        run: dotnet test tests/SixtarGateMod.Tests/SixtarGateMod.Tests.csproj --configuration Release --logger "trx;LogFileName=unit.trx" --results-directory TestResults
       # 게임 DLL 없이 모드 본체(mod/**/*.cs)를 net6.0으로 컴파일해 .NET 7+ API·모드 내부 오타 등을 잡는다.
       # 게임 인터롭에 걸린 오류는 거르므로 게임 API 사용 검사는 로컬 빌드와 tools/sigcheck 몫이다.
       - name: Check mod body compiles against net6.0 (without game DLLs)
@@ -48,7 +48,8 @@ jobs:
       # 문서 수치(파일별 줄 수·테스트 건수)·버전 표기 5곳이 소스와 같은지. 같은 내용을 SourceHygieneTests도 보지만,
       # 갱신 도구(docs_sync.py) 자체가 리눅스에서도 돌아가는지까지 확인한다.
       - name: Check docs numbers match sources
-        run: python3 -I tools/docs_sync.py --check
+        # --trx: 문서 건수의 근거인 정적 집계([Fact]+[InlineData] 줄 수)가 실제 xUnit 실행 건수와 같은지도 본다(v2.7.9).
+        run: python3 -I tools/docs_sync.py --check --trx TestResults/unit.trx
 
   # 모드는 Windows에서만 돈다: 파일 잠금(AtomicFile 교체 재시도)·경로 구분자·CP949 같은 Windows 동작을 실제로 시험한다.
   test-windows:
