@@ -235,6 +235,26 @@ public class SourceHygieneTests
         Assert.True(offenders.Count == 0, "이유 없는 빈 catch: " + string.Join(", ", offenders));
     }
 
+    // AGENTS.md 1절의 현재 게임 빌드(tools/release.ps1이 같은 정규식으로 읽어 릴리즈 노트에 씀)가 UpdateGuard의 검증 목록과
+    // GameAssembly 기록에 있어야 한다(v2.8.4). 새 빌드를 실기 확인하고 문서나 코드 한쪽만 고치면 부팅 판정("검증되지 않은
+    // 게임 빌드")과 릴리즈 노트의 "검증 빌드"가 서로 다른 말을 한다.
+    [Fact]
+    public void DocumentedGameBuildIsVerifiedInUpdateGuard()
+    {
+        string root = RepoRoot();
+        const string BuildPattern = @"Steam Build ID:\*\*\s*`(?<b>\d+)`";
+        Assert.Contains(BuildPattern, File.ReadAllText(Path.Combine(root, "tools", "release.ps1")));
+        var m = Regex.Match(File.ReadAllText(Path.Combine(root, "AGENTS.md")), BuildPattern);
+        Assert.True(m.Success, "AGENTS.md 1절에서 Steam Build ID를 찾지 못함(tools/release.ps1 정규식과 함께 고칠 것)");
+        string build = m.Groups["b"].Value;
+
+        string guard = File.ReadAllText(Path.Combine(root, "mod", "Managers", "UpdateGuard.cs"));
+        var list = Regex.Match(guard, @"VerifiedBuilds\s*=\s*new\([^)]*\)\s*\{(?<body>[^}]*)\}");
+        Assert.True(list.Success, "UpdateGuard.VerifiedBuilds 초기화를 찾지 못함(정규식이 낡음)");
+        Assert.Contains($"\"{build}\"", list.Groups["body"].Value);
+        Assert.Matches($@"\[""{build}""\]\s*=\s*\(\s*[\d_]+\s*,\s*""[0-9A-F]{{8}}""\s*\)", guard);
+    }
+
     [Fact]
     public void VersionIsTheSameInCsprojAndMelonInfo()
     {
