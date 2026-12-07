@@ -2,6 +2,20 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.8.7] - 2026-12-07
+
+> 3차 10회 연속 감사 7회차(27차, 플레이 기능·오버레이). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 466건, `bodycheck`, `sigcheck`, `docs_sync --check --trx`), **실기 미확인**. 상세는 [REVIEW_2026-12-07.md](docs/03-development/REVIEW_2026-12-07.md) 27장.
+
+### 안정성 (`Features/NoteCoverMath.cs`, `Features/NoteEffects.cs`, `Features/Overlay.cs`, `Features/JudgmentBar.cs`, `Features/PlayAssist.cs`, `Features/CustomMarathon.cs`)
+- `NoteEffects`의 레인 가림(`Hidden`/`FadeIn`/`FadeOut`) 알파 계산을 순수 모듈 `Features/NoteCoverMath.cs`로 분리하고 `FadeInLength`/`FadeOutLength <= 0` 또는 비유한 값(`NaN`/`Infinity`) 입력 시 `0/0` `NaN`이 `CanvasGroup.alpha`에 흘러들지 않도록 방어. `NoteObject_SetHeadPosition_Patch`·`NoteObject_SetNoteLength_Patch`에 `__instance is null` 가드 추가.
+- `Overlay.Clamp01`: `NaN` 입력 시 `NaN`을 그대로 돌려주던 것을 `0f` 반환으로 수정.
+- `JudgmentBar`: `RegisterHit`에서 비유한 `deltaTimeSeconds`(`NaN`/`Infinity`) 거부, `Draw`에서 비유한 `maxMs` 기본값(`187f`) 복원.
+- `PlayAssist`: `ScoreProcessor_UpdateScore_Patch.Prefix`/`Postfix`를 `try/catch`(`Core.WarnOnce`)로 격리해 IL2CPP 프로퍼티/델리게이트 변경 시 점수 처리가 끊기지 않도록 방어, `ReadJudgeRanges`에 `float.IsFinite(unit.range)` 가드 추가.
+- `CustomMarathon`: `OnPlayStarting` `track == null` 가드 및 `Draw` `Queue[0]?.DisplayName ?? "?"` 방어.
+
+### 테스트
+- `NoteCoverMathTests` 11건 추가(`Hidden` 경계/소프트니스, `FadeIn`/`FadeOut`, 길이 `0`/음수/`NaN` 무오염) (**455건 → 466건**).
+
 ## [2.8.6] - 2026-12-07
 
 > 3차 10회 연속 감사 6회차(26차, 미디어: 오디오·BGA·자켓·PNG 디코더). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 455건, `bodycheck`, `sigcheck`, `docs_sync --check --trx`), **실기 미확인**. 상세는 [REVIEW_2026-12-07.md](docs/03-development/REVIEW_2026-12-07.md) 26장.

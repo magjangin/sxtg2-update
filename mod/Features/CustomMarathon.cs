@@ -42,7 +42,7 @@ public static class CustomMarathon
 
         IsActive = false;
         Queue.Clear();
-        if (!ModConfig.CustomMarathon || !isCustom) return;
+        if (!ModConfig.CustomMarathon || !isCustom || track == null) return;
 
         var all = Core.TrackSelectController_GetTracks_Patch.CachedCustomTracks;
         if (all == null || all.Count < 2) return;
@@ -209,7 +209,7 @@ public static class CustomMarathon
             _bannerSecond = second;
             if (Queue.Count > 0)
             {
-                string next = Queue[0].DisplayName;
+                string next = Queue[0]?.DisplayName ?? "?";
                 _banner = $"MARATHON {_played}/{_total}  ·  NEXT: {next}  ·  [Enter] next  [Esc] stop{(second >= 0 ? $"  ·  auto {second}s" : "")}";
             }
             else

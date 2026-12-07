@@ -80,7 +80,7 @@ public static class Overlay
 
     public static Color Rgba(float r, float g, float b, float a) => new() { r = r, g = g, b = b, a = a };
     public static Color WithAlpha(Color c, float a) => Rgba(c.r, c.g, c.b, a);
-    public static float Clamp01(float v) => v < 0f ? 0f : v > 1f ? 1f : v;
+    public static float Clamp01(float v) => v > 0f ? (v < 1f ? v : 1f) : 0f;
 
     public static bool Begin()
     {

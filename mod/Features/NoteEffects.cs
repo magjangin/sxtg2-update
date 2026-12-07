@@ -270,7 +270,7 @@ public static class NoteEffects
         {
             try
             {
-                if (!PlayAssist.IsPlaying) return;
+                if (!PlayAssist.IsPlaying || __instance is null) return;
                 // Pointer는 GC 핸들 조회(네이티브 호출)라 노트·프레임마다 한 번만 읽어 넘긴다(전에는 최대 4번).
                 IntPtr ptr = __instance.Pointer;
                 if (ModConfig.NoteSpeedChaos && _lengthPatchActive) value *= Factor(__instance, ptr);
@@ -286,7 +286,7 @@ public static class NoteEffects
         {
             try
             {
-                if (PlayAssist.IsPlaying && ModConfig.NoteSpeedChaos) value *= Factor(__instance, __instance.Pointer);
+                if (PlayAssist.IsPlaying && __instance is not null && ModConfig.NoteSpeedChaos) value *= Factor(__instance, __instance.Pointer);
             }
             catch (Exception ex) { Core.WarnOnce(ref _hookErrorLogged, "[NoteEffects] 노트 효과 훅 실패(게임 노트 그리기대로)", ex); }
         }
@@ -314,24 +314,19 @@ public static class NoteEffects
             Covers[notePtr] = cover = new Cover { Group = group };
         }
 
-        float alpha = 1f;
-        if (active)
-        {
-            float full = _baseRenderRange * _laneScale;
-            if (full > 1f)
-            {
-                float pct = Math.Clamp(head / full * 100f, 0f, 100f);
-                if (ModConfig.Hidden > 0f)
-                {
-                    float soft = ModConfig.LaneCoverSoftness / full * 100f;
-                    alpha = Math.Min(alpha, soft > 0.01f ? Overlay.Clamp01((pct - ModConfig.Hidden) / soft + 0.5f) : (pct >= ModConfig.Hidden ? 1f : 0f));
-                }
-                if (ModConfig.FadeIn)
-                    alpha = Math.Min(alpha, Overlay.Clamp01((ModConfig.FadeInStart - pct) / ModConfig.FadeInLength));
-                if (ModConfig.FadeOut)
-                    alpha = Math.Min(alpha, Overlay.Clamp01((pct - (ModConfig.FadeOutStart - ModConfig.FadeOutLength)) / ModConfig.FadeOutLength));
-            }
-        }
+        float alpha = active
+            ? NoteCoverMath.ComputeAlpha(
+                head,
+                _baseRenderRange * _laneScale,
+                ModConfig.Hidden,
+                ModConfig.LaneCoverSoftness,
+                ModConfig.FadeIn,
+                ModConfig.FadeInStart,
+                ModConfig.FadeInLength,
+                ModConfig.FadeOut,
+                ModConfig.FadeOutStart,
+                ModConfig.FadeOutLength)
+            : 1f;
 
         if (cover.Alpha == alpha) return; // most notes sit fully visible or fully hidden: skip the IL2CPP call
         cover.Group.alpha = alpha;
