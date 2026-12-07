@@ -14,7 +14,7 @@ namespace SixtarGateMod.Managers;
 ///
 /// 판정:
 /// - <b>오류(패치 건너뜀)</b>: 대상에 없는 인자 이름, 값 형식 불일치(같은 크기의 정수/열거형끼리는 허용),
-///   정적 대상에 <c>__instance</c>, void 대상에 <c>__result</c>, 값 형식 <c>__result</c> 불일치.
+///   정적 대상에 <c>__instance</c>, void 대상에 <c>__result</c>, 값 형식 <c>__result</c> 불일치(같은 크기 정수/열거형은 허용).
 /// - <b>경고(패치는 붙임)</b>: 참조 형식이 서로 대입 불가. 인터롭 래퍼는 포인터만 감싸므로 바로 크래시는 아니지만
 ///   잘못된 형식으로 멤버를 읽으면 엉뚱한 필드를 읽는다.
 ///
@@ -266,6 +266,9 @@ public static class PatchSignatureCheck
     private static string? CompareResult(Type patchType, Type returnType, bool patchByRef)
     {
         if (patchType == returnType) return null;
+        // 같은 크기의 정수·열거형은 인자 대조(Compare)와 같은 규칙으로 허용(v2.8.3): 업데이트로 반환형이 int → 열거형으로
+        // 바뀌어도 Harmony는 같은 4바이트를 그대로 넘기는데, 전에는 이를 오류로 보고 패치를 건너뛰었다.
+        if (SameSizeInteger(patchType, returnType)) return null;
         if (!patchType.IsAssignableFrom(returnType))
             return $"'__result' 형식이 바뀜: 대상 반환값 {returnType.Name}을 패치 {patchType.Name}에 대입할 수 없음";
         if (patchByRef && returnType.IsValueType && patchType != typeof(object))

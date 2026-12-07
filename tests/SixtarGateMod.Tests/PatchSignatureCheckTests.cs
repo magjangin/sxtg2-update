@@ -24,6 +24,7 @@ public class PatchSignatureCheckTests
         public static void StaticCall(int lane) { }
         public bool IsOwned() => true;
         public void Set(Lane lane) { }
+        public Lane GetLane() => Lane.A;
         public void Ref(ref int count) { }
     }
 
@@ -295,6 +296,8 @@ public class PatchSignatureCheckTests
     private static class StaticMethodInstanceFieldPatch { public static void Prefix(int ___field) { } }
     private static class SmallEnumResultPatch { public static void Postfix(ref SmallLane __result) { } }
     private static class UnrelatedResultPatch { public static void Postfix(Other __result) { } }
+    private static class EnumResultAsIntPatch { public static void Postfix(ref int __result) { } }
+    private static class EnumResultAsLongPatch { public static void Postfix(ref long __result) { } }
 
     private struct StructA { public int X { get; set; } }
     private struct StructB { public int X { get; set; } }
@@ -364,5 +367,14 @@ public class PatchSignatureCheckTests
     {
         var method = typeof(RefReturnTarget).GetMethod(nameof(RefReturnTarget.GetDerived))!;
         Assert.NotNull(PatchSignatureCheck.Check(typeof(UnrelatedResultPatch), new MethodBase[] { method }, new List<string>()));
+    }
+
+    // v2.8.3: 업데이트로 반환형이 int → 열거형으로 바뀌어도 Harmony는 같은 4바이트를 넘긴다. 인자 대조와 같은 규칙으로 허용.
+    [Fact]
+    public void EnumResultReceivedAsSameSizeInt_Passes_ButOtherSize_IsError()
+    {
+        Assert.Null(Run(typeof(EnumResultAsIntPatch), nameof(Target.GetLane)));
+        Assert.NotNull(Run(typeof(EnumResultAsLongPatch), nameof(Target.GetLane)));
+        Assert.NotNull(Run(typeof(SmallEnumResultPatch), nameof(Target.GetLane)));
     }
 }

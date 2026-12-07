@@ -2,6 +2,21 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.8.3] - 2026-12-07
+
+> 3차 10회 연속 감사 3회차(23차, 패치 인프라). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 437건, `bodycheck`, `sigcheck`, `docs_sync --check --trx`), **실기 미확인**. 상세는 [REVIEW_2026-12-07.md](docs/03-development/REVIEW_2026-12-07.md) 23장.
+
+### 업데이트 내성 (`Managers/PatchResilience.cs`, `tools/sigcheck`)
+- 게임 업데이트로 패치가 가리키는 게임 형식(`[HarmonyPatch(typeof(X), …)]`의 `X`나 인자 형식) 하나가 없어지거나 이름이 바뀌면, 패치 클래스를 찾던 `GetCustomAttributes(typeof(HarmonyPatch))`가 `TypeLoadException`을 던져 **부팅 패치가 하나도 붙지 않던 것**(오프라인 우회 포함 — 서버 종료 뒤 게임이 뜨지 않음): 패치 찾기는 `IsDefined`(속성 인자를 해석하지 않음, 실험 확인), 패치별 준비(사전 JIT·대상 해석·시그니처 대조)와 ICF 준비를 각각 격리. 그 패치만 건너뛰고 필수 패치면 `[Harmony] 필수 패치 빠짐`으로 알림. 안내 문구에 "게임 형식이 없어지거나 이름이 바뀜".
+- `tools/sigcheck`도 같은 이유로 그런 업데이트에서 예외로 죽던 것: 그 패치만 "대상 탐색 실패" 오류로 보고.
+- 업데이트로 대상 반환형이 `int` → 같은 크기 열거형으로 바뀌면 `__result` 대조가 오류로 보고 패치를 건너뛰던 것: 인자 대조와 같게 같은 크기 정수·열거형은 허용.
+
+### 테스트
+- `SourceHygieneTests.HarmonyPatchAttributesAreReadOnlyInsideTry`(모드·`sigcheck`의 `HarmonyPatch` 속성 읽기는 `try` 안에서만, 옛 코드 2곳 검출 확인)와 전제 시험 `AttributeNamingRemovedType_ThrowsOnlyWhenDecoded`(동적 어셈블리), `PatchSignatureCheckTests` 열거형 반환 (**434건 → 437건**).
+
+### 문서
+- [IL2CPP_PITFALLS.md](docs/03-development/IL2CPP_PITFALLS.md) 11절 5항, [ARCHITECTURE.md](docs/00-overview/ARCHITECTURE.md) Harmony 적용 순서, [rationale.md](docs/handover/rationale.md) 7항.
+
 ## [2.8.2] - 2026-12-07
 
 > 3차 10회 연속 감사 2회차(22차, 오프라인 보존 계층). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 434건, `bodycheck`, `sigcheck`, `check_update.ps1`, `docs_sync --check --trx`), **실기 미확인**. 상세는 [REVIEW_2026-12-07.md](docs/03-development/REVIEW_2026-12-07.md) 22장.
