@@ -2,6 +2,17 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.8.5] - 2026-12-07
+
+> 3차 10회 연속 감사 5회차(25차, hwa 폴더 스캔 분리·병렬 읽기·테스트). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 446건, `sigcheck`), **실기 미확인**.
+
+### 리팩토링 · 성능 (`Managers/HwaScan.cs`, `Managers/CustomTrackManager.cs`)
+- `CustomTrackManager`에서 곡 폴더 열거·곡 정보/BMS 머리 해석·미디어 우선순위 선택·곡 ID 충돌 번호·지문 재사용 순수 로직을 `Managers/HwaScan.cs`로 분리.
+- `HwaScan.Scan`에서 폴더 4개 이상일 때 `Parallel.For`로 폴더별 I/O 및 BMS 파싱을 병렬 수행하되, 최종 `Stamp` 누적과 곡 ID 충돌 번호(`_2`, `_3`…)는 폴더 이름 순으로 결정론적 처리.
+
+### 테스트
+- `HwaScanTests` 6건 추가(빈/누락 폴더, 메타데이터·미디어 우선순위 및 `demo.*` BGM 제외, 곡 ID 충돌 번호·경고 로그, 지문 재사용 및 변경 폴더 재파싱, 12폴더 병렬 결정론) (**440건 → 446건**).
+
 ## [2.8.4] - 2026-12-07
 
 > 3차 10회 연속 감사 4회차(24차, 업데이트 감시·빌드 지문). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 440건, `bodycheck`, `sigcheck`, `docs_sync --check --trx`), **실기 미확인**. 상세는 [REVIEW_2026-12-07.md](docs/03-development/REVIEW_2026-12-07.md) 24장.
