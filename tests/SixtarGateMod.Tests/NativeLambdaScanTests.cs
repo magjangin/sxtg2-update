@@ -125,4 +125,25 @@ public class NativeLambdaScanTests
         byte[] code = { 0x74, 0x05, 0x48, 0x8B, 0x49, 0x18, 0xC3, 0x48, 0x8B, 0x49, 0x30, 0xC3 };
         Assert.Equal(NativeLambdaScan.Result.Hit, NativeLambdaScan.Scan(code, 0x18, 0x30, trackRegisters: true));
     }
+
+    [Fact]
+    public void Scan_ForwardUnconditionalJmpOverRet_AndMovLoadRegCopy_ReturnsHit()
+    {
+        // 0: 48 8B D9       mov rbx, rcx (MovLoad64 mod=3: copies closure from rcx to rbx)
+        // 3: E9 01 00 00 00 jmp +1 (jumps past ret at offset 8 to offset 9)
+        // 8: C3             ret
+        // 9: 48 8B 43 18    mov rax, [rbx+0x18]
+        // 13: 48 8B 48 30   mov rcx, [rax+0x30]
+        // 17: C3            ret
+        byte[] code =
+        {
+            0x48, 0x8B, 0xD9,
+            0xE9, 0x01, 0x00, 0x00, 0x00,
+            0xC3,
+            0x48, 0x8B, 0x43, 0x18,
+            0x48, 0x8B, 0x48, 0x30,
+            0xC3,
+        };
+        Assert.Equal(NativeLambdaScan.Result.Hit, NativeLambdaScan.Scan(code, 0x18, 0x30, trackRegisters: true));
+    }
 }
