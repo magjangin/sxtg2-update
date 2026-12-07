@@ -351,6 +351,8 @@ public static class OfflineBypass
     [CriticalPatch("오프라인 결과 화면 Arkk 보상 로컬 계산 및 FinishInitialize 완료 보장")]
     public static class BackEndUserDataService_RequestTravelModeArkkRewards_Patch
     {
+        private static bool _rewardErrorLogged;
+
         public static bool Prefix(
             IPatternPlayer.IResultArgs? resultArgs,
             Il2CppSystem.Action<Il2CppSystem.Collections.Generic.List<IUserDataService.IArkkReward>> rewards)
@@ -367,9 +369,11 @@ public static class OfflineBypass
                         list = new Il2CppSystem.Collections.Generic.List<IUserDataService.IArkkReward>(enumerable);
                 }
             }
-            catch
+            catch (Exception ex)
             {
                 // Fall back to empty reward list if local reward provider fails on custom tracks.
+                // 전에는 이유 없이 삼켜, 업데이트로 보상 계산기가 바뀌어 공식 곡 보상까지 0이 돼도 로그에 남지 않았다(v2.8.2).
+                Core.WarnOnce(ref _rewardErrorLogged, "[OfflineBypass] 로컬 Arkk 보상 계산 실패(빈 보상으로 결과 화면 진행)", ex);
             }
             list ??= new Il2CppSystem.Collections.Generic.List<IUserDataService.IArkkReward>();
             rewards?.Invoke(list);
@@ -685,9 +689,19 @@ public static class OfflineBypass
     [HarmonyPatch(typeof(Il2CppSixtarGate.UnitySession.UnitySessionModule), nameof(Il2CppSixtarGate.UnitySession.UnitySessionModule.IsConnect), MethodType.Getter)]
     public static class UnitySessionModule_IsConnect_Patch
     {
+        private static bool _errorLogged;
+
         public static bool Prefix(Il2CppSixtarGate.UnitySession.UnitySessionModule __instance, ref bool __result)
         {
-            if (__instance != null && __instance.Connector != null) return true;
+            try
+            {
+                if (__instance != null && __instance.Connector != null) return true;
+            }
+            catch (Exception ex)
+            {
+                // 커넥터 조회(GetProvider)가 던지면 원본도 같은 조회에서 던진다: 미연결 솔로 플레이로 답한다(v2.8.2).
+                Core.WarnOnce(ref _errorLogged, "[OfflineBypass] 세션 커넥터 조회 실패(미연결로 처리)", ex);
+            }
             __result = false;
             return false;
         }
@@ -704,11 +718,24 @@ public static class OfflineBypass
         public static MethodBase? TargetMethod()
             => PatchResilience.ResolveMethod(typeof(Il2CppSixtarGate.UnitySession.Ingame.UnitySessionProcessor), new[] { typeof(Il2CppSixtarGate.UnitySession.UnitySessionModule) }, "InitailizeViewItem", "InitializeViewItem");
 
+        private static bool _errorLogged;
+
         public static bool Prefix(Il2CppSixtarGate.UnitySession.Ingame.UnitySessionProcessor __instance, Il2CppSixtarGate.UnitySession.UnitySessionModule module)
         {
-            if (module != null && module.Connector != null) return true;
-            if (__instance != null) UnityEngine.Object.Destroy(__instance.gameObject);
-            Core.DebugLog("[OfflineBypass] 세션 커넥터가 없어 인게임 세션 UI 제거 (솔로 플레이)");
+            try
+            {
+                if (module != null && module.Connector != null) return true;
+                if (__instance != null) UnityEngine.Object.Destroy(__instance.gameObject);
+                Core.DebugLog("[OfflineBypass] 세션 커넥터가 없어 인게임 세션 UI 제거 (솔로 플레이)");
+            }
+            catch (Exception ex)
+            {
+                // 원본은 커넥터가 없으면 NRE로 Renewal_Play 씬 로드 콜백을 끊는다: 예외가 나도 원본으로 넘기지 않는다(v2.8.2).
+                Core.WarnOnce(ref _errorLogged, "[OfflineBypass] 인게임 세션 UI 정리 실패(솔로 플레이로 계속)", ex);
+                // 커넥터 조회에서 던졌으면 미연결 분기처럼 UI를 지운다(남은 UI가 다음 프레임에 커넥터를 다시 찾지 않게).
+                try { if (__instance != null) UnityEngine.Object.Destroy(__instance.gameObject); }
+                catch (Exception destroyEx) { Core.DebugLog($"[OfflineBypass] 세션 UI 제거 재시도 실패: {destroyEx.Message}"); }
+            }
             return false;
         }
     }

@@ -1,11 +1,19 @@
 // Cpp2IL dummydll 폴더를 읽어 "형식::메서드(매개변수) => RVA" 목록을 출력한다.
 // 사용: dumpdiff <cpp2il_out 폴더> <출력 txt>
+//       dumpdiff --offline-candidates <이전 txt> <새 txt>   # 새로 생긴 서버·Steam 의존 멤버(OfflineCandidates.cs, v2.8.2)
+//       dumpdiff --self-test
 using System.Reflection;
 using System.Reflection.Metadata;
 using System.Reflection.Metadata.Ecma335;
 using System.Reflection.PortableExecutable;
 using System.Text;
 
+if (args.Length >= 1 && args[0] == "--self-test") return OfflineCandidates.SelfTest();
+if (args.Length >= 1 && args[0] == "--offline-candidates")
+{
+    if (args.Length < 3) { Console.Error.WriteLine("사용: dumpdiff --offline-candidates <이전 txt> <새 txt>"); return 2; }
+    return OfflineCandidates.Run(args[1], args[2]);
+}
 if (args.Length < 2)
 {
     Console.Error.WriteLine("사용: dumpdiff <cpp2il_out 폴더> <출력 txt>");

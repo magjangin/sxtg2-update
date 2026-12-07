@@ -94,13 +94,45 @@ internal static class OfflineSaveStore
         return path == null ? null : ReadShared(path);
     }
 
-    /// <summary>새 위치에 원자적으로 쓴다(임시 파일 → 교체). 쓸 수 없는 이름이면 false.</summary>
+    /// <summary>
+    /// 새 위치에 원자적으로 쓴다(임시 파일 → 교체). 쓸 수 없는 이름이면 false.
+    /// <para>
+    /// 새 위치에 같은 내용이 이미 있으면 쓰지 않고 true(v2.8.2). 게임의 <c>FlagModule.Set</c>은 값이 같은지 보지 않고
+    /// 플래그마다 <c>FileWrite</c>를 부르므로(빌드 26945073 기계어 확인), Steam이 없으면 곡 확정·가이드 확인 같은 반복 저장마다
+    /// 메인 스레드에서 임시 파일 쓰기 + 디스크 플러시 + 교체가 일어났다. 옛 위치에만 같은 내용이 있으면 새 위치로 옮겨 쓴다.
+    /// </para>
+    /// </summary>
     public static bool Write(string root, string? filename, byte[] data)
     {
         string? path = ResolvePath(root, filename);
         if (path == null) return false;
+        if (HasSameContent(path, data)) return true;
         AtomicFile.WriteAllBytes(path, data, durable: true); // 세이브는 다시 만들 수 없어 디스크까지 플러시
         return true;
+    }
+
+    /// <summary>파일이 있고 내용이 <paramref name="data"/>와 바이트 단위로 같은지. 없거나 못 읽으면 false(= 써야 함).</summary>
+    internal static bool HasSameContent(string path, byte[] data)
+    {
+        try
+        {
+            using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            if (fs.Length != data.Length) return false;
+            var buffer = new byte[Math.Min(Math.Max(data.Length, 1), 64 * 1024)];
+            int offset = 0;
+            while (offset < data.Length)
+            {
+                int n = fs.Read(buffer, 0, Math.Min(buffer.Length, data.Length - offset));
+                if (n <= 0) return false;
+                if (!buffer.AsSpan(0, n).SequenceEqual(data.AsSpan(offset, n))) return false;
+                offset += n;
+            }
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false; // 없음(FileNotFound·DirectoryNotFound도 IOException)·잠김: 평소처럼 쓴다
+        }
     }
 
     /// <summary>두 위치 모두에서 지운다(옛 위치에 남은 파일이 다시 읽히지 않게). 하나라도 지웠으면 true.</summary>

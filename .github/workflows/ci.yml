@@ -40,6 +40,9 @@ jobs:
         run: |
           dotnet build tools/version_diff/dumpdiff.csproj --configuration Release -nologo
           dotnet build tools/lambdascan/lambdascan.csproj --configuration Release -nologo
+      # 업데이트 점검 [2b]가 새 서버·Steam 의존 멤버를 고르고 RVA 이동·람다·필드는 거르는지(v2.8.2).
+      - name: Self-test the offline-candidates filter
+        run: dotnet run --project tools/version_diff/dumpdiff.csproj --configuration Release --no-build -- --self-test
       - name: Check Python tool syntax
         shell: bash
         run: |
