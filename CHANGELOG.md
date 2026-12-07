@@ -2,6 +2,24 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.8.2] - 2026-12-07
+
+> 3차 10회 연속 감사 2회차(22차, 오프라인 보존 계층). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 434건, `bodycheck`, `sigcheck`, `check_update.ps1`, `docs_sync --check --trx`), **실기 미확인**. 상세는 [REVIEW_2026-12-07.md](docs/03-development/REVIEW_2026-12-07.md) 22장.
+
+### 성능 (`Managers/OfflineSaveStore.cs`)
+- Steam 미실행 시 게임이 같은 플래그를 다시 저장할 때(`FlagModule.Set`은 값이 같아도 `FileWrite`) 매번 임시 파일 쓰기·디스크 플러시·교체를 하던 것: 새 위치에 같은 내용이 있으면 쓰지 않음. 못 읽으면 평소처럼 씀.
+
+### 업데이트 내성 (`tools/version_diff`)
+- `check_update.ps1` [2b]: 새 빌드에만 있는 서버·Steam 의존 형식·메서드(BACKND·레거시 HTTP·랭킹·세션·Steamworks·`…ForSteam`)를 RVA 이동·람다·필드를 빼고 보여 주고, 있으면 경고(`-UpdateBaseline` 차단). 업데이트가 서버 호출을 `OfflineBypass`가 덮지 않는 새 메서드로 옮기면 서버 종료 뒤 멈출 수 있는 것을 미리 찾기 위함. `dumpdiff --offline-candidates`·`--self-test`(CI).
+- dumpdiff 재빌드 판정이 폴더의 모든 `.cs`·csproj를 봄.
+
+### 안정성 (`Features/OfflineBypass.cs`)
+- 세션 커넥터 조회(`UnitySessionModule.IsConnect`·`UnitySessionProcessor.InitailizeViewItem`) Prefix 격리: 예외 시 솔로 플레이 분기와 같게(미연결·세션 UI 제거). 원본도 같은 조회에서 멈추므로 원본으로 넘기지 않음.
+- 여행 모드 Arkk 보상 로컬 계산 실패를 첫 1회 기록(동작은 그대로 빈 보상).
+
+### 테스트
+- `OfflineSaveStoreTests`: 같은 내용 생략·바뀐 내용 쓰기·옛 위치 이동·64KB 버퍼 경계 비교 (**427건 → 434건**).
+
 ## [2.8.1] - 2026-12-07
 
 > 3차 10회 연속 감사 1회차(21차, 곡 선택 → 플레이 진입 흐름의 `bool` Prefix 격리). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 427건, `bodycheck`, `sigcheck`, `docs_sync --check --trx`), **실기 미확인**. 상세는 [REVIEW_2026-12-07.md](docs/03-development/REVIEW_2026-12-07.md) 21장.
