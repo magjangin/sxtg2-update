@@ -40,15 +40,33 @@ public static class OfflineBypass
     private const int DefaultOfflineArkk = 999999;
     private const int DefaultLicenseLevel = 10;
 
+    private static string? _offlineSaveDir;
+    private static string? _legacyOfflineSaveDir;
+
     /// <summary>Steam 미실행 시 Steam Cloud 파일을 두는 곳: <c>{게임}\UserData\SixtarGateMod.OfflineSave\</c>.</summary>
     internal static string OfflineSaveDir =>
-        Path.Combine(MelonLoader.Utils.MelonEnvironment.UserDataDirectory, OfflineSaveStore.FolderName);
+        _offlineSaveDir ??= Path.Combine(MelonLoader.Utils.MelonEnvironment.UserDataDirectory, OfflineSaveStore.FolderName);
 
     /// <summary>v2.6.0이 실수로 쓰던 <c>{게임}\OfflineSave\</c>. 읽기·존재 확인·삭제에서만 보조로 본다.</summary>
     internal static string LegacyOfflineSaveDir =>
-        Path.Combine(MelonLoader.Utils.MelonEnvironment.GameRootDirectory, OfflineSaveStore.LegacyFolderName);
+        _legacyOfflineSaveDir ??= Path.Combine(MelonLoader.Utils.MelonEnvironment.GameRootDirectory, OfflineSaveStore.LegacyFolderName);
 
     private static bool _offlineSaveAnnounced;
+    private static bool _steamCheckErrorLogged;
+
+    /// <summary>
+    /// SteamClient.IsValid 조회를 격리한다(v2.9.6). Steam DLL 누락·초기화 실패·업데이트 변경으로 getter가 예외를
+    /// 던져도 SteamRemoteStorage/SteamUtils/SteamApps/FSForSteam 훅이 깨지지 않고 오프라인(false)으로 안전하게 폴백한다.
+    /// </summary>
+    private static bool IsSteamValid()
+    {
+        try { return SteamClient.IsValid; }
+        catch (Exception ex)
+        {
+            Core.WarnOnce(ref _steamCheckErrorLogged, "[OfflineBypass] SteamClient.IsValid 조회 실패(오프라인으로 처리)", ex);
+            return false;
+        }
+    }
 
     /// <summary>Steam이 없어 로컬 저장으로 돌리는 첫 순간에 위치를 한 번 알린다(사용자가 세이브를 찾을 수 있게).</summary>
     private static void AnnounceOfflineSave()
@@ -763,7 +781,8 @@ public static class OfflineBypass
             catch (Exception fallbackEx)
             {
                 Melon<Core>.Logger.Error($"[OfflineBypass] 오프라인 프로필 대체 중 오류: {fallbackEx.Message}");
-                __instance.HasInitialized = true;
+                try { __instance.HasInitialized = true; }
+                catch (Exception ex2) { Core.DebugLog($"[OfflineBypass] HasInitialized 설정 실패: {ex2.Message}"); }
             }
             return null;
         }
@@ -781,7 +800,7 @@ public static class OfflineBypass
     {
         public static bool Prefix(string filename, ref bool __result)
         {
-            if (SteamClient.IsValid) return true;
+            if (IsSteamValid()) return true;
             AnnounceOfflineSave();
             try { __result = OfflineSaveStore.Exists(OfflineSaveDir, LegacyOfflineSaveDir, filename); }
             catch (Exception ex)
@@ -799,7 +818,7 @@ public static class OfflineBypass
     {
         public static bool Prefix(string filename, ref Il2CppStructArray<byte>? __result)
         {
-            if (SteamClient.IsValid) return true;
+            if (IsSteamValid()) return true;
             AnnounceOfflineSave();
             __result = null;
             try
@@ -821,7 +840,7 @@ public static class OfflineBypass
     {
         public static bool Prefix(string filename, Il2CppStructArray<byte>? data, ref bool __result)
         {
-            if (SteamClient.IsValid) return true;
+            if (IsSteamValid()) return true;
             AnnounceOfflineSave();
             try
             {
@@ -846,7 +865,7 @@ public static class OfflineBypass
     {
         public static bool Prefix(string filename, ref bool __result)
         {
-            if (SteamClient.IsValid) return true;
+            if (IsSteamValid()) return true;
             AnnounceOfflineSave();
             try { __result = OfflineSaveStore.Delete(OfflineSaveDir, LegacyOfflineSaveDir, filename); }
             catch (Exception ex)
@@ -865,7 +884,7 @@ public static class OfflineBypass
     {
         public static bool Prefix(ref string __result)
         {
-            if (SteamClient.IsValid) return true;
+            if (IsSteamValid()) return true;
             int langId = 0;
             try { if (OperatingSystem.IsWindows()) langId = GetUserDefaultUILanguage(); }
             catch (Exception) { } // kernel32를 못 부르면 문화권 이름으로(MelonLoader에서는 고정 문화권이라 "english")
@@ -885,7 +904,7 @@ public static class OfflineBypass
         public static bool Prefix(ref bool __result)
         {
             if (Core.UnlockAllTracks) { __result = true; return false; }
-            if (!SteamClient.IsValid) { __result = false; return false; }
+            if (!IsSteamValid()) { __result = false; return false; }
             return true;
         }
     }
@@ -896,7 +915,7 @@ public static class OfflineBypass
     {
         public static bool Prefix(FSForSteam? __instance)
         {
-            if (!Core.BlockServerUpload || SteamClient.IsValid) return true;
+            if (!Core.BlockServerUpload || IsSteamValid()) return true;
             if (__instance != null) __instance.isInitialized = true;
             Core.DebugLog("[OfflineBypass] Steam 미실행 — FSForSteam.InitializeSteamWorks 건너뜀");
             return false;
@@ -1202,7 +1221,8 @@ public static class OfflineBypass
         public static Exception? Finalizer(Exception? __exception, ref SXGT_Favorites __result)
         {
             if (__exception == null && __result != null) return null;
-            __result = new SXGT_Favorites();
+            try { __result = new SXGT_Favorites(); }
+            catch (Exception ex) { Core.DebugLog($"[OfflineBypass] 기본 즐겨찾기 생성 실패: {ex.Message}"); }
             return null;
         }
     }
