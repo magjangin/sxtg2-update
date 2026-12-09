@@ -52,7 +52,7 @@ public static class PatchResilience
     // 실제로 붙은 패치 클래스. 기능 묶음(예: 커스텀 곡 플레이 경로)이 반쪽만 붙었을 때 그 기능의 입구를 닫는 데 쓴다.
     private static readonly HashSet<Type> AppliedPatches = new();
 
-    public static bool IsApplied(Type patchType) => AppliedPatches.Contains(patchType);
+    public static bool IsApplied(Type patchType) => patchType != null && AppliedPatches.Contains(patchType);
 
     /// <summary>
     /// 기능 하나에 필요한 패치 클래스 중 붙지 않은 것의 이름. 모두 붙었으면 빈 배열.
@@ -60,9 +60,10 @@ public static class PatchResilience
     /// </summary>
     public static string[] MissingOf(params Type[] requiredPatches)
     {
+        if (requiredPatches == null || requiredPatches.Length == 0) return Array.Empty<string>();
         var missing = new List<string>();
         foreach (var t in requiredPatches)
-            if (!AppliedPatches.Contains(t)) missing.Add(t.Name);
+            if (t != null && !AppliedPatches.Contains(t)) missing.Add(t.Name);
         return missing.ToArray();
     }
 
@@ -489,6 +490,7 @@ public static class PatchResilience
     /// </summary>
     public static MethodInfo? ResolveMethod(Type type, Type[]? paramTypes, params string[] candidateNames)
     {
+        if (type == null || candidateNames == null || candidateNames.Length == 0) return null;
         foreach (string name in candidateNames)
         {
             try
@@ -558,6 +560,7 @@ public static class PatchResilience
 
     public static MethodInfo? ResolvePropertySetter(Type type, params string[] candidateNames)
     {
+        if (type == null || candidateNames == null || candidateNames.Length == 0) return null;
         foreach (string name in candidateNames)
         {
             var setter = AccessTools.PropertySetter(type, name);

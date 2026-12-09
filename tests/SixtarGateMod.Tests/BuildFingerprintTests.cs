@@ -196,4 +196,14 @@ public class BuildFingerprintTests
         Assert.Equal(PlayCheck.ExceptionsDuring, res);
         Assert.Equal(1, during);
     }
+
+    [Fact]
+    public void NullDictionaries_DoNotThrow()
+    {
+        Assert.Empty(BuildFingerprint.Diff(null!, null!, out bool risky));
+        Assert.False(risky);
+        Assert.False(BuildFingerprint.SameBuild(null!, null!));
+        var lines = BuildFingerprint.Format(null!, 0, DateTime.UtcNow);
+        Assert.NotEmpty(lines);
+    }
 }
