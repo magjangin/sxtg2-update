@@ -61,6 +61,12 @@ public static class TextDecoder
 
     public static string Decode(byte[] bytes, int[] fallbackCodePages, out string encodingName)
     {
+        if (bytes == null || bytes.Length == 0)
+        {
+            encodingName = "utf-8";
+            return "";
+        }
+        fallbackCodePages ??= Array.Empty<int>();
         if (bytes.Length >= 4 && bytes[0] == 0xFF && bytes[1] == 0xFE && bytes[2] == 0x00 && bytes[3] == 0x00)
         {
             encodingName = "utf-32";
@@ -145,6 +151,7 @@ public static class TextDecoder
     /// <summary>반각 가타카나(U+FF61~FF9F)가 있고 전각 가나·한자는 하나도 없음 = 짧은 CP949 한글을 Shift-JIS로 푼 모양.</summary>
     internal static bool IsHalfWidthKanaOnly(string text)
     {
+        if (string.IsNullOrEmpty(text)) return false;
         bool halfWidth = false;
         foreach (char c in text)
         {
@@ -158,6 +165,7 @@ public static class TextDecoder
     /// <summary>한글 음절·자모가 하나 이상이고 ASCII·공백이 아닌 글자의 2/3 이상이 한글.</summary>
     internal static bool IsMostlyHangul(string text)
     {
+        if (string.IsNullOrEmpty(text)) return false;
         int hangul = 0, other = 0;
         foreach (char c in text)
         {
