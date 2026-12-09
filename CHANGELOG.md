@@ -2,6 +2,19 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.9.4] - 2026-12-09
+
+> 4차 10회 연속 감사 4회차(34차, `Managers/` 람다 스캔·트랙·오디오·미디어 매니저). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 481건, `bodycheck`, `sigcheck`, `docs_sync --check --trx`), **실기 미확인**. 상세는 [REVIEW_2026-12-09.md](docs/03-development/REVIEW_2026-12-09.md) 34장.
+
+### 업데이트 내성 · 안정성 (`Managers/NativeLambdaScan.cs`, `Managers/CustomAudioManager.cs`, `Managers/CustomTrackManager.cs`, `Managers/MediaOverrideManager.cs`)
+- `NativeLambdaScan.ScanStrict`: 스캔 버퍼 범위를 벗어나는 tail-call `jmp rel32`가 `maxBranchTarget`을 오염시켜 이후 `jmp`/`ret` 종료를 건너뛰고 인접 함수 바이트까지 읽을 수 있던 버그 수정(`target <= code.Length` 범위 제한).
+- `CustomAudioManager.ApplyVolumes`: 비유한 보정 볼륨·채널 볼륨(`NaN`/`Infinity`) 시 `1f` 폴백 추가(`PlayLocal`과 일관성 맞춤).
+- `CustomTrackManager`: `LoadChartText`·`CreateCustomTrackList` null 가드 및 난이도/BPM 문자열 `InvariantCulture` 명시.
+- `MediaOverrideManager.LoadSpriteFromBytes`: 0바이트/null 버퍼 조기 반환으로 빈 파일에 대한 불필요한 `Texture2D` 생성·파괴 방지.
+
+### 테스트
+- `NativeLambdaScanTests` +1건(버퍼 밖 tail-call `jmp` 조기 종료 유지) (**480건 → 481건**).
+
 ## [2.9.3] - 2026-12-09
 
 > 4차 10회 연속 감사 3회차(33차, `Managers/` 패치 인프라·업데이트 감시). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 480건, `bodycheck`, `sigcheck`, `docs_sync --check --trx`), **실기 미확인**. 상세는 [REVIEW_2026-12-09.md](docs/03-development/REVIEW_2026-12-09.md) 33장.

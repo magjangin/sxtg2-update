@@ -135,9 +135,15 @@ public static class CustomAudioManager
         // 보정 볼륨 getter(IL2CPP 호출)도 부르지 않는다.
         if (module == null || Streams.Count == 0) return;
         float correction = GetCorrectionVolume(module);
+        if (!float.IsFinite(correction)) correction = 1f;
         foreach (var pair in Streams)
         {
-            try { pair.Value.Channel.setVolume(module.GetVolume(pair.Key) * correction); }
+            try
+            {
+                float vol = module.GetVolume(pair.Key) * correction;
+                if (!float.IsFinite(vol)) vol = 1f;
+                pair.Value.Channel.setVolume(vol);
+            }
             catch (Exception ex) { Core.WarnOnce(ref _hookErrorLogged, $"[CustomAudio] 볼륨 적용 실패({pair.Key})", ex); }
         }
     }

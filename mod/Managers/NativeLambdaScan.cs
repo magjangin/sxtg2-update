@@ -74,7 +74,7 @@ public static class NativeLambdaScan
             int next = i + ins.Length;
 
             // 전방 분기(jcc rel8/rel32, jmp rel8/rel32) 목적지를 추적해 분기 뒤쪽 ret를 조기 종료로 오판하지 않는다.
-            if (TryGetForwardBranchTarget(code, i, next, out int target) && target > maxBranchTarget)
+            if (TryGetForwardBranchTarget(code, i, next, out int target) && target <= code.Length && target > maxBranchTarget)
                 maxBranchTarget = target;
 
             i = next;
