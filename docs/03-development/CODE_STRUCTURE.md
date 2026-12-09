@@ -1,12 +1,12 @@
 # 코드 구조
 
-`mod/` 49개 파일, 13,823줄 (2026-12-09 v2.9.4 갱신). 순수 모듈 단위 테스트는 `tests/SixtarGateMod.Tests/`(24개 테스트 파일, 481건; 테스트 스텁 `TestStubs.cs` 포함 `.cs` 25개)에 있습니다. 모듈 관계는 [ARCHITECTURE.md](../00-overview/ARCHITECTURE.md), 훅 목록은 [HOOK_TABLE.md](../02-systems/HOOK_TABLE.md).
+`mod/` 49개 파일, 13,838줄 (2026-12-09 v2.9.5 갱신). 순수 모듈 단위 테스트는 `tests/SixtarGateMod.Tests/`(24개 테스트 파일, 481건; 테스트 스텁 `TestStubs.cs` 포함 `.cs` 25개)에 있습니다. 모듈 관계는 [ARCHITECTURE.md](../00-overview/ARCHITECTURE.md), 훅 목록은 [HOOK_TABLE.md](../02-systems/HOOK_TABLE.md).
 
 | 파일 | 줄 | 역할 |
 | --- | ---: | --- |
 | `Features/OfflineBypass.cs` | 1245 | 완전 오프라인·서버 종료 우회 (리뉴얼 BACKND 45개 + Steam/FSForSteam 7개 + 레거시 24개, 총 76개 훅, Travel 랭킹 `[CriticalPatch]`, Steam Cloud 4종은 `OfflineSaveStore` 위임·`AsSpan` 일괄 복사, 언어는 OS UI 언어, 세션 커넥터 조회 격리) |
 | `Managers/LambdaTranslator.cs` | 1094 | 이중래퍼 람다 번역가: 통합 지문 캐시 직행(RVA 대조) + 후보 수집·거르기 + 기계어 대조(`SafeReadableBytes` 검증·`RtlLookupFunctionEntry`·`UnverifiedCount` 추적) |
-| `Core.cs` | 859 | 진입점. `DebugLog`(`[InterpolatedStringHandler]`), CUSTOM 탭(`GetTracks` 가드), 플레이 진입(`ModConfig.ReloadIfChanged`), 차트 주입, 씬 복귀·Retry 상태 정리, `OnLateUpdate` 모듈별 격리·`KeyViewer` 선행 그리기, 마라톤·1노트 대체 해석 예외 격리, 씬 로드 단계별 격리(`RunSceneStep`)·`bool` Prefix `try` |
+| `Core.cs` | 866 | 진입점. `DebugLog`(`[InterpolatedStringHandler]`), CUSTOM 탭(`GetTracks` 가드), 플레이 진입(`ModConfig.ReloadIfChanged`), 차트 주입, 씬 복귀·Retry 상태 정리, `OnLateUpdate` 모듈별 격리·`KeyViewer` 선행 그리기, 마라톤·1노트 대체 해석 예외 격리, 씬 로드 단계별 격리(`RunSceneStep`)·`bool` Prefix `try` |
 | `Managers/PatchResilience.cs` | 856 | 업데이트 내성: 패치 찾기 `IsDefined`·패치별 준비 격리(게임 형식이 없어져도 나머지 적용), `SameNameMethods`/`InstanceDeclared`, `IsApplied`, `BaseType` 체인 순회, `PatchPreflight` → `PatchSignatureCheck` → `IcfScanner` → `Harmony`, ICF/스텁 가드, 캐시된 Expression 접근자·복제기 |
 | `Managers/UpdateGuard.cs` | 453 | Steam 빌드 확인(크기+PE `TimeDateStamp`, 매니페스트를 못 읽으면 바이너리로 판별), `HasRequiredBinaryKeys` 신뢰 지문 비교, `Il2CppDataDirectory` 우선 탐색, 패치 점검 요약 한 줄, Unity 예외 포워딩 |
 | `Loaders/BmsParser.cs` | 432 | `ReadOnlySpan<char>` 스트리밍 파싱, `#BPM0xx` 3자리 헤더·0/극소·위치 0 BPM, 변속(03/08)·변박(02 상한 1000)·네이티브 `03`/`05` WAV 키 반영, 레인별 마지막 노트 시각 |
@@ -36,9 +36,9 @@
 | `Loaders/TrackInfoParser.cs` | 187 | info.txt / trackinfo.txt (한/영/중/일 키, `LevelKeys` 우선순위, 첫 값 채택), `NormalizeMetadataText` Fast-Path(`:`/`-` 예외) |
 | `Managers/NativeLambdaScan.cs` | 185 | 람다 x64 본문에서 클로저 → 소유자 → 대상 필드 로드를 명령 단위로 레지스터 추적(`DefaultScanBytes=256`, 전방 분기 `i > maxBranchTarget`, 단일 `0xCC` 정지) |
 | `Features/CustomBga.cs` | 172 | 인게임 BGA URL 오버라이드 (`BackgroundUIProcessor` 초기화·콜백·예외 가드·`bgaPlayer` 캐시·`VideoSource.Url` 확인 후 PlayBGA/PauseBGA/IsVideoPlayable 대체) |
+| `Features/PauseWatch.cs` | 147 | 일시정지 상태 추적(`_pauseTime`, `_processorObj` 관리 참조 + `CommonPauseProcessor.IsPaused` 폴백)으로 오버레이 숨김, `PlayStyle` 동기화 (5개 훅) |
 | `Managers/LambdaNames.cs` | 146 | 람다·클로저·코루틴 상태머신 이름 규칙(람다 번호, Interop/Roslyn 접두사, `M_d__`까지 받는 코루틴 이름, 메서드별 정규식 캐시)과 번역 사전 JSON 이스케이프(`\uXXXX`·제어 문자) (순수 모듈) |
 | `Features/KeyViewer.cs` | 139 | 키뷰어 (`InputListenerForUnityNewInputSystem` 우선, `SixtarInputAction` `NoInlining` 격리, `ResetBindings` `Array.Clear`) |
-| `Features/PauseWatch.cs` | 139 | 일시정지 상태 추적(`_pauseTime`, `_processorObj` 관리 참조 + `CommonPauseProcessor.IsPaused` 폴백)으로 오버레이 숨김, `PlayStyle` 동기화 (5개 훅) |
 | `Features/KeyLabel.cs` | 111 | 키뷰어 키 이름 축약: 긴/짧은 표시 이름(`Left Shift`/`LShift`) 모두, 넘패드 `N4`/`NENT`, 마우스 `LMB`, 문자 요소 단위 4글자 자르기 (순수 모듈) |
 | `Features/AttendancePopup.cs` | 110 | 출석 창 생략 (`moveNext == null` 우선 검사, `_setState != null`, `LambdaTranslator.LogWarning` 및 누락 state 3 경고) |
 | `Features/Unlock.cs` | 106 | 전곡·DLC·아이템 보유(`GetItems`/`IsOwned`)·숨김 곡(`FindHideTracks`)·스팀(`ContentsCheckerForSteam.IsContentOwned`) 해금 오버라이드 (8개 훅) |

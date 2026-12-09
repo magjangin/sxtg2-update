@@ -15,7 +15,7 @@ using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using SixtarGateMod.Managers;
 using SixtarGateMod.Features;
 
-[assembly: MelonInfo(typeof(SixtarGateMod.Core), "SixtarGateMod", "2.9.4", "화영왕 (Hwa-young-wang)")]
+[assembly: MelonInfo(typeof(SixtarGateMod.Core), "SixtarGateMod", "2.9.5", "화영왕 (Hwa-young-wang)")]
 [assembly: MelonGame("Lyrebird Studio", "Sixtar Gate STARTRAIL")]
 // OnInitializeMelon calls PatchAll itself; without this MelonLoader auto-patches too and every hook runs twice.
 [assembly: HarmonyDontPatchAll]
@@ -593,7 +593,7 @@ public class Core : MelonMod
 
         public static bool Prefix(Il2CppObjectBase __instance)
         {
-            if (!IsCustomTrackActive || _getTrack == null || _invokePatternReady == null) return true;
+            if (__instance == null || !IsCustomTrackActive || _getTrack == null || _invokePatternReady == null) return true;
             try
             {
                 // 클로저 필드 읽기도 IL2CPP 호출이다(v2.8.1: 전에는 try 밖이라 예외가 번들 콜백 원본까지 끊었다).
@@ -639,11 +639,15 @@ public class Core : MelonMod
             }
         }
 
+        private static bool _postfixErrorLogged;
+
         public static void Postfix()
         {
             // 플레이 세션 정리(오버레이·노트 효과·판정바·키뷰어). 전에는 PlayAssist에 같은 대상의 패치 클래스가
             // 따로 있어 Harmony 적용이 한 번 더 들었음. 마라톤으로 다음 곡에 넘어갈 때도 원래처럼 정리한다.
-            PlayAssist.EndPlay(resetSessionPointer: true);
+            // EndPlay 예외가 아래 커스텀 상태 해제를 건너뛰지 않도록 격리한다.
+            try { PlayAssist.EndPlay(resetSessionPointer: true); }
+            catch (Exception ex) { WarnOnce(ref _postfixErrorLogged, "[Scene] 곡 선택 복귀 시 플레이 세션 정리 실패", ex); }
             // Postfixes still run when the prefix skipped the original: keep the state GotoPlayScene just set.
             if (CustomMarathon.DivertingMusicSelect) { CustomMarathon.DivertingMusicSelect = false; return; }
             IsCustomTrackActive = false;
@@ -739,7 +743,10 @@ public class Core : MelonMod
         if (!IsCustomTrackActive) return 0f;
         var album = CustomTrackManager.CurrentSelectedAlbum;
         if (album == null) return 125.0f;
-        return Math.Max(album.Duration, CustomAudioManager.GetStreamLength(ISoundModule.SoundChannel.Game));
+        float dur = float.IsFinite(album.Duration) && album.Duration > 0f ? album.Duration : 0f;
+        float stream = CustomAudioManager.GetStreamLength(ISoundModule.SoundChannel.Game);
+        if (!float.IsFinite(stream) || stream < 0f) stream = 0f;
+        return Math.Max(dur, stream);
     }
 
     [HarmonyPatch(typeof(SoundModuleForFMOD), nameof(SoundModuleForFMOD.GetGamePlayAudioLength))]
@@ -837,7 +844,7 @@ public class Core : MelonMod
                 if (filePath == null)
                 {
                     Melon<Core>.Logger.Warning($"[CustomAudio] '{album!.AlbumFolder}'에 음원 파일이 없음. {channel} 채널 정지");
-                    __instance.Stop(channel);
+                    __instance?.Stop(channel);
                     return false;
                 }
 
