@@ -38,6 +38,8 @@ public static class SteamManifest
     public static string? ReadText(string? path, int attempts = 3, int retryDelayMs = 50)
     {
         if (string.IsNullOrEmpty(path)) return null;
+        if (attempts < 1) attempts = 1;
+        if (retryDelayMs < 0) retryDelayMs = 0;
         for (int attempt = 1; ; attempt++)
         {
             try

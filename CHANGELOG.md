@@ -2,6 +2,19 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.9.3] - 2026-12-09
+
+> 4차 10회 연속 감사 3회차(33차, `Managers/` 패치 인프라·업데이트 감시). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 480건, `bodycheck`, `sigcheck`, `docs_sync --check --trx`), **실기 미확인**. 상세는 [REVIEW_2026-12-09.md](docs/03-development/REVIEW_2026-12-09.md) 33장.
+
+### 업데이트 내성 · 안정성 (`Managers/PatchSignatureCheck.cs`, `Managers/PatchPreflight.cs`, `Managers/PatchResilience.cs`, `Managers/BuildFingerprint.cs`, `Managers/SteamManifest.cs`, `Managers/UpdateGuard.cs`)
+- `PatchSignatureCheck`: `__0`/`__1` 위치 인자 파싱에 `NumberStyles.None` + `InvariantCulture`를 명시해 부호·공백 혼입 오인식 방지, `Check`/`PickOverload`/`PickChangedSignature`/`SameNameMethods` null 입력 가드 추가.
+- `UpdateGuard`: `SixtarGateMod.BuildState.txt` 읽기를 `SteamManifest.ReadText`(쓰기 공유 허용·재시도)로 통일해 백신/색인 잠금 시 지문 비교 누락 방지, 크기·시각 문자열 포맷에 `InvariantCulture` 명시.
+- `SteamManifest.ReadText`: `attempts < 1`·`retryDelayMs < 0` 클램핑으로 `Thread.Sleep` 음수 예외 방지.
+- `PatchResilience`·`PatchPreflight`·`BuildFingerprint`: 공개/내부 API null 입력 가드 보강.
+
+### 테스트
+- `PatchSignatureCheckTests` +1건, `BuildFingerprintTests` +1건, `SteamManifestTests` +1건 (**477건 → 480건**).
+
 ## [2.9.2] - 2026-12-09
 
 > 4차 10회 연속 감사 2회차(32차, `Managers/` 설정·파일·스탬프·캐시·로그). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 477건·테스트 빌드 0경고, `bodycheck`, `sigcheck`, `docs_sync --check --trx`), **실기 미확인**. 상세는 [REVIEW_2026-12-09.md](docs/03-development/REVIEW_2026-12-09.md) 32장.

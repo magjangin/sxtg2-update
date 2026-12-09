@@ -377,4 +377,15 @@ public class PatchSignatureCheckTests
         Assert.NotNull(Run(typeof(EnumResultAsLongPatch), nameof(Target.GetLane)));
         Assert.NotNull(Run(typeof(SmallEnumResultPatch), nameof(Target.GetLane)));
     }
+
+    [Fact]
+    public void NullInputs_ReturnSafelyWithoutThrowing()
+    {
+        Assert.Null(PatchSignatureCheck.Check(null!, Array.Empty<MethodBase>(), new List<string>()));
+        Assert.Null(PatchSignatureCheck.Check(typeof(EnumResultAsIntPatch), null!, null!));
+        Assert.Null(PatchSignatureCheck.PickOverload(null!, Array.Empty<MethodInfo>(), out _));
+        Assert.Null(PatchSignatureCheck.PickChangedSignature(null!, null!, out _));
+        Assert.Empty(PatchSignatureCheck.SameNameMethods(null!, "M"));
+        Assert.Empty(PatchSignatureCheck.SameNameMethods(typeof(Target), ""));
+    }
 }

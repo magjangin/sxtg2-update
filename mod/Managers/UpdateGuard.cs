@@ -104,7 +104,8 @@ public static class UpdateGuard
         try
         {
             _current = ReadFingerprint(gameRoot, gaSize, gaStamp);
-            var previous = BuildFingerprint.Parse(File.Exists(StatePath(gameRoot)) ? File.ReadAllLines(StatePath(gameRoot)) : null);
+            string? stateText = SteamManifest.ReadText(StatePath(gameRoot));
+            var previous = BuildFingerprint.Parse(stateText?.Split('\n'));
             if (previous == null)
             {
                 Melon<Core>.Logger.Msg($"{LOG_PREFIX} 지문 기록 없음(첫 실행): 패치가 모두 붙으면 이번 실행의 게임 파일 지문을 기록합니다.");
@@ -186,7 +187,7 @@ public static class UpdateGuard
 
     private static string SizeOf(string file)
     {
-        try { var fi = new FileInfo(file); return fi.Exists ? fi.Length.ToString() : "?"; }
+        try { var fi = new FileInfo(file); return fi.Exists ? fi.Length.ToString(System.Globalization.CultureInfo.InvariantCulture) : "?"; }
         catch { return "?"; }
     }
 
@@ -282,7 +283,7 @@ public static class UpdateGuard
             var ga = new FileInfo(Path.Combine(gameRoot, "GameAssembly.dll"));
             if (ga.Exists)
             {
-                gaSizeStr = ga.Length.ToString();
+                gaSizeStr = ga.Length.ToString(System.Globalization.CultureInfo.InvariantCulture);
                 gaStamp = BuildFingerprint.PeTimestamp(ReadHead(ga.FullName, 0x1000));
             }
             gaInfo = ga.Exists ? $"GameAssembly {ga.Length:N0}바이트, PE {gaStamp}, {ga.LastWriteTime:yyyy-MM-dd HH:mm}" : "GameAssembly 없음";
@@ -389,7 +390,7 @@ public static class UpdateGuard
                 return;
             }
 
-            string note = $"{DateTime.Now:yyyy-MM-dd HH:mm} {title}";
+            string note = $"{DateTime.Now.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture)} {title}";
             SaveState(_gameRoot, _appliedPatches, note);
             _recordedThisRun = true;
             _locallyVerified = note;
