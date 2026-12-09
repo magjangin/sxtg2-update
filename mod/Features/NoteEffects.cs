@@ -84,7 +84,7 @@ public static class NoteEffects
     /// <summary>Called once per frame: reads the renderer's scroll scale once instead of once per visible note.</summary>
     public static void OnFrame()
     {
-        if (_headPatchActive && ModConfig.AnyLaneCover && _renderer is not null)
+        if (_headPatchActive && ModConfig.AnyLaneCover && _renderer is not null && !_renderer.WasCollected)
             _laneScale = _renderer._scrollSpeed * _renderer._noteDistanceInterval;
     }
 
@@ -137,7 +137,7 @@ public static class NoteEffects
                 Melon<Core>.Logger.Warning("[NoteEffects] NoteObject._tickData 오프셋을 찾지 못해 느린 경로(인터롭 필드 읽기)로 동작");
         }
         if (_tickFieldOffset > 0)
-            return System.Runtime.InteropServices.Marshal.ReadIntPtr(notePtr, _tickFieldOffset);
+            return notePtr != IntPtr.Zero ? System.Runtime.InteropServices.Marshal.ReadIntPtr(notePtr, _tickFieldOffset) : IntPtr.Zero;
         var tick = note._tickData;
         return tick is not null ? tick.Pointer : IntPtr.Zero;
     }
@@ -157,7 +157,7 @@ public static class NoteEffects
             // its lane anchor once instead of walking transform.parent every frame.
             if (!NoteLane.TryGetValue(notePtr, out int key))
             {
-                var parent = note.transform.parent;
+                var parent = note.transform?.parent;
                 NoteLane[notePtr] = key = parent is not null ? parent.GetInstanceID() : 0;
             }
             if (!LaneFactor.TryGetValue(key, out float f)) LaneFactor[key] = f = Lerp(min, max);

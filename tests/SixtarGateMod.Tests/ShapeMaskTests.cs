@@ -12,6 +12,8 @@ public class ShapeMaskTests
     [InlineData(3, 300, 24)]   // 모르는 모양
     [InlineData(1, 1, 24)]     // 너무 좁음
     [InlineData(2, 300, 1)]    // 너무 낮음
+    [InlineData(1, 4097, 24)]  // 상한 초과(int 오버플로/OOM 방어)
+    [InlineData(2, 24, 5000)]  // 상한 초과
     public void NotAShape_ReturnsNull(int shape, int w, int h)
     {
         Assert.False(ShapeMask.IsShape(shape, w, h));
