@@ -110,7 +110,7 @@ public static class KeyViewer
     // 키뷰어는 첫 바인딩만 보여 주므로, 레인마다 걸린 바인딩 전체(" | "로 구분)를 게임 실행당 한 번 남긴다.
     private static void LogBindingsOnce(InputAction?[] actions)
     {
-        if (_bindingsLogged) return;
+        if (_bindingsLogged || actions == null) return;
         _bindingsLogged = true;
         var parts = new string[actions.Length];
         for (int i = 0; i < actions.Length; i++)

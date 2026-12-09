@@ -2,6 +2,16 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.9.8] - 2026-12-09
+
+> 4차 10회 연속 감사 8회차(38차, 플레이 보조·오버레이·마라톤). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 483건, `bodycheck`, `sigcheck`, `docs_sync --check --trx`), **실기 미확인**. 상세는 [REVIEW_2026-12-09.md](docs/03-development/REVIEW_2026-12-09.md) 38장.
+
+### 안정성 (`Features/PlayAssist.cs`, `Features/JudgmentBar.cs`, `Features/CustomMarathon.cs`, `Features/KeyViewer.cs`)
+- `PlayAssist`: `IsPlaying`에 `!CurrentJudge.WasCollected` 검사를 추가해 수집된 판정 처리기 참조를 즉시 감지하고, `ScoreProcessor_UpdateScore_Patch.Finalizer` 복원 경로도 `try/catch`(`Core.WarnOnce`)로 격리.
+- `JudgmentBar`: `sinceLast < 0f` 역전 가드 및 오프셋 문자열 `InvariantCulture` 명시.
+- `CustomMarathon`: `OnPlayStarting` 곡 ID 제외 비교를 `OrdinalIgnoreCase`로 통일하고, `OnSceneLoaded` 빈 씬 이름·`TryContinue` null 항목 방어 추가.
+- `KeyViewer.LogBindingsOnce`: `actions == null` 가드 추가.
+
 ## [2.9.7] - 2026-12-09
 
 > 4차 10회 연속 감사 7회차(37차, 미디어·스킨·노트효과). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 483건, `bodycheck`, `sigcheck`, `docs_sync --check --trx`), **실기 미확인**. 상세는 [REVIEW_2026-12-09.md](docs/03-development/REVIEW_2026-12-09.md) 37장.
