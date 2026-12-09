@@ -51,7 +51,7 @@ public static class CustomMarathon
         for (int i = 0; i < all.Count; i++)
         {
             var t = all[i];
-            if (t != null && t.TrackID != track.TrackID) Queue.Add(t);
+            if (t != null && !string.Equals(t.TrackID, track.TrackID, StringComparison.OrdinalIgnoreCase)) Queue.Add(t);
         }
         for (int i = Queue.Count - 1; i > 0; i--)
         {
@@ -70,7 +70,7 @@ public static class CustomMarathon
     public static void OnSceneLoaded(string sceneName)
     {
         _transitioning = false;
-        if (!IsActive) return;
+        if (!IsActive || string.IsNullOrEmpty(sceneName)) return;
         if (string.Equals(sceneName, "Result", StringComparison.OrdinalIgnoreCase))
         {
             _resultShownAt = Time.time;
@@ -135,6 +135,7 @@ public static class CustomMarathon
 
         var next = Queue[0];
         Queue.RemoveAt(0);
+        if (next == null) { Abort(); return false; }
         _played++;
         _transitioning = true;
         _startingNext = true;
