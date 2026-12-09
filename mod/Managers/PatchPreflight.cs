@@ -63,6 +63,7 @@ public static class PatchPreflight
 
     private static string? CheckCore(Type patchType, bool prepareMethod)
     {
+        if (patchType == null) return null;
         var module = patchType.Module;
         var clean = prepareMethod ? CleanSubgraphs : CleanTokenSubgraphs;
         var queue = new Queue<MethodBase>();

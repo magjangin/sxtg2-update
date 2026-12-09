@@ -45,6 +45,7 @@ public static class BuildFingerprint
     {
         risky = false;
         var changes = new List<string>();
+        if (previous == null || current == null) return changes;
         foreach (var (key, label, isRisky) in Keys)
         {
             if (!current.TryGetValue(key, out string? now) || !previous.TryGetValue(key, out string? before)) continue;
@@ -72,6 +73,7 @@ public static class BuildFingerprint
 
     public static bool SameBuild(IReadOnlyDictionary<string, string> previous, IReadOnlyDictionary<string, string> current)
     {
+        if (previous == null || current == null) return false;
         foreach (var (key, _, _) in Keys)
         {
             bool hasNow = current.TryGetValue(key, out string? now), hasBefore = previous.TryGetValue(key, out string? before);
@@ -106,8 +108,9 @@ public static class BuildFingerprint
     public static List<string> Format(IReadOnlyDictionary<string, string> current, int patchesApplied, DateTime savedAt, string? verifiedPlay = null)
     {
         var lines = new List<string> { "# 모드가 지난 실행에서 본 게임 파일 지문 (자동 생성, 지우면 다음 실행에 다시 기록)" };
-        foreach (var (key, _, _) in Keys)
-            if (current.TryGetValue(key, out var v)) lines.Add($"{key}={v}");
+        if (current != null)
+            foreach (var (key, _, _) in Keys)
+                if (current.TryGetValue(key, out var v)) lines.Add($"{key}={v}");
         lines.Add($"patchesApplied={patchesApplied.ToString(CultureInfo.InvariantCulture)}");
         lines.Add($"savedAt={savedAt.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)}");
         if (!string.IsNullOrWhiteSpace(verifiedPlay))

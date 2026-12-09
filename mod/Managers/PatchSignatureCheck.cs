@@ -39,6 +39,8 @@ public static class PatchSignatureCheck
     /// </summary>
     public static string? Check(Type patchType, IReadOnlyList<MethodBase> targets, List<string> warnings)
     {
+        if (patchType == null || targets == null || targets.Count == 0) return null;
+        warnings ??= new List<string>();
         var methods = patchType.GetMethods(StaticDeclared);
         foreach (var kind in PatchKinds)
         {
@@ -63,6 +65,11 @@ public static class PatchSignatureCheck
     /// </summary>
     public static MethodInfo? PickOverload(Type patchType, IReadOnlyList<MethodInfo> candidates, out string note)
     {
+        if (patchType == null || candidates == null || candidates.Count == 0)
+        {
+            note = "오버로드 후보가 없음";
+            return null;
+        }
         var passing = new List<MethodInfo>();
         var clean = new List<MethodInfo>();
         foreach (var c in candidates)
@@ -89,7 +96,7 @@ public static class PatchSignatureCheck
     /// </summary>
     public static MethodInfo? PickChangedSignature(Type patchType, IReadOnlyList<MethodInfo> candidates, out string note)
     {
-        if (candidates.Count == 0)
+        if (patchType == null || candidates == null || candidates.Count == 0)
         {
             note = "같은 이름의 메서드가 없음(이름이 바뀌었거나 삭제됨)";
             return null;
@@ -122,6 +129,7 @@ public static class PatchSignatureCheck
         const BindingFlags all = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance |
                                  BindingFlags.Static | BindingFlags.DeclaredOnly;
         var candidates = new List<MethodInfo>();
+        if (declType == null || string.IsNullOrEmpty(methodName)) return candidates;
         var seenVirtuals = new HashSet<MethodInfo>();
         var seenSignatures = new List<(bool IsStatic, ParameterInfo[] Params)>();
         for (Type? t = declType; t != null && t != typeof(object); t = t.BaseType)
@@ -211,7 +219,7 @@ public static class PatchSignatureCheck
             // __0, __1 등 위치 인자: 대상의 idx번째 인자 형식과 대조
             if (name.StartsWith("__", StringComparison.Ordinal))
             {
-                if (int.TryParse(name.AsSpan(2), out int idx) && idx >= 0)
+                if (int.TryParse(name.AsSpan(2), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int idx) && idx >= 0)
                 {
                     if (idx >= targetParams.Length)
                         return $"위치 인자 '{name}'가 대상 인자 수({targetParams.Length})를 벗어남 (대상 인자: {ParamList(targetParams)})";
