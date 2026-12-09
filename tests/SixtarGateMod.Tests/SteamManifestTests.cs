@@ -94,4 +94,10 @@ public class SteamManifestTests
         }
         finally { File.Delete(path); }
     }
+
+    [Fact]
+    public void ReadText_ClampsInvalidAttemptsAndDelay()
+    {
+        Assert.Null(SteamManifest.ReadText(Path.Combine(Path.GetTempPath(), "sxtg-missing-" + Guid.NewGuid().ToString("N") + ".acf"), attempts: 0, retryDelayMs: -10));
+    }
 }
