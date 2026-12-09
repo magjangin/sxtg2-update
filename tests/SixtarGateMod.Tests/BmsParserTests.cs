@@ -321,4 +321,19 @@ public class BmsParserTests
         });
         Assert.Equal(4.0f, result.MaxTime, 3);
     }
+
+    [Fact]
+    public void Parse_NullOrEmptyInputs_ReturnDefaultSafely()
+    {
+        var rNull = BmsParser.Parse((string[])null!);
+        Assert.Equal(150f, rNull.BaseBpm);
+        Assert.Equal(0f, rNull.MaxTime);
+
+        var rEmpty = BmsParser.Parse(Array.Empty<string>());
+        Assert.Equal(150f, rEmpty.BaseBpm);
+        Assert.Equal(0f, rEmpty.MaxTime);
+
+        Assert.Null(BmsParser.ParseBmsFile(""));
+        Assert.Null(BmsParser.ParseBmsFile(null!));
+    }
 }
