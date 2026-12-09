@@ -32,6 +32,7 @@ internal static class OfflineSaveStore
     };
 
     private static readonly char[] InvalidNameChars = BuildInvalidNameChars();
+    private static readonly char[] LangSeparators = { '-', '_' };
 
     // Path.GetInvalidFileNameChars()는 실행 OS 기준이라(리눅스 CI는 '/'와 NUL뿐) Windows 규칙을 직접 쓴다.
     private static char[] BuildInvalidNameChars()
@@ -104,6 +105,7 @@ internal static class OfflineSaveStore
     /// </summary>
     public static bool Write(string root, string? filename, byte[] data)
     {
+        if (string.IsNullOrWhiteSpace(root) || data == null) return false;
         string? path = ResolvePath(root, filename);
         if (path == null) return false;
         if (HasSameContent(path, data)) return true;
@@ -170,7 +172,9 @@ internal static class OfflineSaveStore
     {
         // 게임이 같은 파일을 동시에 쓰는 중이어도(다른 모듈의 저장) 읽기가 공유 위반으로 실패하지 않게
         using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-        var buffer = new byte[fs.Length];
+        long len = fs.Length;
+        if (len <= 0) return Array.Empty<byte>();
+        var buffer = new byte[len];
         int read = 0;
         while (read < buffer.Length)
         {
@@ -205,7 +209,7 @@ internal static class OfflineSaveStore
         }
         if (string.IsNullOrEmpty(cultureName)) return "english";
         string lang = cultureName;
-        int dash = lang.IndexOfAny(new[] { '-', '_' });
+        int dash = lang.IndexOfAny(LangSeparators);
         if (dash >= 0) lang = lang.Substring(0, dash);
         if (lang.Equals("ko", StringComparison.OrdinalIgnoreCase)) return "koreana";
         if (lang.Equals("ja", StringComparison.OrdinalIgnoreCase)) return "japanese";

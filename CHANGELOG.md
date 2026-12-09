@@ -2,6 +2,19 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.9.2] - 2026-12-09
+
+> 4차 10회 연속 감사 2회차(32차, `Managers/` 설정·파일·스탬프·캐시·로그). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 477건·테스트 빌드 0경고, `bodycheck`, `sigcheck`, `docs_sync --check --trx`), **실기 미확인**. 상세는 [REVIEW_2026-12-09.md](docs/03-development/REVIEW_2026-12-09.md) 32장.
+
+### 안정성 · 성능 (`Managers/ModLog.cs`, `Managers/ModConfigParser.cs`, `Managers/HwaStamp.cs`, `Managers/IcfCacheFile.cs`, `Managers/OfflineSaveStore.cs`)
+- `ModLog`: `[ThreadStatic]` 캡처가 `HwaScan.Scan`의 `Parallel.For` 워커 스레드에 전파되지 않아 병렬 스캔 중 `Melon<Core>.Logger`에 직접 동시 접근하던 버그 수정 — `AsyncLocal<CaptureBuffer?>` + 락 보호 버퍼로 변경해 하위 병렬 워커 로그도 안전하게 캡처·`Flush`.
+- `ModConfigParser`·`HwaStamp`·`IcfCacheFile`: 공개 API에 `null`/빈 입력 가드 추가.
+- `OfflineSaveStore`: `Write`의 `root`/`data` null 가드, `ReadShared` 0바이트 파일 조기 반환, `SteamLanguageFor`의 `IndexOfAny` 구분자 배열 정적 캐싱으로 매 호출 할당 제거.
+
+### 테스트
+- `AtomicFileTests.Write_RetriesWhileTargetIsBrieflyLocked`를 `async Task` + `await`로 변경해 `warning xUnit1031` 제거(테스트 빌드 경고 0개).
+- `ModConfigParserTests` +1건, `HwaStampTests` +1건, `IcfCacheFileTests` +1건, `OfflineSaveStoreTests` +1건 (**473건 → 477건**).
+
 ## [2.9.1] - 2026-12-09
 
 > 4차 10회 연속 감사 1회차(31차, `Loaders/` 계층). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 473건, `bodycheck`, `sigcheck`, `docs_sync --check --trx`), **실기 미확인**. 상세는 [REVIEW_2026-12-09.md](docs/03-development/REVIEW_2026-12-09.md) 31장.

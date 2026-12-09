@@ -179,4 +179,16 @@ public class OfflineSaveStoreTests : IDisposable
     [InlineData(null, 0x0012, "koreana")] // 주 언어만 있는 LANGID
     public void SteamLanguageFor_PrefersOsUiLanguage(string? culture, int langId, string expected)
         => Assert.Equal(expected, OfflineSaveStore.SteamLanguageFor(culture, langId));
+
+    [Fact]
+    public void Write_NullRootOrNullData_ReturnsFalse_AndEmptyFileReadsBackEmpty()
+    {
+        Assert.False(OfflineSaveStore.Write("", "save.bin", new byte[] { 1 }));
+        Assert.False(OfflineSaveStore.Write(_root, "save.bin", null!));
+
+        Assert.True(OfflineSaveStore.Write(_root, "empty.bin", Array.Empty<byte>()));
+        var read = OfflineSaveStore.Read(_root, null, "empty.bin");
+        Assert.NotNull(read);
+        Assert.Empty(read!);
+    }
 }

@@ -53,7 +53,7 @@ public class AtomicFileTests : IDisposable
     }
 
     [Fact]
-    public void Write_RetriesWhileTargetIsBrieflyLocked()
+    public async Task Write_RetriesWhileTargetIsBrieflyLocked()
     {
         // Windows에서는 공유 위반으로 첫 교체가 실패하고 잠금이 풀린 뒤 다시 시도해 성공한다(리눅스는 처음부터 성공).
         string path = Path.Combine(_dir, "locked.txt");
@@ -63,7 +63,7 @@ public class AtomicFileTests : IDisposable
         var writer = Task.Run(() => AtomicFile.WriteAllText(path, "new"));
         Thread.Sleep(30);
         holder.Dispose();
-        writer.Wait();
+        await writer;
         Assert.Equal("new", File.ReadAllText(path));
         Assert.Single(Directory.GetFiles(_dir));
     }
