@@ -20,6 +20,7 @@ public static class BmsParser
 
     public static ParseResult? ParseBmsFile(string filePath)
     {
+        if (string.IsNullOrWhiteSpace(filePath)) return null;
         try
         {
             return Parse(TextDecoder.ReadAllText(filePath, TextDecoder.BmsFallback).AsSpan());
@@ -33,6 +34,8 @@ public static class BmsParser
 
     public static ParseResult Parse(string[] rawLines)
     {
+        if (rawLines == null || rawLines.Length == 0)
+            return new ParseResult(DefaultBpm, 0f);
         int totalLen = rawLines.Length;
         foreach (var s in rawLines) totalLen += s?.Length ?? 0;
         var sb = new System.Text.StringBuilder(totalLen);

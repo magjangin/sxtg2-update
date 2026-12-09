@@ -139,4 +139,13 @@ public class TrackInfoParserTests
         Assert.Equal(new[] { 5, 9, 13 }, info.Difficulties);
         Assert.Equal("you're - O'Clock", info.Title);
     }
+
+    [Fact]
+    public void ParseLines_NullEnumerable_ReturnsEmptyTrackInfo()
+    {
+        var info = TrackInfoParser.ParseLines(null!);
+        Assert.Equal("", info.Title);
+        Assert.Equal("", info.Artist);
+        Assert.Empty(info.Difficulties);
+    }
 }
