@@ -17,7 +17,7 @@ namespace SixtarGateMod.Features;
 public static class PlayAssist
 {
     public static JudgeProcessor? CurrentJudge { get; private set; }
-    public static bool IsPlaying => CurrentJudge != null;
+    public static bool IsPlaying => CurrentJudge is not null && !CurrentJudge.WasCollected;
 
     /// <summary>Judge window per EJudge id in ms (BlueStar, WhiteStar, YellowStar, RedStar), read from JudgeRange.</summary>
     public static readonly float[] RangeMs = { 36f, 85f, 136f, 187f };
@@ -290,8 +290,12 @@ public static class PlayAssist
         public static void Finalizer(ScoreProcessor __instance, (Il2CppSystem.Action<int>? score, Il2CppSystem.Action<int>? reverse) __state)
         {
             if (__instance == null) return;
-            if (__state.score != null) __instance.OnScoreUpdate = __state.score;
-            if (__state.reverse != null) __instance.OnReverseScoreUpdate = __state.reverse;
+            try
+            {
+                if (__state.score != null) __instance.OnScoreUpdate = __state.score;
+                if (__state.reverse != null) __instance.OnReverseScoreUpdate = __state.reverse;
+            }
+            catch (Exception ex) { Core.WarnOnce(ref _hookErrorLogged, "[PlayAssist] 점수 훅 복원 실패", ex); }
         }
 
         private static Il2CppSystem.Action<int> ScoreWrapper(Il2CppSystem.Action<int> original)

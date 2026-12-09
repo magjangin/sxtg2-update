@@ -130,7 +130,7 @@ public static class JudgmentBar
         }
 
         float sinceLast = now - _lastHitTime;
-        if (sinceLast >= Duration) return;
+        if (sinceLast < 0f || sinceLast >= Duration) return;
 
         if (_labelDirty)
         {
@@ -139,7 +139,7 @@ public static class JudgmentBar
             string name = _lastHitJudge >= 0 && _lastHitJudge < JudgeNames.Length ? JudgeNames[_lastHitJudge] : "?";
             string sign = ms > 0f ? "+" : "";
             string side = ms > 0f ? " (FAST)" : ms < 0f ? " (SLOW)" : "";
-            _lastHitText = $"{sign}{ms:F1} ms · {name}{side}";
+            _lastHitText = $"{sign}{ms.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)} ms · {name}{side}";
         }
 
         bool labelOnLeft = vertical && right;
