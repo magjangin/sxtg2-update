@@ -21,6 +21,7 @@ public static class HwaStamp
     /// </summary>
     public static long FoldFiles(IEnumerable<FileInfo> files)
     {
+        if (files == null) return 0;
         long sum = 0, xor = 0;
         foreach (var f in files)
         {
@@ -51,6 +52,7 @@ public static class HwaStamp
     /// <summary>폴더 전체 지문(스캔 없이 변경 여부만 볼 때). 스캔이 쓰는 <see cref="Begin"/>/<see cref="AddFolder"/>와 같은 값.</summary>
     public static long Compute(string hwaFolder)
     {
+        if (string.IsNullOrWhiteSpace(hwaFolder)) return 0;
         var root = new DirectoryInfo(hwaFolder);
         var dirs = SortedSubDirs(root);
         long rootFold;

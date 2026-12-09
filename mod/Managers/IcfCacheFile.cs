@@ -18,6 +18,7 @@ public static class IcfCacheFile
     {
         var sb = new StringBuilder();
         sb.Append("fingerprint=").Append(OneLine(fingerprint)).Append('\n');
+        if (byRva == null || byRva.Count == 0) return sb.ToString();
         var keys = new List<long>(byRva.Keys);
         keys.Sort();
         foreach (long rva in keys)
@@ -64,6 +65,7 @@ public static class IcfCacheFile
     /// <summary>훅 대상 주소가 모두 캐시에 있으면 true(새 훅 대상이 생기면 다시 훑어야 함).</summary>
     public static bool Covers(IReadOnlyDictionary<long, Entry> map, IEnumerable<long> rvas)
     {
+        if (map == null || rvas == null) return false;
         foreach (long r in rvas)
             if (!map.ContainsKey(r)) return false;
         return true;

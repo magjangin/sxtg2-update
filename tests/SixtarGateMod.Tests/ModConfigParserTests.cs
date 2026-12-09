@@ -199,4 +199,22 @@ public class ModConfigParserTests
         Assert.Equal("Hidden=0 # 내 설정", reset[0]);
         Assert.Equal("FadeIn=0 # 꺼짐", reset[1]);
     }
+
+    [Fact]
+    public void NullInputs_ReturnDefaultsWithoutThrowing()
+    {
+        Assert.Empty(ModConfigParser.ParseLines(null!));
+        Assert.True(ModConfigParser.TryParseBool(null!, "k", true, out bool b, out _));
+        Assert.True(b);
+        Assert.True(ModConfigParser.TryParseInt(null!, "k", 7, out int i, out _));
+        Assert.Equal(7, i);
+        Assert.True(ModConfigParser.TryParseFloat(null!, "k", 1.5f, out float f, out _));
+        Assert.Equal(1.5f, f);
+        Assert.True(ModConfigParser.TryParseDouble(null!, "k", 2.5d, out double d, out _));
+        Assert.Equal(2.5d, d);
+        Assert.Empty(ModConfigParser.BuildMigratedLines(null!, null!, out int kept));
+        Assert.Equal(0, kept);
+        Assert.Empty(ModConfigParser.ResetChallengeLines(null!, null!, out bool changed));
+        Assert.False(changed);
+    }
 }
