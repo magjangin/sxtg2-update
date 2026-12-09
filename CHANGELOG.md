@@ -2,6 +2,18 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.9.7] - 2026-12-09
+
+> 4차 10회 연속 감사 7회차(37차, 미디어·스킨·노트효과). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 483건, `bodycheck`, `sigcheck`, `docs_sync --check --trx`), **실기 미확인**. 상세는 [REVIEW_2026-12-09.md](docs/03-development/REVIEW_2026-12-09.md) 37장.
+
+### 안정성 (`Features/ShapeMask.cs`, `Features/NoteEffects.cs`, `Features/RandomNoteSkin.cs`, `Features/CustomNoteSkin.cs`)
+- `ShapeMask`: `IsShape`에 최대 크기 상한(`MaxDimension = 4096`)을 두어 비정상 크기 입력 시 `w * h * 4` 정수 오버플로·과다 메모리 할당을 방지하고, `Clamp01`의 `NaN` 처리도 `0f`로 안전화.
+- `NoteEffects`: `OnFrame`에서 `_renderer.WasCollected` 검사 추가, `TickPointer` `notePtr == IntPtr.Zero` 가드, `note.transform?.parent` null 안전화.
+- `RandomNoteSkin`·`CustomNoteSkin`: `OnNoteSpawned`와 공유 스폰 Postfix에 null 가드 추가.
+
+### 테스트
+- `ShapeMaskTests` +2건(상한 초과 크기 거부) (**481건 → 483건**).
+
 ## [2.9.6] - 2026-12-09
 
 > 4차 10회 연속 감사 6회차(36차, `OfflineBypass`·`Unlock`). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 481건, `bodycheck`, `sigcheck`, `docs_sync --check --trx`), **실기 미확인**. 상세는 [REVIEW_2026-12-09.md](docs/03-development/REVIEW_2026-12-09.md) 36장.
