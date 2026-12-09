@@ -759,4 +759,28 @@ public class SourceHygieneTests
         }
         Assert.True(offenders.Count == 0, "[CriticalPatch] 규칙 위반:\n" + string.Join("\n", offenders));
     }
+
+    // SteamClient.IsValid는 Steamworks 인터롭 호출이라 Steam DLL 누락·초기화 실패·업데이트 변경 시 예외를 던질 수 있다(v2.9.6).
+    // 모든 호출은 try 블록 안에서(또는 OfflineBypass.IsSteamValid처럼 격리된 도우미 안에서)만 수행해야 한다.
+    [Fact]
+    public void SteamClientIsValidIsReadOnlyInsideTry()
+    {
+        var offenders = new List<string>();
+        int reads = 0;
+        foreach (string file in ModSources())
+        {
+            string text = StripCommentsAndStrings(File.ReadAllText(file));
+            var tries = Regex.Matches(text, @"\btry\s*\{")
+                .Select(m => (Open: m.Index + m.Length - 1, Close: BlockEnd(text, m.Index + m.Length - 1)))
+                .ToList();
+            foreach (Match m in Regex.Matches(text, @"\bSteamClient\.IsValid\b"))
+            {
+                reads++;
+                if (!tries.Any(t => t.Open < m.Index && m.Index < t.Close))
+                    offenders.Add($"{Path.GetRelativePath(RepoRoot(), file)}:{text.Take(m.Index).Count(c => c == '\n') + 1}");
+            }
+        }
+        Assert.True(reads > 0, "SteamClient.IsValid 읽기를 하나도 찾지 못함(정규식이 낡음)");
+        Assert.True(offenders.Count == 0, "try 밖에서 SteamClient.IsValid를 직접 읽음(격리 도우미/try를 쓸 것): " + string.Join(", ", offenders));
+    }
 }

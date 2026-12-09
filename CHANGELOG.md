@@ -2,6 +2,15 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.9.9] - 2026-12-09
+
+> 4차 10회 연속 감사 9회차(39차, 도구·CI·위생·청소). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 484건, `bodycheck --self-test`, `sigcheck`, `dumpdiff --self-test`, `lambdascan` 빌드, `py_compile`, `docs_sync --check --trx`), **실기 미확인**. 상세는 [REVIEW_2026-12-09.md](docs/03-development/REVIEW_2026-12-09.md) 39장.
+
+### 위생 · 도구 · 청소 (`tests/SixtarGateMod.Tests/SourceHygieneTests.cs`, `tools/`)
+- `SourceHygieneTests`: `SteamClientIsValidIsReadOnlyInsideTry` 추가(`SteamClient.IsValid`가 `try` 밖에서 직접 호출되지 않도록 영구 고정) (**483건 → 484건**).
+- `tools/bodycheck --self-test`, `tools/version_diff/dumpdiff --self-test`, `tools/lambdascan` Release 빌드(0경고·0오류), `tools/**/*.py` 문법 검사(`py_compile`) 전체 검증.
+- `tools/**/__pycache__` 및 `dist/` 이전 릴리즈 노트 초안 정리.
+
 ## [2.9.8] - 2026-12-09
 
 > 4차 10회 연속 감사 8회차(38차, 플레이 보조·오버레이·마라톤). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 483건, `bodycheck`, `sigcheck`, `docs_sync --check --trx`), **실기 미확인**. 상세는 [REVIEW_2026-12-09.md](docs/03-development/REVIEW_2026-12-09.md) 38장.
