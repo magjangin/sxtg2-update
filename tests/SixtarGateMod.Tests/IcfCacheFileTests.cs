@@ -72,4 +72,13 @@ public class IcfCacheFileTests
         Assert.False(IcfCacheFile.Covers(map, new long[] { 0x10, 0x30 }));   // 새 훅 대상 → 다시 훑음
         Assert.True(IcfCacheFile.Covers(map, Array.Empty<long>()));
     }
+
+    [Fact]
+    public void FormatAndCovers_HandleNullInputsSafely()
+    {
+        Assert.Equal("fingerprint=fp\n", IcfCacheFile.Format("fp", null!));
+        Assert.False(IcfCacheFile.Covers(null!, new long[] { 0x10 }));
+        var map = IcfCacheFile.Parse("fingerprint=" + Fp + "\n0x10=1\n", Fp)!;
+        Assert.False(IcfCacheFile.Covers(map, null!));
+    }
 }

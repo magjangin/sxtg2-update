@@ -12,6 +12,7 @@ public static class ModConfigParser
     public static Dictionary<string, string> ParseLines(IEnumerable<string> lines)
     {
         var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        if (lines == null) return map;
         foreach (var raw in lines)
         {
             if (raw == null) continue;
@@ -51,7 +52,7 @@ public static class ModConfigParser
     public static bool TryParseBool(IReadOnlyDictionary<string, string> m, string key, bool def, out bool value, out string? unrecognizedRaw)
     {
         unrecognizedRaw = null;
-        if (!m.TryGetValue(key, out var v) || v.Length == 0)
+        if (m == null || string.IsNullOrEmpty(key) || !m.TryGetValue(key, out var v) || v.Length == 0)
         {
             value = def;
             return true;
@@ -78,7 +79,7 @@ public static class ModConfigParser
     public static bool TryParseInt(IReadOnlyDictionary<string, string> m, string key, int def, out int value, out string? unrecognizedRaw)
     {
         unrecognizedRaw = null;
-        if (!m.TryGetValue(key, out var v) || string.IsNullOrWhiteSpace(v))
+        if (m == null || string.IsNullOrEmpty(key) || !m.TryGetValue(key, out var v) || string.IsNullOrWhiteSpace(v))
         {
             value = def;
             return true;
@@ -99,7 +100,7 @@ public static class ModConfigParser
     public static bool TryParseFloat(IReadOnlyDictionary<string, string> m, string key, float def, out float value, out string? unrecognizedRaw)
     {
         unrecognizedRaw = null;
-        if (!m.TryGetValue(key, out var v) || string.IsNullOrWhiteSpace(v))
+        if (m == null || string.IsNullOrEmpty(key) || !m.TryGetValue(key, out var v) || string.IsNullOrWhiteSpace(v))
         {
             value = def;
             return true;
@@ -120,7 +121,7 @@ public static class ModConfigParser
     public static bool TryParseDouble(IReadOnlyDictionary<string, string> m, string key, double def, out double value, out string? unrecognizedRaw)
     {
         unrecognizedRaw = null;
-        if (!m.TryGetValue(key, out var v) || string.IsNullOrWhiteSpace(v))
+        if (m == null || string.IsNullOrEmpty(key) || !m.TryGetValue(key, out var v) || string.IsNullOrWhiteSpace(v))
         {
             value = def;
             return true;
@@ -186,9 +187,12 @@ public static class ModConfigParser
 
     public static string[] BuildMigratedLines(string template, IReadOnlyDictionary<string, string> oldValues, out int kept)
     {
-        var lookup = new Dictionary<string, string>(oldValues, StringComparer.OrdinalIgnoreCase);
-        var lines = template.Replace("\r", "").Split('\n');
         kept = 0;
+        if (string.IsNullOrEmpty(template)) return Array.Empty<string>();
+        var lookup = oldValues != null
+            ? new Dictionary<string, string>(oldValues, StringComparer.OrdinalIgnoreCase)
+            : new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var lines = template.Replace("\r", "").Split('\n');
         for (int i = 0; i < lines.Length; i++)
         {
             string t = lines[i].Trim();
@@ -209,8 +213,10 @@ public static class ModConfigParser
 
     public static string[] ResetChallengeLines(string[] lines, IReadOnlyList<string> keys, out bool changed)
     {
-        var copy = (string[])lines.Clone();
         changed = false;
+        if (lines == null || lines.Length == 0) return Array.Empty<string>();
+        var copy = (string[])lines.Clone();
+        if (keys == null || keys.Count == 0) return copy;
         for (int i = 0; i < copy.Length; i++)
         {
             if (copy[i] == null) continue;
