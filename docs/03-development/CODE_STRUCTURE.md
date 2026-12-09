@@ -1,10 +1,10 @@
 # 코드 구조
 
-`mod/` 49개 파일, 13,838줄 (2026-12-09 v2.9.5 갱신). 순수 모듈 단위 테스트는 `tests/SixtarGateMod.Tests/`(24개 테스트 파일, 481건; 테스트 스텁 `TestStubs.cs` 포함 `.cs` 25개)에 있습니다. 모듈 관계는 [ARCHITECTURE.md](../00-overview/ARCHITECTURE.md), 훅 목록은 [HOOK_TABLE.md](../02-systems/HOOK_TABLE.md).
+`mod/` 49개 파일, 13,858줄 (2026-12-09 v2.9.6 갱신). 순수 모듈 단위 테스트는 `tests/SixtarGateMod.Tests/`(24개 테스트 파일, 481건; 테스트 스텁 `TestStubs.cs` 포함 `.cs` 25개)에 있습니다. 모듈 관계는 [ARCHITECTURE.md](../00-overview/ARCHITECTURE.md), 훅 목록은 [HOOK_TABLE.md](../02-systems/HOOK_TABLE.md).
 
 | 파일 | 줄 | 역할 |
 | --- | ---: | --- |
-| `Features/OfflineBypass.cs` | 1245 | 완전 오프라인·서버 종료 우회 (리뉴얼 BACKND 45개 + Steam/FSForSteam 7개 + 레거시 24개, 총 76개 훅, Travel 랭킹 `[CriticalPatch]`, Steam Cloud 4종은 `OfflineSaveStore` 위임·`AsSpan` 일괄 복사, 언어는 OS UI 언어, 세션 커넥터 조회 격리) |
+| `Features/OfflineBypass.cs` | 1265 | 완전 오프라인·서버 종료 우회 (리뉴얼 BACKND 45개 + Steam/FSForSteam 7개 + 레거시 24개, 총 76개 훅, Travel 랭킹 `[CriticalPatch]`, Steam Cloud 4종은 `OfflineSaveStore` 위임·`AsSpan` 일괄 복사, 언어는 OS UI 언어, 세션 커넥터 조회 격리) |
 | `Managers/LambdaTranslator.cs` | 1094 | 이중래퍼 람다 번역가: 통합 지문 캐시 직행(RVA 대조) + 후보 수집·거르기 + 기계어 대조(`SafeReadableBytes` 검증·`RtlLookupFunctionEntry`·`UnverifiedCount` 추적) |
 | `Core.cs` | 866 | 진입점. `DebugLog`(`[InterpolatedStringHandler]`), CUSTOM 탭(`GetTracks` 가드), 플레이 진입(`ModConfig.ReloadIfChanged`), 차트 주입, 씬 복귀·Retry 상태 정리, `OnLateUpdate` 모듈별 격리·`KeyViewer` 선행 그리기, 마라톤·1노트 대체 해석 예외 격리, 씬 로드 단계별 격리(`RunSceneStep`)·`bool` Prefix `try` |
 | `Managers/PatchResilience.cs` | 856 | 업데이트 내성: 패치 찾기 `IsDefined`·패치별 준비 격리(게임 형식이 없어져도 나머지 적용), `SameNameMethods`/`InstanceDeclared`, `IsApplied`, `BaseType` 체인 순회, `PatchPreflight` → `PatchSignatureCheck` → `IcfScanner` → `Harmony`, ICF/스텁 가드, 캐시된 Expression 접근자·복제기 |

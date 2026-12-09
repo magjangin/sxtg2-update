@@ -2,6 +2,15 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.9.6] - 2026-12-09
+
+> 4차 10회 연속 감사 6회차(36차, `OfflineBypass`·`Unlock`). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 481건, `bodycheck`, `sigcheck`, `docs_sync --check --trx`), **실기 미확인**. 상세는 [REVIEW_2026-12-09.md](docs/03-development/REVIEW_2026-12-09.md) 36장.
+
+### 업데이트 내성 · 성능 (`Features/OfflineBypass.cs`)
+- `OfflineBypass.IsSteamValid`: `SteamClient.IsValid` 조회를 `try/catch`(`Core.WarnOnce`)로 격리하고 `SteamRemoteStorage`(4곳)·`SteamUtils`·`SteamApps`·`FSForSteam` 7개 훅을 모두 통일해 Steamworks 초기화 실패·업데이트 변경 시에도 안전하게 오프라인(로컬 저장·미연결)으로 폴백하도록 보강.
+- `OfflineSaveDir`·`LegacyOfflineSaveDir`: 경로 문자열을 최초 1회만 계산해 캐싱(매 Steam Cloud I/O 호출마다 `Path.Combine` 할당 제거).
+- `ClientDataProvider_InitializeModule_Patch.Finalizer`·`UserAccountModule_LoadFavorites_Patch.Finalizer`: 폴백 경로 내부 예외도 격리해 부팅·즐겨찾기 로드가 끊기지 않도록 방어.
+
 ## [2.9.5] - 2026-12-09
 
 > 4차 10회 연속 감사 5회차(35차, `Core`·진입·일시정지·곡 선택). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 481건, `bodycheck`, `sigcheck`, `docs_sync --check --trx`), **실기 미확인**. 상세는 [REVIEW_2026-12-09.md](docs/03-development/REVIEW_2026-12-09.md) 35장.
