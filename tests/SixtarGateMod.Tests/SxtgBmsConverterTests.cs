@@ -220,4 +220,19 @@ public class SxtgBmsConverterTests
         Assert.Contains("#BPM0A 200", normalized);
         Assert.Contains("#00103:01F0", normalized);
     }
+
+    [Fact]
+    public void NullOrEmptyInputs_DoNotThrow()
+    {
+        Assert.Equal("", SxtgBmsConverter.NormalizeValueWidth(null!, out bool ch1));
+        Assert.False(ch1);
+        Assert.Equal("", SxtgBmsConverter.NormalizeValueWidth("", out bool ch2));
+        Assert.False(ch2);
+        Assert.False(SxtgBmsConverter.IsSxtgFormat(null!));
+        Assert.False(SxtgBmsConverter.IsSxtgFormat(""));
+        Assert.Equal("", SxtgBmsConverter.Convert(null!, out int n1));
+        Assert.Equal(0, n1);
+        Assert.Equal("", SxtgBmsConverter.Convert("", out int n2));
+        Assert.Equal(0, n2);
+    }
 }

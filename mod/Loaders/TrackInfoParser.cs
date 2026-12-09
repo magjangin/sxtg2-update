@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -94,6 +93,7 @@ public static class TrackInfoParser
     public static TrackInfo ParseLines(IEnumerable<string> lines)
     {
         var info = new TrackInfo();
+        if (lines == null) return info;
         foreach (var raw in lines)
         {
             if (raw == null) continue;
@@ -113,8 +113,8 @@ public static class TrackInfoParser
                 if (info.Difficulties.Count == 0) info.Difficulties = ParseLevels(value);
                 continue;
             }
-            if (IgnoredKeyParts.Any(key.Contains)) continue;
-            if (OtherCreditParts.Any(key.Contains) && !ComposerParts.Any(key.Contains)) continue;
+            if (ContainsAnyOrdinal(key, IgnoredKeyParts)) continue;
+            if (ContainsAnyOrdinal(key, OtherCreditParts) && !ContainsAnyOrdinal(key, ComposerParts)) continue;
 
             if (Matches(key, TitleKeys, TitleExactKeys))
             {
@@ -134,17 +134,32 @@ public static class TrackInfoParser
         return half < 0 ? full : full < 0 ? half : Math.Min(half, full);
     }
 
+    private static bool ContainsAnyOrdinal(string key, string[] parts)
+    {
+        foreach (string part in parts)
+            if (key.Contains(part, StringComparison.Ordinal)) return true;
+        return false;
+    }
+
     private static bool Matches(string key, string[] parts, string[] exact)
-        => exact.Contains(key) || parts.Any(key.Contains);
+    {
+        foreach (string ex in exact)
+            if (string.Equals(key, ex, StringComparison.Ordinal)) return true;
+        return ContainsAnyOrdinal(key, parts);
+    }
 
     private static List<int> ParseLevels(string value)
     {
         var sb = new StringBuilder(value.Length);
         foreach (char c in value)
             sb.Append(c >= '０' && c <= '９' ? (char)('0' + (c - '０')) : c);
-        return sb.ToString().Split(LevelSeparators, StringSplitOptions.RemoveEmptyEntries)
-            .Select(p => int.TryParse(p, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int d) && d > 0 ? (int?)d : null)
-            .OfType<int>().ToList();
+        var result = new List<int>();
+        foreach (string p in sb.ToString().Split(LevelSeparators, StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (int.TryParse(p, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int d) && d > 0)
+                result.Add(d);
+        }
+        return result;
     }
 
     private static string? FindTrackInfoFile(string albumFolder, string chartName, string[]? preloadedFiles)

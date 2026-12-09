@@ -199,4 +199,13 @@ public class TextDecoderTests
         Assert.NotEqual("안녕하세요", TextDecoder.Decode(cp949, new[] { 936, 949 }, out _));
         Assert.Equal("안녕하세요", TextDecoder.Decode(cp949, new[] { 949, 936 }, out _));
     }
+
+    [Fact]
+    public void Decode_NullInputs_HandleGracefully()
+    {
+        Assert.Equal("", TextDecoder.Decode(null!, null!, out string enc));
+        Assert.Equal("utf-8", enc);
+        Assert.False(TextDecoder.IsHalfWidthKanaOnly(null!));
+        Assert.False(TextDecoder.IsMostlyHangul(null!));
+    }
 }

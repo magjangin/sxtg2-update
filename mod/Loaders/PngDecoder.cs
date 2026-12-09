@@ -184,11 +184,13 @@ public static class PngDecoder
                         }
                         break;
                     case 3:
+                        int maxIdx = palette!.Length / 3;
                         for (int x = 0; x < w; x++, o += 4)
                         {
                             int idx = cur[x];
-                            if (idx * 3 + 2 >= palette!.Length) return false;
-                            pixels[o] = palette[idx * 3]; pixels[o + 1] = palette[idx * 3 + 1]; pixels[o + 2] = palette[idx * 3 + 2];
+                            if (idx >= maxIdx) return false;
+                            int p = idx * 3;
+                            pixels[o] = palette[p]; pixels[o + 1] = palette[p + 1]; pixels[o + 2] = palette[p + 2];
                             pixels[o + 3] = paletteAlpha != null && idx < paletteAlpha.Length ? paletteAlpha[idx] : (byte)255;
                         }
                         break;
@@ -212,12 +214,19 @@ public static class PngDecoder
         {
             int nw = w / 2, nh = h / 2;
             var half = new byte[nw * nh * 4];
+            int rowBytes = w * 4;
+            int d = 0;
             for (int y = 0; y < nh; y++)
-            for (int x = 0; x < nw; x++)
             {
-                int s0 = ((y * 2) * w + x * 2) * 4, s1 = s0 + w * 4, d = (y * nw + x) * 4;
-                for (int k = 0; k < 4; k++)
-                    half[d + k] = (byte)((pixels[s0 + k] + pixels[s0 + 4 + k] + pixels[s1 + k] + pixels[s1 + 4 + k] + 2) >> 2);
+                int s0 = (y * 2) * rowBytes;
+                int s1 = s0 + rowBytes;
+                for (int x = 0; x < nw; x++, s0 += 8, s1 += 8, d += 4)
+                {
+                    half[d]     = (byte)((pixels[s0]     + pixels[s0 + 4] + pixels[s1]     + pixels[s1 + 4] + 2) >> 2);
+                    half[d + 1] = (byte)((pixels[s0 + 1] + pixels[s0 + 5] + pixels[s1 + 1] + pixels[s1 + 5] + 2) >> 2);
+                    half[d + 2] = (byte)((pixels[s0 + 2] + pixels[s0 + 6] + pixels[s1 + 2] + pixels[s1 + 6] + 2) >> 2);
+                    half[d + 3] = (byte)((pixels[s0 + 3] + pixels[s0 + 7] + pixels[s1 + 3] + pixels[s1 + 7] + 2) >> 2);
+                }
             }
             pixels = half;
             w = nw;

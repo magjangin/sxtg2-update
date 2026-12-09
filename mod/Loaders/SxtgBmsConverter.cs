@@ -39,6 +39,7 @@ public static class SxtgBmsConverter
     public static string NormalizeValueWidth(string content, out bool changed)
     {
         changed = false;
+        if (string.IsNullOrEmpty(content)) return content ?? "";
         if (!HasThreeCharWavHeader(content)) return content;
 
         changed = true;
@@ -142,6 +143,7 @@ public static class SxtgBmsConverter
     /// <summary>True when the chart uses the sxtg2 encoding rather than the game's own channel layout.</summary>
     public static bool IsSxtgFormat(string content)
     {
+        if (string.IsNullOrEmpty(content)) return false;
         bool usesSxtgOnly = false;
         int pos = 0;
         while (true)
@@ -191,6 +193,7 @@ public static class SxtgBmsConverter
     public static string Convert(string content, out int convertedNotes)
     {
         convertedNotes = 0;
+        if (string.IsNullOrEmpty(content)) return content ?? "";
         var output = new StringBuilder(content.Length);
         // (measure, channel) -> list of (index, length) marker positions
         var groups = new SortedDictionary<(int measure, int channel), List<(int index, int length)>>();
@@ -265,13 +268,16 @@ public static class SxtgBmsConverter
             }
         }
 
+        char[]? slotBuf = null;
         foreach (var ((measure, channel), markers) in groups)
         {
             int resolution = 1;
             foreach (var (_, len) in markers) resolution = Lcm(resolution, len);
             if (resolution > MaxResolution) resolution = MaxResolution;
-            char[] slots = new char[resolution * 2];
-            Array.Fill(slots, '0');
+            int slotLen = resolution * 2;
+            if (slotBuf == null || slotBuf.Length < slotLen)
+                slotBuf = new char[slotLen];
+            slotBuf.AsSpan(0, slotLen).Fill('0');
             bool isToggleChannel = channel >= 50;
             foreach (var (index, length) in markers)
             {
@@ -279,11 +285,11 @@ public static class SxtgBmsConverter
                     ? index * (resolution / length)
                     : Math.Clamp((int)Math.Round((double)index * resolution / length), 0, resolution - 1);
                 if (isToggleChannel)
-                    slots[slot * 2 + 1] = slots[slot * 2 + 1] == '1' ? '0' : '1';
+                    slotBuf[slot * 2 + 1] = slotBuf[slot * 2 + 1] == '1' ? '0' : '1';
                 else
-                    slots[slot * 2 + 1] = '1';
+                    slotBuf[slot * 2 + 1] = '1';
             }
-            output.Append('#').Append(measure.ToString("D3")).Append(channel.ToString("D2")).Append(':').Append(slots).Append('\n');
+            output.Append('#').Append(measure.ToString("D3")).Append(channel.ToString("D2")).Append(':').Append(slotBuf, 0, slotLen).Append('\n');
         }
 
         return output.ToString();

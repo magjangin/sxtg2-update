@@ -2,6 +2,19 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.9.1] - 2026-12-09
+
+> 4차 10회 연속 감사 1회차(31차, `Loaders/` 계층). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 473건, `bodycheck`, `sigcheck`, `docs_sync --check --trx`), **실기 미확인**. 상세는 [REVIEW_2026-12-09.md](docs/03-development/REVIEW_2026-12-09.md) 31장.
+
+### 성능 · 안정성 (`Loaders/TrackInfoParser.cs`, `Loaders/SxtgBmsConverter.cs`, `Loaders/PngDecoder.cs`, `Loaders/BmsParser.cs`, `Loaders/TextDecoder.cs`)
+- `TrackInfoParser`: `IgnoredKeyParts`·`OtherCreditParts`·`ComposerParts`·`Matches`가 `string.Contains(string)`(현재 문화권 비교 + LINQ/델리게이트 할당)을 쓰던 것을 서수 비교(`StringComparison.Ordinal`) 무할당 루프(`ContainsAnyOrdinal`)로 통일하고, `ParseLevels`의 LINQ 체인(`Select`/`OfType`/`ToList`) 박싱을 제거, `ParseLines(null)` 가드 추가.
+- `SxtgBmsConverter`: 마디×채널 출력 루프에서 매번 `new char[resolution * 2]`를 할당하던 것을 단일 재사용 버퍼(`slotBuf`)로 교체해 곡 변환 시 GC 할당을 줄이고, `NormalizeValueWidth`·`IsSxtgFormat`·`Convert`에 `null`/빈 문자열 가드 추가.
+- `PngDecoder`: 2×2 박스 다운스케일링 핫루프의 4채널 언롤링·증분 인덱스화 및 8비트 팔레트(colorType 3) 경계 검사 최적화.
+- `BmsParser`·`TextDecoder`: `Parse(string[])`·`ParseBmsFile`·`Decode`·`IsHalfWidthKanaOnly`·`IsMostlyHangul`에 `null`/빈 입력 가드 추가.
+
+### 테스트
+- `BmsParserTests` +1건, `SxtgBmsConverterTests` +1건, `TextDecoderTests` +1건, `TrackInfoParserTests` +1건 (**469건 → 473건**).
+
 ## [2.9.0] - 2026-12-07
 
 > 3차 10회 연속 감사 10회차(30차, 총괄·인수인계 문서 정리). 모드 DLL 동작 변경 없음(v2.8.9와 같은 코드, 버전만 올림). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 469건, `bodycheck`, `sigcheck`, `dumpdiff --self-test`, `lambdascan` 빌드, `py_compile`, `docs_sync --check --trx`), **실기 미확인**. 상세는 [REVIEW_2026-12-07.md](docs/03-development/REVIEW_2026-12-07.md) 30장·총괄.
