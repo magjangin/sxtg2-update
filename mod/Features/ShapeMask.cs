@@ -9,9 +9,11 @@ namespace SixtarGateMod.Features;
 public static class ShapeMask
 {
     public const int Capsule = 1, Diamond = 2;
+    internal const int MaxDimension = 4096;
 
-    /// <summary>모양을 그릴 수 있는 크기·종류인가(사각형은 0, 2px 미만은 사각형으로 그린다).</summary>
-    public static bool IsShape(int shape, int w, int h) => (shape == Capsule || shape == Diamond) && w >= 2 && h >= 2;
+    /// <summary>모양을 그릴 수 있는 크기·종류인가(사각형은 0, 2px 미만 또는 4096px 초과는 사각형으로 그린다).</summary>
+    public static bool IsShape(int shape, int w, int h)
+        => (shape == Capsule || shape == Diamond) && w >= 2 && h >= 2 && w <= MaxDimension && h <= MaxDimension;
 
     /// <summary>행 우선(위→아래) RGBA32 버퍼. 모양이 아니면 null.</summary>
     public static byte[]? Build(int shape, int w, int h)
@@ -41,7 +43,7 @@ public static class ShapeMask
         return rgba;
     }
 
-    private static float Clamp01(float v) => v < 0f ? 0f : v > 1f ? 1f : v;
+    private static float Clamp01(float v) => !(v > 0f) ? 0f : v > 1f ? 1f : v;
 
     private static float DistanceToSegment(float px, float py, float ax, float ay, float bx, float by)
     {

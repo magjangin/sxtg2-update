@@ -200,6 +200,7 @@ public static class RandomNoteSkin
     /// </summary>
     public static void OnNoteSpawned(StartrailPatternRenderer renderer, LaneIndex index, NoteObject note)
     {
+        if (renderer is null || note is null) return;
         try
         {
             // 렌더러·UI 렌더러는 플레이마다 하나: 노트마다 UIRenderer 속성(IL2CPP 호출)을 읽지 않게 렌더러 포인터로 기억
