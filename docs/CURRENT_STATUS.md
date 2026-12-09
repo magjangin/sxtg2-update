@@ -1,6 +1,6 @@
-# 현재 상태 (2026-12-09, v2.9.9)
+# 현재 상태 (2026-12-09, v2.10.0)
 
-게임 Steam Build `26945073`(`Release 1 (1028)`, v2.4.3 커스텀 곡 플레이~결과 화면 실기 검증), MelonLoader 0.7.3, 정적 패치 클래스 137개 + 동적 훅 2개 = 139개(`[Harmony] 패치 137개 모두 적용 완료`). v2.4.4~v2.8.0 변경분은 오프라인 검증 완료(실기 미확인). 시작 로그의 `[UpdateGuard] 게임 빌드 … (실기 검증된 빌드)`로 빌드 확인.
+게임 Steam Build `26945073`(`Release 1 (1028)`, v2.4.3 커스텀 곡 플레이~결과 화면 실기 검증), MelonLoader 0.7.3, 정적 패치 클래스 137개 + 동적 훅 2개 = 139개(`[Harmony] 패치 137개 모두 적용 완료`). v2.4.4~v2.10.0 변경분은 오프라인 검증 완료(실기 미확인). 시작 로그의 `[UpdateGuard] 게임 빌드 … (실기 검증된 빌드)`로 빌드 확인.
 
 ## 기능별 상태
 
@@ -129,6 +129,7 @@
 85. 28차·람다 번역·x64 해독기·v2.8.8 (2026-12-07, [상세](03-development/REVIEW_2026-12-07.md) 28장): **안정성** `LambdaNames` null/빈 입력 가드, `LambdaTranslator` null 형식 가드·키 이스케이프·`InvariantCulture`, `IcfScanner` 도메인/어셈블리 포인터 null 가드. **테스트** xUnit **468건**. **검증:** Release 빌드, xUnit 468건, `bodycheck`, `sigcheck`, `docs_sync --check --trx` (**실기 미확인**).
 86. 29차·도구·CI·위생 검사·v2.8.9 (2026-12-07, [상세](03-development/REVIEW_2026-12-07.md) 29장): **도구·위생** `sigcheck` 동적 패치 `TargetInvocationException` 격리, `release.ps1` 임시 TRX `finally` 정리, `SourceHygieneTests.CriticalPatchesHaveNonEmptyImpactAndHarmonyPatch` 추가(xUnit **469건**). **검증:** Release 빌드, xUnit 469건, `bodycheck`, `sigcheck`, `dumpdiff --self-test`, `lambdascan` 빌드, `py_compile`, `docs_sync --check --trx` (**실기 미확인**).
 87. 30차·3차 10회 감사 총괄·문서 정리·v2.9.0 (2026-12-07, [상세](03-development/REVIEW_2026-12-07.md) 30장·총괄): 21~30차(v2.8.1~v2.9.0) 총괄 정리 및 `REVIEW_2026-12-07.md`·`CURRENT_STATUS.md`·`HANDOVER_NOTES.md`·`AGENTS.md`·`CHANGELOG.md` 최신화. 모드 DLL 동작은 v2.8.9와 같음. **검증:** Release 빌드, xUnit 469건, `bodycheck`, `sigcheck`, `docs_sync --check --trx` (**실기 미확인**).
+88. 31~40차·4차 10회 연속 감사·v2.9.1~v2.10.0 (2026-12-09, [상세](03-development/REVIEW_2026-12-09.md) 31~40장·총괄): `Loaders/`(`TrackInfoParser` 서수 비교·무할당, `SxtgBmsConverter` 버퍼 재사용, `PngDecoder` 4채널 언롤링), `Managers/`(`ModLog` `AsyncLocal` 병렬 워커 캡처 수정, `UpdateGuard` `BuildState.txt` 공유 읽기, `PatchSignatureCheck` `NumberStyles.None`, `NativeLambdaScan` 버퍼 밖 tail-call `jmp` 방어, `CustomAudioManager.ApplyVolumes` 비유한 볼륨 폴백), `Core`·`Features/`(`GotoMusicSelect` `EndPlay` 격리, `PauseWatch`/`PlayAssist`/`NoteEffects` `WasCollected` 가드, `OfflineBypass` `IsSteamValid()` 7곳 통일·세이브 경로 캐싱, `ShapeMask` 상한 `4096`·`NaN` 방어, `ScoreProcessor` Finalizer 격리), 도구·위생(`AtomicFileTests` `xUnit1031` 경고 제거, `SteamClientIsValidIsReadOnlyInsideTry` 위생 테스트, 캐시 정리, 문서 총괄). **검증:** Release 빌드 0경고·0오류, xUnit **484건**(테스트 빌드 0경고), `bodycheck`, `sigcheck`, `dumpdiff --self-test`, `lambdascan` 빌드, `py_compile`, `docs_sync --check --trx` (**실기 미확인**).
 
 ## 알려진 한계
 
