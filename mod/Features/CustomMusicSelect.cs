@@ -45,20 +45,20 @@ public static class CustomMusicSelect
     {
         public static void Postfix(TrackSelectController __instance)
         {
-            if (__instance == null) return;
+            if (__instance == null || !Core.CustomPlayReady) return;
             string? id = LastCustomTrackId;
             if (string.IsNullOrEmpty(id)) return;
             try
             {
                 var current = __instance.SelectedTrack;
-                if (current != null && current.TrackID == id) return;
+                if (current != null && string.Equals(current.TrackID, id, StringComparison.OrdinalIgnoreCase)) return;
 
                 var tracks = __instance.GetTracks(Core.CUSTOM_CATEGORY_NAME);
                 if (tracks == null) return;
                 for (int i = 0; i < tracks.Count; i++)
                 {
                     var t = tracks[i];
-                    if (t == null || t.TrackID != id) continue;
+                    if (t == null || !string.Equals(t.TrackID, id, StringComparison.OrdinalIgnoreCase)) continue;
                     __instance.SelectedTrack = t;
                     Core.DebugLog($"[MusicSelect] 마지막 커스텀 곡 위치 복원: '{t.DisplayName}'");
                     return;

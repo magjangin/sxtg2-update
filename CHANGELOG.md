@@ -2,6 +2,15 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.9.5] - 2026-12-09
+
+> 4차 10회 연속 감사 5회차(35차, `Core`·진입·일시정지·곡 선택). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 481건, `bodycheck`, `sigcheck`, `docs_sync --check --trx`), **실기 미확인**. 상세는 [REVIEW_2026-12-09.md](docs/03-development/REVIEW_2026-12-09.md) 35장.
+
+### 안정성 · 업데이트 내성 (`Core.cs`, `Features/PauseWatch.cs`, `Features/CustomMusicSelect.cs`)
+- `Core`: `SixtarGlobal_GotoMusicSelect_Patch.Postfix`의 `PlayAssist.EndPlay`를 `try/catch`(`WarnOnce`)로 격리해 세션 정리 예외 시에도 `IsCustomTrackActive`/`CurrentSelectedAlbum` 해제가 누락되지 않도록 보강; `CustomSongLength` 비유한(`NaN`/`Infinity`) 방어, `LoadBundle`·`SoundModuleForFMOD.Play` null 가드 추가.
+- `PauseWatch.IsPaused`: `Marshal.ReadInt32` 읽기 전에 `_processorObj is null || _processorObj.WasCollected`를 검사해 수집된 네이티브 포인터 역참조를 방지하고, `IsPaused` 폴백 경로도 `try/catch`(`WarnOnce`)로 격리.
+- `CustomMusicSelect`: `TrackSelectController.LoadData` 복원에서 `Core.CustomPlayReady` 선검사 및 `TrackID` 대소문자 무시 비교(`OrdinalIgnoreCase`)로 통일.
+
 ## [2.9.4] - 2026-12-09
 
 > 4차 10회 연속 감사 4회차(34차, `Managers/` 람다 스캔·트랙·오디오·미디어 매니저). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 481건, `bodycheck`, `sigcheck`, `docs_sync --check --trx`), **실기 미확인**. 상세는 [REVIEW_2026-12-09.md](docs/03-development/REVIEW_2026-12-09.md) 34장.
