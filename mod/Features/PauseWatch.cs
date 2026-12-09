@@ -37,18 +37,26 @@ public static class PauseWatch
         _processor = IntPtr.Zero;
     }
 
+    private static bool _fallbackErrorLogged;
+
     /// <summary>일시정지 메뉴가 열려 있음(Resume 전).</summary>
     public static bool IsPaused
     {
         get
         {
-            if (_processor == IntPtr.Zero) return false;
+            if (_processor == IntPtr.Zero || _processorObj is null || _processorObj.WasCollected)
+                return false;
             if (_pauseTimeOffset > 0)
             {
                 float t = BitConverter.Int32BitsToSingle(Marshal.ReadInt32(_processor, _pauseTimeOffset));
                 return t >= 0f;
             }
-            return _processorObj is not null && _processorObj.IsPaused;
+            try { return _processorObj.IsPaused; }
+            catch (Exception ex)
+            {
+                Core.WarnOnce(ref _fallbackErrorLogged, "[Pause] IsPaused 폴백 읽기 실패", ex);
+                return false;
+            }
         }
     }
 
