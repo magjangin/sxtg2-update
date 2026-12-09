@@ -146,4 +146,19 @@ public class NativeLambdaScanTests
         };
         Assert.Equal(NativeLambdaScan.Result.Hit, NativeLambdaScan.Scan(code, 0x18, 0x30, trackRegisters: true));
     }
+
+    [Fact]
+    public void ScanStrict_OutOfRangeTailCallJmp_DoesNotSkipRetIntoNextFunction()
+    {
+        // mov rax, [rcx+0x18]; jmp +0x1000 (버퍼 밖 tail-call); mov rcx, [rax+0x30] (다음 함수)
+        // 버퍼 밖 분기는 maxBranchTarget에 넣지 않으므로 jmp에서 멈춰야 한다(OwnerOnly, Hit 아님).
+        byte[] code =
+        {
+            0x48, 0x8B, 0x41, 0x18,
+            0xE9, 0x00, 0x10, 0x00, 0x00,
+            0x48, 0x8B, 0x48, 0x30,
+            0xC3,
+        };
+        Assert.Equal(NativeLambdaScan.Result.OwnerOnly, NativeLambdaScan.Scan(code, 0x18, 0x30, trackRegisters: true));
+    }
 }

@@ -173,6 +173,7 @@ public static class CustomTrackManager
     /// </summary>
     public static string LoadChartText(CustomAlbumInfo album)
     {
+        if (album == null || string.IsNullOrEmpty(album.BmsPath)) return "";
         string path = album.BmsPath!;
         var fi = new FileInfo(path);
         var write = fi.LastWriteTimeUtc;
@@ -213,6 +214,7 @@ public static class CustomTrackManager
     public static Il2CppSystem.Collections.Generic.List<ITrack> CreateCustomTrackList(ITrack template)
     {
         var resultList = new Il2CppSystem.Collections.Generic.List<ITrack>();
+        if (template == null) return resultList;
         var templateData = template.TryCast<TrackLoader.TrackData>();
         var rawLevels = templateData?.solarLevels;
         string[]? levels = null;
@@ -270,7 +272,7 @@ public static class CustomTrackManager
         var lunarArr = new Il2CppStringArray(levelCount);
         for (int i = 0; i < levelCount; i++)
         {
-            string level = difficulties != null && i < difficulties.Count ? difficulties[i].ToString("D2")
+            string level = difficulties != null && i < difficulties.Count ? difficulties[i].ToString("D2", System.Globalization.CultureInfo.InvariantCulture)
                 : templateLevels != null && i < templateLevels.Length ? templateLevels[i]
                 : "10";
             solarArr[i] = level;
@@ -288,7 +290,7 @@ public static class CustomTrackManager
         cloned._Composer_k__BackingField = composer;
         cloned._Category_k__BackingField = Core.CUSTOM_CATEGORY_NAME;
         cloned._LicenseCopy_k__BackingField = "";
-        cloned._DisplayBPM_k__BackingField = $"{bpm:F0}";
+        cloned._DisplayBPM_k__BackingField = bpm.ToString("F0", System.Globalization.CultureInfo.InvariantCulture);
         cloned._BGAOffset_k__BackingField = hoist.BgaOffset;
         cloned._VisibilityID_k__BackingField = hoist.VisibilityId;
         cloned._UnlockID_k__BackingField = hoist.UnlockId;

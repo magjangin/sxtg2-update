@@ -334,6 +334,7 @@ public static class MediaOverrideManager
 
     private static Sprite? LoadSpriteFromBytes(byte[] fileData, string label)
     {
+        if (fileData == null || fileData.Length == 0) return null;
         Texture2D? texture = null;
         Sprite? sprite = null;
         try
