@@ -93,4 +93,12 @@ public class HwaStampTests : IDisposable
         long s1 = HwaStamp.Compute(emptyDir);
         Assert.NotEqual(s0, s1);
     }
+
+    [Fact]
+    public void NullOrBlankInputs_ReturnZeroSafely()
+    {
+        Assert.Equal(0, HwaStamp.FoldFiles(null!));
+        Assert.Equal(0, HwaStamp.Compute(""));
+        Assert.Equal(0, HwaStamp.Compute(null!));
+    }
 }
