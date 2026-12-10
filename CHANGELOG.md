@@ -2,6 +2,15 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.11.29] - 2026-12-10
+
+> 79차 감사 — `ModConfigParser.TryParseRgba` 스택 버퍼 전환 및 `ModLog.RunCaptured` null 가드 보강. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 538건).
+
+### 성능 · 안전성 (`Managers/ModConfigParser.cs`, `Managers/ModLog.cs`)
+- `ModConfigParser.TryParseRgba`의 쉼표 구분 파싱에서 힙 배열 할당(`new float[4]`)을 `stackalloc float[4]`로 교체했습니다.
+- `ModLog.RunCaptured`에 `work == null` 조기 반환 가드를 추가했습니다.
+- `ModConfigParserTests`에 비유한 RGBA 입력(`NaN`, `Infinity`) 거부 검증을 추가했습니다.
+
 ## [2.11.28] - 2026-12-10
 
 > 78차 감사 — `AtomicFile.ReadAllTextShared` 일시 실패 재시도 통일 및 `SteamManifest.Field` 정규식 타임아웃 보강. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 538건).

@@ -167,7 +167,7 @@ public static class ModConfigParser
         var parts = v.Split(',');
         if (parts.Length == 3 || parts.Length == 4)
         {
-            var f = new float[4] { 0, 0, 0, 1 };
+            Span<float> f = stackalloc float[4] { 0, 0, 0, 1 };
             bool ok = true;
             for (int i = 0; i < parts.Length; i++)
                 ok &= float.TryParse(parts[i].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out f[i]) && float.IsFinite(f[i]);
