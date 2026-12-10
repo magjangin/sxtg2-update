@@ -1,6 +1,6 @@
 # 코드 구조
 
-`mod/` 49개 파일, 14,087줄 (2026-12-10 v2.11.4 갱신). 순수 모듈 단위 테스트는 `tests/SixtarGateMod.Tests/`(24개 테스트 파일, 530건; 테스트 스텁 `TestStubs.cs` 포함 `.cs` 25개)에 있습니다. 모듈 관계는 [ARCHITECTURE.md](../00-overview/ARCHITECTURE.md), 훅 목록은 [HOOK_TABLE.md](../02-systems/HOOK_TABLE.md).
+`mod/` 49개 파일, 14,086줄 (2026-12-10 v2.11.5 갱신). 순수 모듈 단위 테스트는 `tests/SixtarGateMod.Tests/`(24개 테스트 파일, 530건; 테스트 스텁 `TestStubs.cs` 포함 `.cs` 25개)에 있습니다. 모듈 관계는 [ARCHITECTURE.md](../00-overview/ARCHITECTURE.md), 훅 목록은 [HOOK_TABLE.md](../02-systems/HOOK_TABLE.md).
 
 | 파일 | 줄 | 역할 |
 | --- | ---: | --- |
@@ -18,7 +18,7 @@
 | `Features/CustomJackets.cs` | 355 | 곡 선택(`TryGetCachedSprite`·목록 행 stale 방지), 로딩(`IsApplied` 무할당 체크·중복 재적용 생략), 일시정지, 결과 화면 자켓 오버라이드 |
 | `Managers/PatchSignatureCheck.cs` | 342 | 패치 인자 ↔ 훅 대상 시그니처 대조(이름·값/구조체/포인터 형식·위치 인자·`__instance`·`CompareResult` `IsAssignableFrom`·같은 크기 정수/열거형 반환·정확 대소문자 `FieldInfo`+`___0`), `PickOverload`, `PickChangedSignature`, `SameNameMethods` |
 | `Features/NoteEffects.cs` | 335 | 속도 카오스, 히든/페이드, `HeadPosition`/`NoteLength` 동적 패치 분리(`SetNotePatches`·동일 노트 포인터 캐시·`renderRange` 복구) |
-| `Loaders/SxtgBmsConverter.cs` | 323 | sxtg2 → 게임 BMS (`TryParseDataSpan` 빈 줄 제거, `#BPM0xx`·채널 `03` 3자리 정규화, 시간순 02/03·04/05 짝 검증 + XOR 토글, `MaxResolution = 3072`) |
+| `Loaders/SxtgBmsConverter.cs` | 322 | sxtg2 → 게임 BMS (`TryParseDataSpan` 빈 줄 제거, `#BPM0xx`·채널 `03` 3자리 정규화, 시간순 02/03·04/05 짝 검증 + XOR 토글, `MaxResolution = 3072`) |
 | `Managers/CustomTrackManager.cs` | 311 | hwa 스캔 조율(작업 스레드·원자적 스왑, `IsFavorite` 제외 복제, `RefreshIfChanged` 1초 간격, 폴더 삭제 시 미디어 실패 기록 초기화), 차트 텍스트 캐시(크기 포함) — 순수 스캔은 `HwaScan` 위임 |
 | `Managers/PatchPreflight.cs` | 305 | 패치 적용 전 사전 JIT(`Check`·`ResolveSignatureTypes`·`InlineField` `.cctor`) 및 JIT 없는 IL 토큰 검사(`CheckTokens`, `tools/sigcheck` 공용)·외부 코루틴 `MoveNext()` 검사 |
 | `Features/CustomNoteSkin.cs` | 304 | PNG 노트 스킨(스테이징 로드 실패 시 기존 유지, 작업 스레드 해독, 정확 `.png` 필터, `HwaStamp.FoldFiles` 실시간 핫리로드) + 스폰 훅(`GetNoteObejct`) |

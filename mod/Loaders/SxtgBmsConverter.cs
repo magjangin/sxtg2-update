@@ -49,15 +49,11 @@ public static class SxtgBmsConverter
         {
             var raw = NextLineSpan(content, ref pos, out bool hasMore);
             var line = raw.Trim();
-            if (line.Length >= 7 && line.StartsWith("#WAV", StringComparison.OrdinalIgnoreCase)
-                && IsAsciiAlphaNum(line[4]) && IsAsciiAlphaNum(line[5]) && IsAsciiAlphaNum(line[6])
-                && (line.Length == 7 || char.IsWhiteSpace(line[7]))
-                && !line.Slice(0, 7).Equals("#WAVCMD", StringComparison.OrdinalIgnoreCase))
+            if (TryParseThreeCharWavHeader(line, out var key, out int wavRestAt))
             {
-                var key = line.Slice(4, 3);
                 output.Append("#WAV");
                 output.Append(key[0] == '0' ? key.Slice(1) : key);
-                output.Append(line.Slice(7)).Append('\n');
+                output.Append(line.Slice(wavRestAt)).Append('\n');
             }
             else if (TryParseExtendedBpm3(line, out var bpmKey, out int headerRestAt))
             {
@@ -88,6 +84,19 @@ public static class SxtgBmsConverter
         return output.ToString();
     }
 
+    private static bool TryParseThreeCharWavHeader(ReadOnlySpan<char> line, out ReadOnlySpan<char> key, out int restAt)
+    {
+        key = ReadOnlySpan<char>.Empty;
+        restAt = 0;
+        if (line.Length < 7 || !line.StartsWith("#WAV", StringComparison.OrdinalIgnoreCase)) return false;
+        if (!IsAsciiAlphaNum(line[4]) || !IsAsciiAlphaNum(line[5]) || !IsAsciiAlphaNum(line[6])) return false;
+        if (line.Length > 7 && !char.IsWhiteSpace(line[7])) return false;
+        if (line.Slice(0, 7).Equals("#WAVCMD", StringComparison.OrdinalIgnoreCase)) return false;
+        key = line.Slice(4, 3);
+        restAt = 7;
+        return true;
+    }
+
     private static bool TryParseExtendedBpm3(ReadOnlySpan<char> line, out ReadOnlySpan<char> key, out int restAt)
     {
         key = ReadOnlySpan<char>.Empty;
@@ -112,16 +121,10 @@ public static class SxtgBmsConverter
         int pos = 0;
         while (true)
         {
-            int nl = content.IndexOf('\n', pos);
-            int end = nl < 0 ? content.Length : nl;
-            var span = content.AsSpan(pos, end - pos).Trim();
-            if (span.Length >= 7 && span.StartsWith("#WAV", StringComparison.OrdinalIgnoreCase)
-                && IsAsciiAlphaNum(span[4]) && IsAsciiAlphaNum(span[5]) && IsAsciiAlphaNum(span[6])
-                && (span.Length == 7 || char.IsWhiteSpace(span[7]))
-                && !span.Slice(0, 7).Equals("#WAVCMD", StringComparison.OrdinalIgnoreCase))
+            var raw = NextLineSpan(content, ref pos, out bool hasMore);
+            if (TryParseThreeCharWavHeader(raw.Trim(), out _, out _))
                 return true;
-            if (nl < 0) return false;
-            pos = nl + 1;
+            if (!hasMore) return false;
         }
     }
 
@@ -148,11 +151,8 @@ public static class SxtgBmsConverter
         int pos = 0;
         while (true)
         {
-            int nl = content.IndexOf('\n', pos);
-            int end = nl < 0 ? content.Length : nl;
-            int len = end - pos;
-            if (len > 0 && content[end - 1] == '\r') len--;
-            var span = content.AsSpan(pos, len).Trim();
+            var raw = NextLineSpan(content, ref pos, out bool hasMore);
+            var span = raw.Trim();
             if (TryParseDataSpan(span, out int ch, out var data, out _))
             {
                 if (ch == 19 || (ch >= 50 && ch <= 59))
@@ -167,8 +167,7 @@ public static class SxtgBmsConverter
                     }
                 }
             }
-            if (nl < 0) break;
-            pos = nl + 1;
+            if (!hasMore) break;
         }
         return usesSxtgOnly;
     }
