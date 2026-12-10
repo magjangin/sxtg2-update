@@ -90,4 +90,13 @@ public class AudioMathTests
     [InlineData(float.NegativeInfinity)]
     public void TrySeekMs_RejectsNonFinite(float seconds)
         => Assert.False(AudioMath.TrySeekMs(seconds, 180_000u, out _));
+
+    [Theory]
+    [InlineData(0.75f, 0.75f)]
+    [InlineData(-0.25f, 0f)]
+    [InlineData(float.NaN, 1f)]
+    [InlineData(float.PositiveInfinity, 1f)]
+    [InlineData(float.NegativeInfinity, 1f)]
+    public void ClampVolume_NormalizesNegativeAndNonFinite(float input, float expected)
+        => Assert.Equal(expected, AudioMath.ClampVolume(input));
 }
