@@ -7,7 +7,7 @@
 - **Steam Build ID:** `26945073` (게임 내 표기 `Release 1 (1028)`, 2026-11-27 업데이트. 이전 기준: `26455233`, `26218612`)
   - 2026-11-30 실기 검증 완료: `tools/version_diff/check_update.ps1` 메타데이터 차이 0·`slices/` 425/425 함수 동일·`tools/sigcheck` 119/119 통과, 패치 123개 모두 적용·커스텀 곡(`il vento d'oro`, `AutoPlay=True`) 결과 화면(`Result`)까지 예외 0건(`Player.log`·`Latest.log`) 확인 및 `UpdateGuard.VerifiedBuilds` 등록 완료.
   - `.acf` `AutoUpdateBehavior=0`으로 자동 업데이트 미차단. 업데이트 시 `tools/version_diff/check_update.ps1`로 `cpp2il_out`·`slices/` diff와 패치 시그니처 대조(`tools/sigcheck`)를 확인.
-  - Steam이 새 빌드 적용을 기다리는 중이면(`TargetBuildID` ≠ `buildid` 또는 `StateFlags` 업데이트 필요 비트) 부팅 로그에 `[UpdateGuard] Steam이 게임 업데이트(빌드 N)를 기다리고 있습니다`가 뜬다(v2.6.8, `Managers/SteamManifest.cs`).
+  - Steam이 새 빌드 적용을 기다리는 중이면(`TargetBuildID` ≠ `buildid`, 또는 `StateFlags` 업데이트 필요·진행 비트 — v2.10.3부터 일시 중지·내려받기·적용 중도 포함) 부팅 로그에 `[UpdateGuard] Steam이 게임 업데이트(빌드 N)를 기다리고 있습니다`가 뜬다(v2.6.8, `Managers/SteamManifest.cs`). `StateFlags`에 파일 누락·손상 비트(32/128)가 있으면 다음 실행·검증 때 최신 빌드로 바뀔 수 있다는 경고도 뜬다(v2.10.3) — 그때는 게임 폴더부터 백업.
 - **Unity 버전:** `2022.3.50f1` (IL2CPP 메타데이터 `v31` / 31.1)
 - **모드 로더:** MelonLoader 0.7.3 (.NET 6 런타임)
 
@@ -44,7 +44,7 @@
   dotnet build mod/SixtarGateMod.csproj
   ```
   - 빌드 후 `$(GameDir)\Mods\`가 있으면 `SixtarGateMod.dll`을 자동 복사함(게임 실행 중 잠겨 있으면 경고만 출력). 복사 생략 시 `-p:SkipDeploy=true`.
-- **순수 모듈 단위 테스트 (게임 DLL 불필요, 24개 테스트 파일 495건, GitHub Actions CI `ubuntu-latest` .NET 8 Release 연동, CI는 이어서 `tools/bodycheck`·`dumpdiff`(+ `--self-test`: 업데이트 점검 [2b] 새 서버·Steam 의존 멤버 거르기)·`lambdascan` 빌드도 실행, MelonLoader와 같은 **세계화 고정 모드**(`InvariantGlobalization`)로 실행 — 게임 안에서 `CultureInfo.Current*`는 늘 고정 문화권(v2.7.8)):**
+- **순수 모듈 단위 테스트 (게임 DLL 불필요, 24개 테스트 파일 505건, GitHub Actions CI `ubuntu-latest` .NET 8 Release 연동, CI는 이어서 `tools/bodycheck`·`dumpdiff`(+ `--self-test`: 업데이트 점검 [2b] 새 서버·Steam 의존 멤버 거르기)·`lambdascan` 빌드도 실행, MelonLoader와 같은 **세계화 고정 모드**(`InvariantGlobalization`)로 실행 — 게임 안에서 `CultureInfo.Current*`는 늘 고정 문화권(v2.7.8)):**
   ```powershell
   dotnet test tests/SixtarGateMod.Tests/SixtarGateMod.Tests.csproj
   ```

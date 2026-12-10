@@ -18,6 +18,16 @@ public static class SteamManifest
     public const int StateUpdateRequired = 2;
 
     /// <summary>
+    /// StateFlags 비트: 업데이트가 이미 진행 중(EAppState UpdateRunning 256, UpdatePaused 512, UpdateStarted 1024,
+    /// Downloading 1048576, Staging 2097152, Committing 4194304). v2.10.3 전에는 <see cref="StateUpdateRequired"/>만 봐서,
+    /// 내려받다 멈춘(일시 중지) 업데이트처럼 "업데이트 필요" 비트 없이 진행 비트만 남은 매니페스트를 "최신"으로 보았다.
+    /// </summary>
+    public const int StateUpdateInProgressMask = 256 | 512 | 1024 | 1048576 | 2097152 | 4194304;
+
+    /// <summary>StateFlags 비트: 파일 누락(FilesMissing 32)·손상(FilesCorrupt 128). Steam이 다음 실행 때 파일을 다시 받으며 최신 빌드로 바꿀 수 있다.</summary>
+    public const int StateFilesNeedRepairMask = 32 | 128;
+
+    /// <summary>
     /// 최상위 <c>"key"  "value"</c> 줄의 값(첫 번째, 키는 대소문자 무시·정확히 일치). 없으면 null.
     /// 키 앞에 따옴표를 요구하므로 <c>buildid</c>로 <c>"TargetBuildID"</c>를 잘못 집지 않는다.
     /// </summary>
@@ -72,10 +82,21 @@ public static class SteamManifest
         string? target = Digits(Field(acfText, "TargetBuildID"));
         if (target != null && target.TrimStart('0').Length > 0 && !string.Equals(target, installed, StringComparison.Ordinal))
             return target;
-        return int.TryParse(Field(acfText, "StateFlags"), System.Globalization.NumberStyles.Integer,
-                   System.Globalization.CultureInfo.InvariantCulture, out int flags)
-               && (flags & StateUpdateRequired) != 0 ? "?" : null;
+        return TryStateFlags(acfText, out int flags)
+               && (flags & (StateUpdateRequired | StateUpdateInProgressMask)) != 0 ? "?" : null;
     }
+
+    /// <summary>
+    /// Steam이 게임 파일을 누락·손상으로 표시했는지(StateFlags 32·128). 그러면 다음 실행 때 Steam이 검증·재다운로드하며 고정해 둔
+    /// 빌드가 최신 빌드로 바뀔 수 있다(<c>AutoUpdateBehavior=0</c>도 막지 못함). v2.10.3.
+    /// </summary>
+    public static bool FilesNeedRepair(string? acfText)
+        => TryStateFlags(acfText, out int flags) && (flags & StateFilesNeedRepairMask) != 0;
+
+    /// <summary>StateFlags 값(10진수, 음수·비숫자 거부).</summary>
+    public static bool TryStateFlags(string? acfText, out int flags)
+        => int.TryParse(Field(acfText, "StateFlags"), System.Globalization.NumberStyles.None,
+               System.Globalization.CultureInfo.InvariantCulture, out flags);
 
     /// <summary>
     /// <c>{steamapps}\common\{게임}</c> → <c>{steamapps}</c>. 끝에 경로 구분자가 붙은 게임 폴더도 같은 결과
