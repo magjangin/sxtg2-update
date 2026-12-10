@@ -91,7 +91,7 @@ public static class TrackInfoParser
         {
             string? file = FindTrackInfoFile(albumFolder, chartName, preloadedFiles);
             if (file == null) return new TrackInfo();
-            return ParseLines(TextDecoder.ReadAllText(file, TextDecoder.InfoFallback).Split('\n'));
+            return ParseLines(EnumerateLines(TextDecoder.ReadAllText(file, TextDecoder.InfoFallback)));
         }
         catch (Exception ex)
         {
@@ -157,13 +157,40 @@ public static class TrackInfoParser
         return ContainsAnyOrdinal(key, parts);
     }
 
+    private static IEnumerable<string> EnumerateLines(string text)
+    {
+        if (string.IsNullOrEmpty(text)) yield break;
+        int pos = 0;
+        while (pos <= text.Length)
+        {
+            int nl = text.IndexOf('\n', pos);
+            if (nl < 0)
+            {
+                yield return text.Substring(pos);
+                yield break;
+            }
+            yield return text.Substring(pos, nl - pos);
+            pos = nl + 1;
+        }
+    }
+
     private static List<int> ParseLevels(string value)
     {
-        var sb = new StringBuilder(value.Length);
+        bool hasFullWidth = false;
         foreach (char c in value)
-            sb.Append(c >= '０' && c <= '９' ? (char)('0' + (c - '０')) : c);
+        {
+            if (c >= '０' && c <= '９') { hasFullWidth = true; break; }
+        }
+        string normalized = value;
+        if (hasFullWidth)
+        {
+            var sb = new StringBuilder(value.Length);
+            foreach (char c in value)
+                sb.Append(c >= '０' && c <= '９' ? (char)('0' + (c - '０')) : c);
+            normalized = sb.ToString();
+        }
         var result = new List<int>();
-        foreach (string p in sb.ToString().Split(LevelSeparators, StringSplitOptions.RemoveEmptyEntries))
+        foreach (string p in normalized.Split(LevelSeparators, StringSplitOptions.RemoveEmptyEntries))
         {
             if (int.TryParse(p, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int d) && d > 0)
                 result.Add(d);

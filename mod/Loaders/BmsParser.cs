@@ -36,6 +36,8 @@ public static class BmsParser
     {
         if (rawLines == null || rawLines.Length == 0)
             return new ParseResult(DefaultBpm, 0f);
+        if (rawLines.Length == 1)
+            return Parse((rawLines[0] ?? "").AsSpan());
         int totalLen = rawLines.Length;
         foreach (var s in rawLines) totalLen += s?.Length ?? 0;
         var sb = new System.Text.StringBuilder(totalLen);
