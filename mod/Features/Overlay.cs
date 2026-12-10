@@ -200,9 +200,10 @@ public static class Overlay
     }
 
     /// <summary>Sprite over a whole texture (jackets, judgment-bar shape masks), kept across scene unloads.</summary>
-    public static Sprite MakeSprite(Texture2D tex)
+    public static Sprite? MakeSprite(Texture2D? tex)
     {
-        var s = Sprite.Create(tex, new UnityEngine.Rect { m_XMin = 0f, m_YMin = 0f, m_Width = tex.width, m_Height = tex.height }, new Vector2 { x = 0.5f, y = 0.5f });
+        if (tex == null) return null;
+        var s = Sprite.Create(tex, new UnityEngine.Rect { m_XMin = 0f, m_YMin = 0f, m_Width = tex.width, m_Height = tex.height }, new Vector2 { x = 0.5f, y = 0.5f }, 100f, 0u, SpriteMeshType.FullRect);
         s.hideFlags = HideFlags.DontUnloadUnusedAsset;
         return s;
     }
