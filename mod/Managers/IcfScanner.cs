@@ -181,7 +181,10 @@ public static class IcfScanner
     private static bool TryLoadCache(string path, string fingerprint, ICollection<IntPtr> targets)
     {
         if (!File.Exists(path)) return false;
-        var map = IcfCacheFile.Parse(File.ReadAllText(path, Encoding.UTF8), fingerprint);
+        // 공유 읽기·재시도(v2.10.4): 잠깐 잠긴 캐시 때문에 IL2CPP 메서드 전체 재스캔으로 넘어가지 않게
+        string? text = AtomicFile.ReadAllTextShared(path);
+        if (text == null) return false;
+        var map = IcfCacheFile.Parse(text, fingerprint);
         if (map == null) return false;
 
         // 새 훅 대상이 생겼으면(또는 그 줄이 깨졌으면) 다시 훑는다

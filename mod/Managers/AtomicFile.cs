@@ -34,6 +34,37 @@ internal static class AtomicFile
     public static void WriteAllBytes(string path, byte[] bytes, bool durable = false)
         => WriteAtomic(path, bytes, durable);
 
+    /// <summary>
+    /// 다른 프로세스가 쓰기로 열어 둔 파일도 읽고(<see cref="FileShare.ReadWrite"/> | <see cref="FileShare.Delete"/>), 공유 위반 같은
+    /// 일시적 <see cref="IOException"/>이면 잠깐 뒤 다시 읽는다. 파일·폴더가 없으면 null, 끝내 못 읽으면 마지막 예외를 그대로 던진다.
+    /// v2.10.4: <c>SteamManifest.ReadText</c>(v2.8.4)에 있던 것을 모드 캐시 파일(<c>UserData\SixtarGateMod.*</c>) 읽기에도
+    /// 쓰도록 여기로 옮겼다. 전에는 람다 번역 사전·ICF 결과를 <c>File.ReadAllText</c>(쓰기 공유 없음, 재시도 없음)로 읽어,
+    /// 백신·검색 색인이 방금 쓴 캐시를 잠깐 열어 두면 부팅 때 사전 전체 재번역·IL2CPP 메서드 전체 재스캔으로 넘어갔다.
+    /// </summary>
+    public static string? ReadAllTextShared(string? path, int attempts = 3, int retryDelayMs = 50)
+    {
+        if (string.IsNullOrEmpty(path)) return null;
+        if (attempts < 1) attempts = 1;
+        if (retryDelayMs < 0) retryDelayMs = 0;
+        for (int attempt = 1; ; attempt++)
+        {
+            try
+            {
+                using var fs = new FileStream(path!, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                using var reader = new StreamReader(fs, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+                return reader.ReadToEnd();
+            }
+            catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+            {
+                return null;
+            }
+            catch (IOException) when (attempt < attempts)
+            {
+                Thread.Sleep(retryDelayMs);
+            }
+        }
+    }
+
     private static void WriteAtomic(string path, byte[] data, bool durable)
     {
         EnsureParent(path);

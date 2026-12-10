@@ -1005,7 +1005,9 @@ public static class LambdaTranslator
         _cachedBuildFingerprint = "";
         if (string.IsNullOrEmpty(_cacheFilePath) || !File.Exists(_cacheFilePath)) return;
 
-        string json = File.ReadAllText(_cacheFilePath, Encoding.UTF8);
+        // 공유 읽기·재시도(v2.10.4): 백신·색인이 잠깐 열어 둔 사전 때문에 전체 재번역으로 넘어가지 않게
+        string? json = AtomicFile.ReadAllTextShared(_cacheFilePath);
+        if (json == null) return;
         var fpMatch = Regex.Match(json, "\"buildFingerprint\"\\s*:\\s*\"(?<v>(?:[^\"\\\\]|\\\\.)*)\"");
         if (fpMatch.Success)
             _cachedBuildFingerprint = Unescape(fpMatch.Groups["v"].Value);
