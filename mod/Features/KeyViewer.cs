@@ -74,7 +74,9 @@ public static class KeyViewer
             if (renewal != null)
             {
                 InputAction?[] actions = ReadSixtarInputActions(renewal);
-                for (int i = 0; i < actions.Length; i++) Labels[i] = Label(actions[i]);
+                int count = Math.Min(actions.Length, Labels.Length);
+                for (int i = 0; i < count; i++) Labels[i] = Label(actions[i]);
+                for (int i = count; i < Labels.Length; i++) Labels[i] = "-";
                 _bound = true;
                 Melon<Core>.Logger.Msg($"[KeyViewer] 키 이름: {string.Join(" ", Labels)} (SixtarInputAction)");
                 LogBindingsOnce(actions);
