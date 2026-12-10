@@ -110,6 +110,35 @@ public class OfflineSaveStoreTests : IDisposable
         Assert.False(OfflineSaveStore.Exists(Primary, Legacy, "opt.json"));
     }
 
+    // v2.10.6: 새 위치 삭제가 잠김으로 실패해도 옛 위치는 마저 지운다(지난 세이브가 보조 읽기로 되살아나지 않게).
+    [Fact]
+    public void Delete_LockedPrimary_StillClearsLegacy_ThenReportsFailure()
+    {
+        Directory.CreateDirectory(Primary);
+        Directory.CreateDirectory(Legacy);
+        string primary = Path.Combine(Primary, "lock.dat"), legacy = Path.Combine(Legacy, "lock.dat");
+        File.WriteAllBytes(primary, new byte[] { 1 });
+        File.WriteAllBytes(legacy, new byte[] { 2 });
+
+        Exception? ex;
+        // 삭제 공유 없이 열어 둠 = Windows에서는 지울 수 없음(백신·색인이 붙잡은 상태). 리눅스는 열린 파일도 지워진다.
+        using (new FileStream(primary, FileMode.Open, FileAccess.Read, FileShare.Read))
+            ex = Record.Exception(() => OfflineSaveStore.Delete(Primary, Legacy, "lock.dat"));
+
+        Assert.False(File.Exists(legacy));
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.IsAssignableFrom<IOException>(ex);
+            Assert.True(File.Exists(primary));
+            Assert.True(OfflineSaveStore.Delete(Primary, Legacy, "lock.dat")); // 잠금이 풀리면 지워짐
+        }
+        else
+        {
+            Assert.Null(ex);
+        }
+        Assert.False(OfflineSaveStore.Exists(Primary, Legacy, "lock.dat"));
+    }
+
     // v2.8.2: 게임 FlagModule.Set은 같은 값도 매번 FileWrite → 같은 내용이면 임시 파일·플러시·교체를 건너뛴다.
     [Fact]
     public void Write_SkipsIdenticalContent_ButWritesChanges()
