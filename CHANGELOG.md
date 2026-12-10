@@ -2,6 +2,14 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.11.10] - 2026-12-10
+
+> 60차 감사 — `CustomJackets.SetJacketImage` 텍스처 생존 검사 및 비동기 콜백 곡 ID 비교 정규화. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 530건, `bodycheck`, `sigcheck`).
+
+### 안전성 · 일관성 (`Features/CustomJackets.cs`)
+- `SetJacketImage`에 `img == null || sprite == null || sprite.texture == null` 생존 검사를 추가해 비동기 콜백·재적용 시 파괴된 텍스처 할당을 방지했습니다.
+- `TrackInfoViewer`와 플레이·결과 화면 비동기 자켓 콜백의 곡 ID 일치 검사에 `StringComparison.OrdinalIgnoreCase`를 적용했습니다.
+
 ## [2.11.9] - 2026-12-10
 
 > 59차 감사 — `MediaOverrideManager` 캐시 스프라이트 `DontUnloadUnusedAsset` 보호 보강. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 530건, `bodycheck`, `sigcheck`).
