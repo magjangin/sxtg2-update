@@ -2,6 +2,18 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.10.3] - 2026-12-10
+
+> 5차 10회 연속 감사 3회차(43차, `Managers/` 패치 인프라·업데이트 감시). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 505건, `bodycheck`, `sigcheck`, `docs_sync --check --trx`), **실기 미확인**. 상세는 [REVIEW_2026-12-10.md](docs/03-development/REVIEW_2026-12-10.md) 43장.
+
+### 업데이트 내성 (`Managers/SteamManifest.cs`, `Managers/UpdateGuard.cs`)
+- `SteamManifest.PendingBuild`: `StateFlags`의 업데이트 진행 비트(실행·일시 중지·시작·내려받기·스테이징·적용)도 "업데이트 대기"로 판정 — 내려받다 멈춘 업데이트를 "최신"으로 보던 빈틈 보강.
+- `SteamManifest.FilesNeedRepair` 추가 + `UpdateGuard` 부팅 경고: Steam이 파일 누락·손상(32/128)으로 표시하면 다음 실행·검증 때 최신 빌드로 바뀔 수 있으니 게임 폴더를 백업하라고 알림.
+- `StateFlags`를 `NumberStyles.None`으로 읽어 음수·부호 값이 비트 검사를 오염시키지 않게 함.
+
+### 테스트
+- `SteamManifestTests` +10건 (**495건 → 505건**).
+
 ## [2.10.2] - 2026-12-10
 
 > 5차 10회 연속 감사 2회차(42차, `Managers/` 설정·파일·스캔·로그). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 495건, `bodycheck`, `sigcheck`, `docs_sync --check --trx`), **실기 미확인**. 상세는 [REVIEW_2026-12-10.md](docs/03-development/REVIEW_2026-12-10.md) 42장.
