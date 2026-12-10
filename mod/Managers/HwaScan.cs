@@ -140,8 +140,18 @@ public static class HwaScan
 
     private const string LogPrefix = "[CustomTrackManager]";
 
+    /// <summary>
+    /// 커스텀 곡 ID 접두어. 곡 분류(<c>GotoPlayScene</c>)·곡 선택 위치 복원·음원 이름 해석이 모두 이 값 하나를 본다
+    /// (v2.10.5 전에는 세 곳에 문자열이 따로 있었다). 게임 저장 기록(즐겨찾기 등)의 키 일부라 바꾸지 않는다.
+    /// </summary>
+    public const string TrackIdPrefix = "CUSTOM_";
+
+    /// <summary>곡 ID가 커스텀 곡 ID 형식인가(<see cref="TrackIdPrefix"/>로 시작, 대소문자 무시). null·빈 문자열은 false.</summary>
+    public static bool IsCustomTrackId(string? trackId)
+        => !string.IsNullOrEmpty(trackId) && trackId.StartsWith(TrackIdPrefix, StringComparison.OrdinalIgnoreCase);
+
     /// <summary>폴더 이름으로 만든 곡 ID(<c>CUSTOM_</c> + 대문자, 공백은 <c>_</c>). 게임 저장 기록(즐겨찾기 등)의 키라 바꾸지 않는다.</summary>
-    public static string TrackIdFor(string folderName) => "CUSTOM_" + folderName.ToUpperInvariant().Replace(" ", "_");
+    public static string TrackIdFor(string folderName) => TrackIdPrefix + folderName.ToUpperInvariant().Replace(" ", "_");
 
     public static CustomAlbumInfo BuildAlbumInfo(string folder, string bmsFile, string[] files)
     {
