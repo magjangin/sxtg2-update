@@ -13,6 +13,19 @@ public class AtomicFileTests : IDisposable
     }
 
     [Fact]
+    public void ReadAllTextShared_ReadsCacheWhileAnotherHandleHoldsItForWriting_AndMissingIsNull()
+    {
+        string path = Path.Combine(_dir, "SixtarGateMod.LambdaMap.json");
+        AtomicFile.WriteAllText(path, "{\"buildFingerprint\": \"x\"}");
+        // 백신·색인처럼 쓰기 공유로 열어 둔 동안에도 읽힌다(전에는 File.ReadAllText 실패 → 부팅 때 전체 재번역).
+        using (new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete))
+            Assert.Equal("{\"buildFingerprint\": \"x\"}", AtomicFile.ReadAllTextShared(path));
+        Assert.Null(AtomicFile.ReadAllTextShared(Path.Combine(_dir, "none.txt")));
+        Assert.Null(AtomicFile.ReadAllTextShared(Path.Combine(_dir, "no_dir", "none.txt")));
+        Assert.Null(AtomicFile.ReadAllTextShared(null));
+    }
+
+    [Fact]
     public void WriteAllText_CreatesParentFolderAndLeavesNoTempFile()
     {
         string path = Path.Combine(_dir, "sub", "state.txt");

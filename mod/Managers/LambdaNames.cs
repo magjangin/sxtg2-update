@@ -17,8 +17,9 @@ public static class LambdaNames
     private static readonly Regex OrdinalRx = new(@"b__(?:\d+_)?(\d+)$", RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
     /// <summary>람다 번호(<c>b__N</c> 또는 <c>b__M_N</c>의 N = 메서드 안 람다 순번 = 소스 순서). 없으면 <see cref="int.MaxValue"/>.</summary>
-    public static int LambdaOrdinal(string name)
+    public static int LambdaOrdinal(string? name)
     {
+        if (string.IsNullOrEmpty(name)) return int.MaxValue;
         var om = OrdinalRx.Match(name);
         return om.Success && int.TryParse(om.Groups[1].Value, NumberStyles.None, CultureInfo.InvariantCulture, out int n) ? n : int.MaxValue;
     }
