@@ -2,6 +2,19 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.10.7] - 2026-12-10
+
+> 5차 10회 연속 감사 7회차(47차, 미디어: 자켓·BGA·오디오·곡 관리). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 530건, `bodycheck`, `sigcheck`, `docs_sync --check --trx`), **실기 미확인**. 상세는 [REVIEW_2026-12-10.md](docs/03-development/REVIEW_2026-12-10.md) 47장.
+
+### 수정 (`Managers/CustomAudioManager.cs`, `Managers/AudioMath.cs`)
+- 커스텀 본곡이 MP3(`.mp3`/`.mp2`)면 FMOD 스트림을 `ACCURATETIME`으로 열어, 가변 비트레이트(VBR) 파일의 곡 끝 판정과 일시정지 후 재개·시작 위치가 채보와 어긋나지 않게 함. 곡 선택 프리뷰는 여는 비용 때문에 제외.
+
+### 안정성 (`Managers/CustomTrackManager.cs`)
+- `hwa\` 변경 감지 뒤 하위 폴더 열거가 실패하면 이전 목록을 유지하면서 "다시 스캔" 로그와 목록 재구성을 하지 않음(1초 뒤 다시 확인).
+
+### 테스트
+- `AudioMathTests` +9건 (**521건 → 530건**).
+
 ## [2.10.6] - 2026-12-10
 
 > 5차 10회 연속 감사 6회차(46차, `Features/` 오프라인 보존·해금). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 521건, `bodycheck`, `sigcheck`, `docs_sync --check --trx`), **실기 미확인**. 상세는 [REVIEW_2026-12-10.md](docs/03-development/REVIEW_2026-12-10.md) 46장.
