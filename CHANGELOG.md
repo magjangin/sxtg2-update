@@ -2,6 +2,13 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.11.13] - 2026-12-10
+
+> 63차 감사 — `NoteEffects` 표시 범위(`renderRange`) 나눗셈 0/음수 방어 보강. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 530건, `bodycheck`, `sigcheck`).
+
+### 안전성 (`Features/NoteEffects.cs`)
+- `StartrailPatternRenderer.Register` 후속 처리에서 `ModConfig.NoteSpeedChaosMin`에 `Math.Max(0.1f, ...)` 하한을 적용해 0 이하 값으로 인한 `renderRange` 무한대/음수 계산을 방지했습니다.
+
 ## [2.11.12] - 2026-12-10
 
 > 62차 감사 — `JudgmentBar.GetShapeSprite` 스프라이트 래퍼 생존 검사 보강. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 530건, `bodycheck`, `sigcheck`).
