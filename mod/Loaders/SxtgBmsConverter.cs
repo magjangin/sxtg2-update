@@ -289,7 +289,11 @@ public static class SxtgBmsConverter
                 else
                     slotBuf[slot * 2 + 1] = '1';
             }
-            output.Append('#').Append(measure.ToString("D3")).Append(channel.ToString("D2")).Append(':').Append(slotBuf, 0, slotLen).Append('\n');
+            // "#MMMCC:" 머리를 숫자 문자로 직접 쓴다(마디×채널마다 ToString("D3")/("D2") 문자열 2개 할당 제거, 문화권 무관).
+            output.Append('#')
+                .Append((char)('0' + measure / 100 % 10)).Append((char)('0' + measure / 10 % 10)).Append((char)('0' + measure % 10))
+                .Append((char)('0' + channel / 10 % 10)).Append((char)('0' + channel % 10))
+                .Append(':').Append(slotBuf, 0, slotLen).Append('\n');
         }
 
         return output.ToString();
