@@ -21,14 +21,15 @@ public static class TrackInfoParser
     // Apostrophe-like characters a title may carry: ' ’ ‘ ` ＇ ′
     private const string Q = "['’‘`＇′]";
     private static readonly char[] ApostrophesAndSpaces = { '\'', '’', '‘', '`', '＇', '′', '　' };
-    private static readonly Regex RegexOClock = new($@"\b([Oo])\s*{Q}\s*(clock)\b", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    private static readonly TimeSpan RegexTimeout = TimeSpan.FromSeconds(1);
+    private static readonly Regex RegexOClock = new($@"\b([Oo])\s*{Q}\s*(clock)\b", RegexOptions.Compiled | RegexOptions.IgnoreCase, RegexTimeout);
     // French/Italian elision with a space before the quote ("D ' Arc", "L ' amour"). Preceded by no letter/quote so
     // English contractions ("Don't 'Give Up'") don't match, and lookahead blocks opening a multi-word quoted phrase ("M 'Hello World'").
-    private static readonly Regex RegexPrefix = new($@"(?<![A-Za-z'’‘`＇′])([CcDdJjLlMmNnTtSs])\s+{Q}\s*([A-Za-z]{{2,}})\b(?!(?:\s+[A-Za-z0-9']+)*\s*{Q}(?![A-Za-z]))", RegexOptions.Compiled);
-    private static readonly Regex RegexRockNRoll = new($@"\b([A-Za-z]+)\s*{Q}\s*n\s*{Q}\s*([A-Za-z]+)\b", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    private static readonly Regex RegexPrefix = new($@"(?<![A-Za-z'’‘`＇′])([CcDdJjLlMmNnTtSs])\s+{Q}\s*([A-Za-z]{{2,}})\b(?!(?:\s+[A-Za-z0-9']+)*\s*{Q}(?![A-Za-z]))", RegexOptions.Compiled, RegexTimeout);
+    private static readonly Regex RegexRockNRoll = new($@"\b([A-Za-z]+)\s*{Q}\s*n\s*{Q}\s*([A-Za-z]+)\b", RegexOptions.Compiled | RegexOptions.IgnoreCase, RegexTimeout);
     // Contraction tail not followed by another quote, ':' or '-', so quoted phrases ("Mister 'T'", "'Re:Zero'", "'S-Class'", "'T-Shirt'") stay.
-    private static readonly Regex RegexContractions = new($@"\b([A-Za-z]+)\s*{Q}\s*(re|ve|ll|t|s|d|m)\b(?![:\-]|\s*{Q})", RegexOptions.Compiled | RegexOptions.IgnoreCase);
-    private static readonly Regex RegexMultipleSpaces = new(@"[ \t]+", RegexOptions.Compiled);
+    private static readonly Regex RegexContractions = new($@"\b([A-Za-z]+)\s*{Q}\s*(re|ve|ll|t|s|d|m)\b(?![:\-]|\s*{Q})", RegexOptions.Compiled | RegexOptions.IgnoreCase, RegexTimeout);
+    private static readonly Regex RegexMultipleSpaces = new(@"[ \t]+", RegexOptions.Compiled, RegexTimeout);
 
     // Subtitle keys are never title, artist or level; chart author keys are never title or artist
     // ("谱面难度", "채보 난이도"처럼 난이도를 함께 적은 키는 난이도로 먼저 받는다).
@@ -59,11 +60,18 @@ public static class TrackInfoParser
             return text.Trim();
 
         string s = text.Replace('　', ' ');
-        s = RegexOClock.Replace(s, "$1'$2");
-        s = RegexPrefix.Replace(s, "$1'$2");
-        s = RegexRockNRoll.Replace(s, "$1 'n' $2");
-        s = RegexContractions.Replace(s, "$1'$2");
-        s = RegexMultipleSpaces.Replace(s, " ");
+        try
+        {
+            s = RegexOClock.Replace(s, "$1'$2");
+            s = RegexPrefix.Replace(s, "$1'$2");
+            s = RegexRockNRoll.Replace(s, "$1 'n' $2");
+            s = RegexContractions.Replace(s, "$1'$2");
+            s = RegexMultipleSpaces.Replace(s, " ");
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            // 비정상 입력으로 역추적이 길어지면 정규화를 중단하고 원문(전각 공백 치환·트림만 적용)을 반환
+        }
         return s.Trim();
     }
 
