@@ -2,6 +2,14 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.11.19] - 2026-12-10
+
+> 69차 감사 — `Core.FinishProcessor_UpdatePatternTime_Patch` 매 프레임 핫패스 가드 및 불변 문화권 로그 보강. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 530건, `bodycheck`, `sigcheck`).
+
+### 성능 · 일관성 (`Core.cs`)
+- `FinishProcessor_UpdatePatternTime_Patch.Prefix`에서 정적 플래그 `!IsCustomTrackActive`와 관리 코드 null(`__instance is null`)을 먼저 검사하도록 순서를 조정해 공식 곡 플레이 중 매 프레임 조기 반환을 최적화했습니다.
+- 곡 종료 시점 연장 로그를 `CultureInfo.InvariantCulture` 기반 `string.Create`로 통일했습니다.
+
 ## [2.11.18] - 2026-12-10
 
 > 68차 감사 — `UpdateGuard.OnUnityLog` 멀티스레드 동기화 보강. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 530건, `bodycheck`, `sigcheck`).
