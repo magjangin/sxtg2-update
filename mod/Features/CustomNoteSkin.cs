@@ -35,7 +35,7 @@ public static class CustomNoteSkin
     /// <summary>작업 스레드에서 해독한 PNG(실패하면 Rgba null → 메인 스레드에서 LoadImage로 다시).</summary>
     private sealed record Decoded(string Name, string Path, int Width, int Height, byte[]? Rgba, bool IoError);
     private static System.Threading.Tasks.Task<List<Decoded>>? _decode;
-    private static bool _loaded;
+    private static bool _loaded, _applyWarned;
 
     /// <summary>
     /// PNG 해독은 부팅 때 작업 스레드에서 시작하고, 텍스처 올리기는 커스텀 노트를 쓰는 첫 플레이의 준비 때(<see cref="PrepareForPlay"/>) 한다.
@@ -285,7 +285,11 @@ public static class CustomNoteSkin
         }
         catch (Exception ex)
         {
-            Melon<Core>.Logger.Warning($"{LOG_PREFIX} 적용 실패: {ex.Message}");
+            if (!_applyWarned)
+            {
+                _applyWarned = true;
+                Melon<Core>.Logger.Warning($"{LOG_PREFIX} 적용 실패 (이후 생략): {ex.Message}");
+            }
         }
     }
 
