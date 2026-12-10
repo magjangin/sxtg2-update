@@ -84,6 +84,7 @@ public class SteamManifestTests
         Assert.Equal(expected, SteamManifest.SteamAppsDir(root + Path.DirectorySeparatorChar));
         Assert.Null(SteamManifest.SteamAppsDir(""));
         Assert.Null(SteamManifest.SteamAppsDir(null));
+        Assert.Null(SteamManifest.SteamAppsDir(Path.GetPathRoot(Path.GetTempPath())));
     }
 
     [Fact]
