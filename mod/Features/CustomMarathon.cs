@@ -104,6 +104,8 @@ public static class CustomMarathon
         _transitioning = false;
         _startingNext = false;
         _resultShownAt = -1f;
+        _bannerSecond = -1;
+        _banner = "";
         DivertingMusicSelect = false;
         Queue.Clear();
         try { Overlay.HideAll(); }
@@ -244,7 +246,9 @@ public static class CustomMarathon
             _bannerSecond = second;
             if (Queue.Count > 0)
             {
-                string next = Queue[0]?.DisplayName ?? "?";
+                string next = "?";
+                try { next = Queue[0]?.DisplayName ?? "?"; }
+                catch (Exception ex) { Core.DebugLog($"[Marathon] 다음 곡 이름 읽기 실패: {ex.Message}"); }
                 _banner = $"MARATHON {_played}/{_total}  ·  NEXT: {next}  ·  [Enter] next  [Esc] stop{(second >= 0 ? $"  ·  auto {second}s" : "")}";
             }
             else
