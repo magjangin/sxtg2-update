@@ -2,6 +2,14 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.11.11] - 2026-12-10
+
+> 61차 감사 — `Overlay.Begin` 일시 예외 복구 및 `Overlay.Label` null 방어. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 530건, `bodycheck`, `sigcheck`).
+
+### 안정성 (`Features/Overlay.cs`)
+- `Overlay.Begin`에서 씬 전환 중 일시적 예외 1회로 영구 비활성화(`_failed = true`)되지 않도록 연속 3회 실패 시에만 비활성화하고 재확인 카운트다운을 초기화하도록 보강했습니다.
+- `Overlay.Label`에서 `text`가 `null`인 경우 빈 문자열로 정규화해 `UnityEngine.UI.Text.text`에 `null`이 전달되지 않도록 방어했습니다.
+
 ## [2.11.10] - 2026-12-10
 
 > 60차 감사 — `CustomJackets.SetJacketImage` 텍스처 생존 검사 및 비동기 콜백 곡 ID 비교 정규화. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 530건, `bodycheck`, `sigcheck`).
