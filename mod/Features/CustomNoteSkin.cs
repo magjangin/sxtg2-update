@@ -219,9 +219,10 @@ public static class CustomNoteSkin
         if (forceReload || Sprites.Count > 0) ClearLoadedSprites();
         foreach (var kv in nextSprites) Sprites[kv.Key] = kv.Value;
         RebuildColorGroups();
-        _loaded = true;
+        _loaded = !anyFailed;
         ioSucceeded = !anyFailed;
-        Melon<Core>.Logger.Msg($"{LOG_PREFIX} {FolderPath}에서 스프라이트 {Sprites.Count}개 로드: {string.Join(", ", Sprites.Keys)}");
+        if (Sprites.Count > 0 || forceReload)
+            Melon<Core>.Logger.Msg($"{LOG_PREFIX} {FolderPath}에서 스프라이트 {Sprites.Count}개 로드: {string.Join(", ", Sprites.Keys)}");
         return Sprites.Count > 0;
     }
 
