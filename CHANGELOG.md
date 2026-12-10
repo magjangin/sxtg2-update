@@ -2,6 +2,13 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.11.18] - 2026-12-10
+
+> 68차 감사 — `UpdateGuard.OnUnityLog` 멀티스레드 동기화 보강. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 530건, `bodycheck`, `sigcheck`).
+
+### 안정성 (`Managers/UpdateGuard.cs`)
+- Unity의 `Application.logMessageReceived` 콜백이 작업 스레드에서도 호출될 수 있으므로 `OnUnityLog`의 `_seen`·`_suppressed` 접근을 `_logLock`으로 동기화해 동시 예외 발생 시 `HashSet` 경합을 방지했습니다.
+
 ## [2.11.17] - 2026-12-10
 
 > 67차 감사 — `ModConfig.ReloadIfChanged` 빈 경로 가드 및 불변 문화권 로그 포맷 보강. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 530건, `bodycheck`, `sigcheck`).

@@ -41,6 +41,7 @@ public static class UpdateGuard
     };
 
     private const int MaxForwardedMessages = 30;
+    private static readonly object _logLock = new();
     private static readonly HashSet<string> _seen = new(StringComparer.Ordinal);
     private static int _suppressed;
     private static Application.LogCallback? _callback; // GC에 수집되지 않게 참조 유지
@@ -425,20 +426,28 @@ public static class UpdateGuard
     {
         if (type != LogType.Exception && type != LogType.Assert) return;
         System.Threading.Interlocked.Increment(ref _unityExceptionCount); // 같은 예외 반복·상한 초과로 출력을 생략해도 세기는 한다(실기 확인 기록 판정용)
-        if (_suppressed > 0) return; // 이미 상한 초과 안내 후에는 문자열 할당·해시 조회 생략
         try
         {
             string firstFrame = FirstLine(stackTrace);
             string key = condition + "|" + firstFrame;
-            if (_seen.Contains(key)) return; // 같은 예외는 한 번만
-            // 상한을 넘으면 더 기억하지 않음(전에는 생략하면서도 계속 Add해서, 메시지마다 내용이 다른 예외가 쏟아지면 집합이 끝없이 커졌음)
-            if (_seen.Count >= MaxForwardedMessages)
+            bool hitLimit = false;
+            lock (_logLock)
             {
-                if (_suppressed++ == 0)
-                    Melon<Core>.Logger.Warning($"{LOG_PREFIX} 게임 내부 예외가 {MaxForwardedMessages}종을 넘어 이후는 생략 (Player.log 참조)");
+                if (_suppressed > 0) return; // 이미 상한 초과 안내 후에는 해시 조회·추가 생략
+                if (!_seen.Add(key)) return; // 같은 예외는 한 번만
+                // 상한을 넘으면 더 기억하지 않음(전에는 생략하면서도 계속 Add해서, 메시지마다 내용이 다른 예외가 쏟아지면 집합이 끝없이 커졌음)
+                if (_seen.Count > MaxForwardedMessages)
+                {
+                    _seen.Remove(key);
+                    hitLimit = _suppressed++ == 0;
+                    if (!hitLimit) return;
+                }
+            }
+            if (hitLimit)
+            {
+                Melon<Core>.Logger.Warning($"{LOG_PREFIX} 게임 내부 예외가 {MaxForwardedMessages}종을 넘어 이후는 생략 (Player.log 참조)");
                 return;
             }
-            _seen.Add(key);
             Melon<Core>.Logger.Warning($"{LOG_PREFIX} 게임 내부 예외: {condition}" +
                                         (firstFrame.Length > 0 ? $"\n    위치: {firstFrame}" : "") +
                                         (!IsVerified ? "\n    (검증되지 않은 빌드에서 발생)" : ""));
