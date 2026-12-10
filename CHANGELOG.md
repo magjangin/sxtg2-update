@@ -2,6 +2,16 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.11.28] - 2026-12-10
+
+> 78차 감사 — `AtomicFile.ReadAllTextShared` 일시 실패 재시도 통일 및 `SteamManifest.Field` 정규식 타임아웃 보강. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 538건).
+
+### 안정성 (`Managers/AtomicFile.cs`, `Managers/SteamManifest.cs`)
+- `AtomicFile.ReadAllTextShared`의 재시도 조건을 `IsTransient(ex)`로 통일해 일시적 `UnauthorizedAccessException`도 재시도하고 `PathTooLongException` 등 영구 실패는 즉시 반환하도록 개선했습니다.
+- `AtomicFile.WriteAllLines`에 `ArgumentNullException.ThrowIfNull(lines)` 가드를 추가했습니다.
+- `SteamManifest.Field`에 1초 정규식 타임아웃과 `RegexMatchTimeoutException` 폴백을 추가했습니다.
+- `SteamManifestTests.SteamAppsDir_IgnoresTrailingSeparator`에 루트 경로 경계 검증을 추가했습니다.
+
 ## [2.11.27] - 2026-12-10
 
 > 77차 감사 — `CustomAudioManager.PlayLocal` 스트림 등록 순서·실패 정리 보강 및 `AudioMath.ClampVolume` 단위 테스트 추가. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 538건).

@@ -32,9 +32,16 @@ public static class SteamManifest
     public static string? Field(string? acfText, string key)
     {
         if (string.IsNullOrEmpty(acfText) || string.IsNullOrEmpty(key)) return null;
-        var m = Regex.Match(acfText, "\"" + Regex.Escape(key) + "\"[ \\t]+\"([^\"\\r\\n]*)\"",
-            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-        return m.Success ? m.Groups[1].Value : null;
+        try
+        {
+            var m = Regex.Match(acfText, "\"" + Regex.Escape(key) + "\"[ \\t]+\"([^\"\\r\\n]*)\"",
+                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+            return m.Success ? m.Groups[1].Value : null;
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            return null;
+        }
     }
 
     /// <summary>
