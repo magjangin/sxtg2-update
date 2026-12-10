@@ -2,6 +2,15 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.11.24] - 2026-12-10
+
+> 74차 감사 — `CustomNoteSkin` 파일 I/O 실패 재시도 보강 및 `NoteEffects.OnFrame` 생존 검사·불변 문화권 로그 통일. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 532건).
+
+### 안정성 · 일관성 (`Features/CustomNoteSkin.cs`, `Features/NoteEffects.cs`)
+- `CustomNoteSkin.EnsureLoadedCore`에서 파일 I/O 실패(`anyFailed`) 시 `_loaded`를 `true`로 고정하지 않도록 수정해 다음 플레이에서 잠금 해제된 PNG를 재시도할 수 있게 했습니다.
+- `NoteEffects.OnFrame`의 `_renderer` 검사를 Unity 생존 검사(`_renderer != null`)로 보강해 파괴된 네이티브 객체 접근을 방지했습니다.
+- `NoteEffects.StartrailPatternRenderer_Register_Patch` 요약 로그를 `CultureInfo.InvariantCulture` 기반 `string.Create`로 통일했습니다.
+
 ## [2.11.23] - 2026-12-10
 
 > 73차 감사 — `RandomNoteSkin.EnsureCatalog` 실패 시 매 노트 재시도·경고 스팸 방지 및 루프 인터롭 최적화. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 532건).
