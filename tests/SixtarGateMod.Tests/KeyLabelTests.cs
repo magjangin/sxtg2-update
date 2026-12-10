@@ -47,7 +47,11 @@ public class KeyLabelTests
 
     [Fact]
     public void Shorten_TakesFirstBinding()
-        => Assert.Equal("S", KeyLabel.Shorten("S | Left Arrow"));
+    {
+        Assert.Equal("S", KeyLabel.Shorten("S | Left Arrow"));
+        Assert.Equal("D", KeyLabel.Shorten(" | D"));
+        Assert.Equal("SPC", KeyLabel.Shorten("  |  | Space"));
+    }
 
     [Fact]
     public void Shorten_LongNamesCutToFourTextElements()
