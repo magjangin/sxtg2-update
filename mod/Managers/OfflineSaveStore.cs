@@ -24,11 +24,12 @@ internal static class OfflineSaveStore
     /// <summary>펼친 파일 이름 최대 길이. 넘으면 앞부분 + 원래 이름의 FNV-1a 해시로 줄인다(충돌 없이 MAX_PATH 안쪽).</summary>
     public const int MaxNameLength = 180;
 
+    // Windows 예약 장치 이름(Microsoft "Naming Files, Paths, and Namespaces"): COM0/LPT0와 위 첨자 숫자(¹²³)도 장치다(v2.10.2 보강).
     private static readonly HashSet<string> ReservedDeviceNames = new(StringComparer.OrdinalIgnoreCase)
     {
         "CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$",
-        "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
-        "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+        "COM0", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9", "COM¹", "COM²", "COM³",
+        "LPT0", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9", "LPT¹", "LPT²", "LPT³",
     };
 
     private static readonly char[] InvalidNameChars = BuildInvalidNameChars();

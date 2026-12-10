@@ -53,6 +53,9 @@ public static class HwaStamp
     public static long Compute(string hwaFolder)
     {
         if (string.IsNullOrWhiteSpace(hwaFolder)) return 0;
+        // 폴더가 없으면 스캔(HwaScan.Scan: 빈 결과, 지문 0)과 같은 0. 전에는 여기서 DirectoryNotFoundException이 나
+        // 호출자가 "안 바뀜"(이전 지문)으로 보는 바람에, 게임 실행 중 hwa 폴더를 지우거나 옮기면 사라진 곡이 목록에 계속 남았다(v2.10.2).
+        if (!Directory.Exists(hwaFolder)) return 0;
         var root = new DirectoryInfo(hwaFolder);
         var dirs = SortedSubDirs(root);
         long rootFold;

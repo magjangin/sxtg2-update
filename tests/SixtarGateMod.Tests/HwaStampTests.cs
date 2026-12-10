@@ -95,6 +95,17 @@ public class HwaStampTests : IDisposable
     }
 
     [Fact]
+    public void MissingFolder_MatchesScanStampZero_SoDeletionIsDetected()
+    {
+        string missing = Path.Combine(_dir, "no_such_hwa");
+        // 스캔은 없는 폴더에 빈 결과·지문 0을 낸다: 변경 확인도 예외 없이 같은 0이어야 "지워짐"이 감지된다.
+        Assert.Equal(0, HwaScan.Scan(missing, null)!.Stamp);
+        Assert.Equal(0, HwaStamp.Compute(missing));
+        // 있는 폴더(곡 2개)의 지문은 0이 아니므로, 실행 중 폴더를 지우면 지문이 바뀐다.
+        Assert.NotEqual(0, HwaStamp.Compute(_dir));
+    }
+
+    [Fact]
     public void NullOrBlankInputs_ReturnZeroSafely()
     {
         Assert.Equal(0, HwaStamp.FoldFiles(null!));
