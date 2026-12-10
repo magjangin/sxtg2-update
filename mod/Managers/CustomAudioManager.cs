@@ -109,8 +109,7 @@ public static class CustomAudioManager
         float volume;
         try
         {
-            volume = module.GetVolume(channel) * GetCorrectionVolume(module);
-            if (!float.IsFinite(volume)) volume = 1f;
+            volume = AudioMath.ClampVolume(module.GetVolume(channel) * GetCorrectionVolume(module));
             ch.setVolume(volume);
             uint lengthMs = 0;
             if (sound.getLength(out uint len, TIMEUNIT.MS) == RESULT.OK) lengthMs = len;
@@ -119,9 +118,8 @@ public static class CustomAudioManager
                 ch.setPosition(startMs, TIMEUNIT.MS);
             if (loop)
                 ch.setLoopCount(-1);
-            ch.setPaused(false);
-
             Streams[channel] = new LocalStream { Sound = sound, Channel = ch, LengthSeconds = lengthMs / 1000f, LengthMs = lengthMs };
+            ch.setPaused(false);
         }
         catch
         {
@@ -144,8 +142,7 @@ public static class CustomAudioManager
         {
             try
             {
-                float vol = module.GetVolume(pair.Key) * correction;
-                if (!float.IsFinite(vol)) vol = 1f;
+                float vol = AudioMath.ClampVolume(module.GetVolume(pair.Key) * correction);
                 pair.Value.Channel.setVolume(vol);
             }
             catch (Exception ex) { Core.WarnOnce(ref _hookErrorLogged, $"[CustomAudio] 볼륨 적용 실패({pair.Key})", ex); }
