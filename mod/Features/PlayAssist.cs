@@ -34,6 +34,7 @@ public static class PlayAssist
         if (resetSessionPointer)
             _currentJudgePtr = IntPtr.Zero;
         _autoJudgeApplied = false;
+        _suppressFlash = false;
         CurrentJudge = null;
         Array.Clear(LanePressed, 0, LanePressed.Length);
         ScoreProcessor_UpdateScore_Patch.ResetCache();
@@ -74,7 +75,7 @@ public static class PlayAssist
         if (jp == null) return;
         if (jp.Pointer == _currentJudgePtr)
         {
-            if (CurrentJudge == null) CurrentJudge = jp;
+            if (CurrentJudge is null) CurrentJudge = jp;
             return;
         }
         _currentJudgePtr = jp.Pointer;
@@ -97,8 +98,8 @@ public static class PlayAssist
                 jp.add_OnNoteJudged(_onNoteJudgedHandler);
             }
 
-            Melon<Core>.Logger.Msg($"[PlayAssist] 플레이 시작: AutoPlay={ModConfig.AutoPlay}, AllPerfect={ModConfig.AllPerfect}, " +
-                $"MaxScore={ModConfig.MaxScore:0}, 판정 범위(ms)={string.Join("/", RangeMs)}");
+            Melon<Core>.Logger.Msg(string.Create(System.Globalization.CultureInfo.InvariantCulture,
+                $"[PlayAssist] 플레이 시작: AutoPlay={ModConfig.AutoPlay}, AllPerfect={ModConfig.AllPerfect}, MaxScore={ModConfig.MaxScore:0}, 판정 범위(ms)={RangeMs[0]:0}/{RangeMs[1]:0}/{RangeMs[2]:0}/{RangeMs[3]:0}"));
         }
         catch (Exception ex)
         {
