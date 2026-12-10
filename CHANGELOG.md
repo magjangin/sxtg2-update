@@ -2,6 +2,20 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.10.6] - 2026-12-10
+
+> 5차 10회 연속 감사 6회차(46차, `Features/` 오프라인 보존·해금). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 521건, `bodycheck`, `sigcheck`, `docs_sync --check --trx`), **실기 미확인**. 상세는 [REVIEW_2026-12-10.md](docs/03-development/REVIEW_2026-12-10.md) 46장.
+
+### 수정 · 안정성 (`Managers/OfflineSaveStore.cs`, `Managers/AtomicFile.cs`)
+- Steam 미실행 로컬 세이브 삭제: 새 위치 삭제가 잠김으로 실패해도 옛 위치(`{게임}\OfflineSave\`)는 마저 지움 — 지운 세이브가 옛 위치 보조 읽기로 되살아나던 빈틈 제거.
+- `AtomicFile.DeleteWithRetry` 추가: 삭제도 쓰기와 같이 공유 위반·잠금이면 25·50·75ms 간격으로 재시도.
+
+### 진단 (`Features/Unlock.cs`)
+- 해금 훅 세 개의 1회 경고 플래그를 나눔 — 업데이트로 여러 훅이 깨져도 각각 로그에 남음.
+
+### 테스트
+- `AtomicFileTests` +1건, `OfflineSaveStoreTests` +1건 (**519건 → 521건**).
+
 ## [2.10.5] - 2026-12-10
 
 > 5차 10회 연속 감사 5회차(45차, `Core`·진입·일시정지·곡 선택·출석 팝업). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 519건, `bodycheck`, `sigcheck`, `docs_sync --check --trx`), **실기 미확인**. 상세는 [REVIEW_2026-12-10.md](docs/03-development/REVIEW_2026-12-10.md) 45장.
