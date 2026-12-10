@@ -2,6 +2,14 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.11.14] - 2026-12-10
+
+> 64차 감사 — `PlayAssist` 세션 종료 플래그 정리 및 불변 문화권 로그 포맷 보강. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 530건, `bodycheck`, `sigcheck`).
+
+### 안정성 · 성능 (`Features/PlayAssist.cs`)
+- `EndPlay`에서 `_suppressFlash = false`를 명시적으로 초기화해 비정상 종료 후 다음 플레이의 판정 이펙트 억제가 남지 않도록 보강했습니다.
+- `EnsureSession`의 세션 포인터 일치 분기를 관리 코드 null 비교(`CurrentJudge is null`)로 정리하고, 플레이 시작 로그의 판정 범위 출력을 `CultureInfo.InvariantCulture` 기반 보간으로 바꿔 `float` 박싱을 제거했습니다.
+
 ## [2.11.13] - 2026-12-10
 
 > 63차 감사 — `NoteEffects` 표시 범위(`renderRange`) 나눗셈 0/음수 방어 보강. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 530건, `bodycheck`, `sigcheck`).
