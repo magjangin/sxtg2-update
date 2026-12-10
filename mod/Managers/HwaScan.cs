@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Threading.Tasks;
 using SixtarGateMod.Loaders;
@@ -42,7 +43,7 @@ public static class HwaScan
     public static Result? Scan(string hwaFolder, IReadOnlyDictionary<string, CacheEntry>? previous)
     {
         var result = new Result();
-        if (!Directory.Exists(hwaFolder)) return result;
+        if (string.IsNullOrEmpty(hwaFolder) || !Directory.Exists(hwaFolder)) return result;
 
         var root = new DirectoryInfo(hwaFolder);
         DirectoryInfo[] subDirs;
@@ -103,7 +104,8 @@ public static class HwaScan
             result.ById[album.TrackId] = album;
             // DebugLog=0(기본)이면 곡마다 긴 경로 6개를 붙인 문자열을 만들지 않는다(재스캔·대형 라이브러리에서 곡 수만큼 할당되던 것, v2.10.2).
             if (ModLog.DebugEnabled)
-                ModLog.Debug($"{LogPrefix} 커스텀 곡 로드: '{album.Title}' - '{album.Artist}' (BPM: {album.Bpm}, 노트 길이: {album.Duration:F1}초, 자켓: {album.JacketPath}, BGA: {album.BgaPath}, 음원: {album.BgmPath}, 프리뷰: {album.PreviewPath})");
+                ModLog.Debug(string.Create(CultureInfo.InvariantCulture,
+                    $"{LogPrefix} 커스텀 곡 로드: '{album.Title}' - '{album.Artist}' (BPM: {album.Bpm}, 노트 길이: {album.Duration:F1}초, 자켓: {album.JacketPath}, BGA: {album.BgaPath}, 음원: {album.BgmPath}, 프리뷰: {album.PreviewPath})"));
         }
         result.Stamp = totalStamp;
         return result;
@@ -210,7 +212,7 @@ public static class HwaScan
         if (path == null) return "";
         foreach (var f in infos)
             if (string.Equals(f.FullName, path, StringComparison.OrdinalIgnoreCase))
-                return $"{f.Length}:{f.LastWriteTimeUtc.Ticks}";
+                return string.Create(CultureInfo.InvariantCulture, $"{f.Length}:{f.LastWriteTimeUtc.Ticks}");
         return "";
     }
 
@@ -233,6 +235,8 @@ public static class HwaScan
 
     public static string? FindNamedFile(string[] files, string baseName, string[] extensions)
     {
+        if (files == null || files.Length == 0 || string.IsNullOrEmpty(baseName) || extensions == null || extensions.Length == 0)
+            return null;
         foreach (var ext in extensions)
         {
             string targetName = baseName + ext;
@@ -247,6 +251,8 @@ public static class HwaScan
 
     public static string? FindFirstByExtension(string[] files, string[] extensions, string? excludedNameWithoutExt = null)
     {
+        if (files == null || files.Length == 0 || extensions == null || extensions.Length == 0)
+            return null;
         foreach (var ext in extensions)
         {
             foreach (var file in files)
