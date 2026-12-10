@@ -2,6 +2,20 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.10.5] - 2026-12-10
+
+> 5차 10회 연속 감사 5회차(45차, `Core`·진입·일시정지·곡 선택·출석 팝업). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 519건, `bodycheck`, `sigcheck`, `docs_sync --check --trx`), **실기 미확인**. 상세는 [REVIEW_2026-12-10.md](docs/03-development/REVIEW_2026-12-10.md) 45장.
+
+### 업데이트 내성 (`Managers/HwaScan.cs`, `Managers/AudioMath.cs`, `Core.cs`, `Features/CustomMusicSelect.cs`)
+- 커스텀 곡 ID 접두어(`CUSTOM_`)를 `HwaScan.TrackIdPrefix`·`HwaScan.IsCustomTrackId` 한 곳으로 통일 — 곡 분류·곡 선택 위치 복원·음원 이름 해석·곡 ID 생성이 따로 문자열을 들고 있어 한 곳만 어긋나면 커스텀 곡이 공식 곡 경로로 새던 위험 제거.
+
+### 성능 (`Core.cs`)
+- `OnLateUpdate`: 판정바·키뷰어를 둘 다 끄면 매 프레임 일시정지 상태 읽기(IL2CPP GC 핸들 확인 + 메모리 읽기)를 건너뜀.
+- `GotoPlayScene` Prefix: `track.TrackID` 마샬링을 한 번으로.
+
+### 테스트
+- `HwaScanTests` +11건 (**508건 → 519건**).
+
 ## [2.10.4] - 2026-12-10
 
 > 5차 10회 연속 감사 4회차(44차, `Managers/` 람다 번역·x64 해독기·ICF 스캐너). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 508건, `bodycheck`, `sigcheck`, `docs_sync --check --trx`), **실기 미확인**. 상세는 [REVIEW_2026-12-10.md](docs/03-development/REVIEW_2026-12-10.md) 44장.

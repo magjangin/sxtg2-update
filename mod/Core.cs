@@ -15,7 +15,7 @@ using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using SixtarGateMod.Managers;
 using SixtarGateMod.Features;
 
-[assembly: MelonInfo(typeof(SixtarGateMod.Core), "SixtarGateMod", "2.10.4", "화영왕 (Hwa-young-wang)")]
+[assembly: MelonInfo(typeof(SixtarGateMod.Core), "SixtarGateMod", "2.10.5", "화영왕 (Hwa-young-wang)")]
 [assembly: MelonGame("Lyrebird Studio", "Sixtar Gate STARTRAIL")]
 // OnInitializeMelon calls PatchAll itself; without this MelonLoader auto-patches too and every hook runs twice.
 [assembly: HarmonyDontPatchAll]
@@ -221,8 +221,11 @@ public class Core : MelonMod
         catch (Exception ex) { LogOnce(ref _noteEffectsErrorLogged, "[NoteEffects] 프레임 처리 오류", ex); }
 
         bool showingBanner = CustomMarathon.IsShowingResultBanner;
-        bool playOverlay = PlayAssist.IsPlaying && !PauseWatch.IsPaused
-            && (ModConfig.EnableJudgmentBar || ModConfig.EnableKeyViewer);
+        // 설정 플래그(정적 필드)를 먼저 본다: 판정바·키뷰어를 둘 다 끄면 매 프레임 일시정지 상태 읽기
+        // (GC 핸들 확인 + 처리기 메모리 읽기)를 건너뛴다(v2.10.5).
+        bool playOverlay = PlayAssist.IsPlaying
+            && (ModConfig.EnableJudgmentBar || ModConfig.EnableKeyViewer)
+            && !PauseWatch.IsPaused;
         float now = (showingBanner || (playOverlay && ModConfig.EnableJudgmentBar)) ? Time.time : 0f;
 
         // 마라톤 Esc 중단·자동 진행은 오버레이 캔버스 성공 여부와 무관하게 동작해야 하며,
@@ -500,14 +503,16 @@ public class Core : MelonMod
                 PlayAssist.EndPlay(resetSessionPointer: true);
                 // Null-safe: an exception thrown from this prefix would abort GotoPlayScene itself (no song starts).
                 // GetTracks와 같은 비교(대소문자 무시): 업데이트로 카테고리 문자열 대소문자가 바뀌어도 커스텀 곡이 공식 곡으로 새지 않게
+                // TrackID는 IL2CPP 문자열 마샬링이라 한 번만 읽는다. 접두어 판정은 HwaScan.IsCustomTrackId 한 곳(v2.10.5).
+                string? trackId = track?.TrackID;
                 if (track != null && (string.Equals(track.Category, CUSTOM_CATEGORY_NAME, StringComparison.OrdinalIgnoreCase)
-                                      || (track.TrackID?.StartsWith("CUSTOM_", StringComparison.OrdinalIgnoreCase) ?? false)))
+                                      || HwaScan.IsCustomTrackId(trackId)))
                 {
                     IsCustomTrackActive = true;
-                    if (CustomTrackManager.FindAlbum(track.TrackID) is { } album)
+                    if (CustomTrackManager.FindAlbum(trackId) is { } album)
                     {
                         CustomTrackManager.CurrentSelectedAlbum = album;
-                        CustomMusicSelect.LastCustomTrackId = track.TrackID;
+                        CustomMusicSelect.LastCustomTrackId = trackId;
                         Melon<Core>.Logger.Msg($"[CustomChart] 커스텀 곡 선택: '{album.Title}' - '{album.Artist}' (BMS: {album.BmsPath})");
                     }
                     else
