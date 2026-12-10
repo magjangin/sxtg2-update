@@ -2,6 +2,14 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.11.1] - 2026-12-10
+
+> 51차 감사 — `Overlay.MakeSprite` `FullRect` 최적화 및 null 방어. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 530건, `bodycheck`, `sigcheck`).
+
+### 성능 · 안전성 (`Features/Overlay.cs`)
+- `Overlay.MakeSprite`의 `Sprite.Create`에 `SpriteMeshType.FullRect`를 지정해 자켓·판정바 마스크 스프라이트 생성 시 `Tight` 알파 윤곽 메시 계산 부하를 제거했습니다.
+- `tex == null` 방어 가드를 추가했습니다.
+
 ## [2.11.0] - 2026-12-10
 
 > 5차 10회 연속 감사 10회차(50차, 총괄·인수인계 문서 정리). 모드 DLL 동작은 `v2.10.9`와 같음. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 530건, `bodycheck`, `sigcheck`, `docs_sync --check --trx`). 상세는 [REVIEW_2026-12-10.md](docs/03-development/REVIEW_2026-12-10.md) 50장·총괄.
