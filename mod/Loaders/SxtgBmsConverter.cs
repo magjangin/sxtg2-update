@@ -271,8 +271,11 @@ public static class SxtgBmsConverter
         foreach (var ((measure, channel), markers) in groups)
         {
             int resolution = 1;
-            foreach (var (_, len) in markers) resolution = Lcm(resolution, len);
-            if (resolution > MaxResolution) resolution = MaxResolution;
+            foreach (var (_, len) in markers)
+            {
+                resolution = Lcm(resolution, len);
+                if (resolution >= MaxResolution) { resolution = MaxResolution; break; }
+            }
             int slotLen = resolution * 2;
             if (slotBuf == null || slotBuf.Length < slotLen)
                 slotBuf = new char[slotLen];
@@ -311,7 +314,7 @@ public static class SxtgBmsConverter
     {
         if (a <= 0 || b <= 0) return Math.Max(1, Math.Max(a, b));
         long res = (long)a / Gcd(a, b) * b;
-        return res > 1_000_000 ? MaxResolution : (int)res;
+        return res >= MaxResolution ? MaxResolution : (int)res;
     }
 
     private static int Gcd(int a, int b)
