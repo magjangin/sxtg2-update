@@ -1037,9 +1037,15 @@ public static class LambdaTranslator
 
     private static Regex FieldRegex(Dictionary<string, Regex> cache, string name, string valuePattern)
     {
-        if (!cache.TryGetValue(name, out var rx))
-            cache[name] = rx = new Regex("\"" + Regex.Escape(name) + "\"\\s*:\\s*" + valuePattern, RegexOptions.CultureInvariant);
-        return rx;
+        lock (cache)
+        {
+            if (!cache.TryGetValue(name, out var rx))
+                cache[name] = rx = new Regex(
+                    "\"" + Regex.Escape(name) + "\"\\s*:\\s*" + valuePattern,
+                    RegexOptions.Compiled | RegexOptions.CultureInvariant,
+                    TimeSpan.FromSeconds(1));
+            return rx;
+        }
     }
 
     private static string Str(string body, string name)
