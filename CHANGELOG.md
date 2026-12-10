@@ -2,6 +2,17 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.10.4] - 2026-12-10
+
+> 5차 10회 연속 감사 4회차(44차, `Managers/` 람다 번역·x64 해독기·ICF 스캐너). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 508건, `bodycheck`, `sigcheck`, `docs_sync --check --trx`), **실기 미확인**. 상세는 [REVIEW_2026-12-10.md](docs/03-development/REVIEW_2026-12-10.md) 44장.
+
+### 성능 · 안정성 (`Managers/AtomicFile.cs`, `Managers/LambdaTranslator.cs`, `Managers/IcfScanner.cs`, `Managers/SteamManifest.cs`, `Managers/LambdaNames.cs`)
+- 부팅 캐시(람다 번역 사전·ICF 결과) 읽기를 공유 읽기·재시도(`AtomicFile.ReadAllTextShared`)로 통일 — 백신·색인이 캐시를 잠깐 열어 두면 전체 재번역·IL2CPP 메서드 전체 재스캔으로 넘어가 부팅이 늦어지던 것 방지. `SteamManifest.ReadText`도 같은 구현을 공유.
+- `LambdaNames.LambdaOrdinal`: `null`/빈 이름 가드.
+
+### 테스트
+- `AtomicFileTests` +1건, `LambdaNamesTests` +2건 (**505건 → 508건**).
+
 ## [2.10.3] - 2026-12-10
 
 > 5차 10회 연속 감사 3회차(43차, `Managers/` 패치 인프라·업데이트 감시). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 505건, `bodycheck`, `sigcheck`, `docs_sync --check --trx`), **실기 미확인**. 상세는 [REVIEW_2026-12-10.md](docs/03-development/REVIEW_2026-12-10.md) 43장.
