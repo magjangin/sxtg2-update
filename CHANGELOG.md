@@ -2,6 +2,16 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.11.25] - 2026-12-10
+
+> 75차 감사 — `TrackInfoParser` 줄 분할·전각 숫자 변환 할당 제거 및 `BmsParser.Parse` 단일 줄 빠른 경로 추가. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 532건).
+
+### 성능 (`Loaders/TrackInfoParser.cs`, `Loaders/BmsParser.cs`)
+- `TrackInfoParser.ParseTrackInfo`에서 `Split('\n')` 배열 할당 대신 `EnumerateLines`로 줄을 순회하도록 개선했습니다.
+- `TrackInfoParser.ParseLevels`에서 전각 숫자(`０`~`９`)가 없는 일반 ASCII 입력일 때 `StringBuilder` 할당을 건너뛰도록 최적화했습니다.
+- `BmsParser.Parse(string[] rawLines)`에서 단일 원소 배열일 때 `StringBuilder` 할당 없이 바로 스팬 파서로 넘기도록 빠른 경로를 추가했습니다.
+- `BmsParserTests`에 단일 원소 배열 빠른 경로 검증을 추가했습니다.
+
 ## [2.11.24] - 2026-12-10
 
 > 74차 감사 — `CustomNoteSkin` 파일 I/O 실패 재시도 보강 및 `NoteEffects.OnFrame` 생존 검사·불변 문화권 로그 통일. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 532건).
