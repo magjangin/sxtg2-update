@@ -85,6 +85,28 @@ internal static class AtomicFile
         }
     }
 
+    /// <summary>
+    /// 파일을 지운다. 없으면 false, 지웠으면 true. 공유 위반·잠금 같은 일시적 실패(<see cref="IsTransient"/>)는 교체와 같은
+    /// 간격(25·50·75ms)으로 다시 시도하고, 끝내 실패하면 마지막 예외를 그대로 던진다(v2.10.6). 백신·색인이 세이브를 잠깐
+    /// 열어 두면 Steam Cloud 대체 저장소의 삭제가 그 한 번 통째로 실패하던 것을 막는다.
+    /// </summary>
+    public static bool DeleteWithRetry(string path)
+    {
+        for (int attempt = 1; ; attempt++)
+        {
+            try
+            {
+                if (!File.Exists(path)) return false;
+                File.Delete(path);
+                return true;
+            }
+            catch (Exception ex) when (attempt < MoveAttempts && IsTransient(ex))
+            {
+                Thread.Sleep(25 * attempt);
+            }
+        }
+    }
+
     private static void MoveWithRetry(string tmp, string path)
     {
         for (int attempt = 1; ; attempt++)

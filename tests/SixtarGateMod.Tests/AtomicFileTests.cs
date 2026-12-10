@@ -26,6 +26,17 @@ public class AtomicFileTests : IDisposable
     }
 
     [Fact]
+    public void DeleteWithRetry_ReportsWhetherAFileWasRemoved()
+    {
+        string path = Path.Combine(_dir, "save.dat");
+        AtomicFile.WriteAllBytes(path, new byte[] { 1 });
+        Assert.True(AtomicFile.DeleteWithRetry(path));
+        Assert.False(File.Exists(path));
+        Assert.False(AtomicFile.DeleteWithRetry(path));
+        Assert.False(AtomicFile.DeleteWithRetry(Path.Combine(_dir, "no_dir", "save.dat")));
+    }
+
+    [Fact]
     public void WriteAllText_CreatesParentFolderAndLeavesNoTempFile()
     {
         string path = Path.Combine(_dir, "sub", "state.txt");
