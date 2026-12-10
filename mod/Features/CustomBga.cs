@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Reflection;
 using HarmonyLib;
 using Il2CppInterop.Runtime.InteropTypes;
@@ -113,7 +114,7 @@ public static class CustomBga
                 float delay = __instance._reservedDelayTime;
                 var player = __instance.bgaPlayer;
                 int seq = ++_playSeq;
-                if (delay > 0f)
+                if (float.IsFinite(delay) && delay > 0f)
                 {
                     __instance._reservedDelayTime = 0f;
                     MelonCoroutines.Start(PlayAfter(player, delay, seq));
@@ -122,7 +123,8 @@ public static class CustomBga
                 {
                     player.Play();
                 }
-                Core.DebugLog($"[MediaOverride] 커스텀 BGA 재생: 준비됨={player.isPrepared}, 지연={delay:F2}초");
+                if (ModConfig.DebugLog)
+                    Core.DebugLog(string.Create(CultureInfo.InvariantCulture, $"[MediaOverride] 커스텀 BGA 재생: 준비됨={player.isPrepared}, 지연={delay:F2}초"));
                 return false;
             }
             catch (Exception ex)

@@ -44,7 +44,8 @@ public static class Unlock
             try
             {
                 if (!Core.UnlockAllTracks || __result == null) return;
-                for (int i = 0; i < __result.Count; i++)
+                int count = __result.Count;
+                for (int i = 0; i < count; i++)
                 {
                     var data = __result[i]?.TryCast<ItemProvideModule.SixtarItemData>();
                     if (data != null && !data.IsOwned)
