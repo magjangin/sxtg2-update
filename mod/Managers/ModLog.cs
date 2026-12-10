@@ -39,6 +39,12 @@ internal static class ModLog
 
     /// <summary>DebugLog=1일 때만 출력(출력 시점의 설정으로 판단).</summary>
     public static void Debug(string message) => Write(Level.Debug, message);
+
+    /// <summary>
+    /// 지금 DebugLog가 켜져 있는지. 곡·파일마다 긴 디버그 문자열을 보간해 만드는 곳은 이 값으로 먼저 걸러 할당을 없앤다
+    /// (<see cref="Debug"/>는 출력 시점에 버리므로, 걸러도 켜진 경우의 출력은 같다).
+    /// </summary>
+    public static bool DebugEnabled => ModConfig.DebugLog;
     public static void Msg(string message) => Write(Level.Msg, message);
     public static void Warning(string message) => Write(Level.Warning, message);
     public static void Error(string message) => Write(Level.Error, message);
