@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Reflection;
 using HarmonyLib;
 using MelonLoader;
@@ -75,8 +76,9 @@ public static class NoteEffects
                 __instance.renderRange = range;
 
                 if (_headPatchActive)
-                    Melon<Core>.Logger.Msg($"[NoteEffects] SpeedChaos={speedChaosActive} ({ModConfig.NoteSpeedChaosMin}-{ModConfig.NoteSpeedChaosMax}, perLane={ModConfig.NoteSpeedChaosPerLane}), " +
-                        $"Hidden={ModConfig.Hidden}%, FadeIn={ModConfig.FadeIn}, FadeOut={ModConfig.FadeOut}, 표시 범위 {_baseRenderRange:F2} -> {range:F2}");
+                    Melon<Core>.Logger.Msg(string.Create(CultureInfo.InvariantCulture,
+                        $"[NoteEffects] SpeedChaos={speedChaosActive} ({ModConfig.NoteSpeedChaosMin}-{ModConfig.NoteSpeedChaosMax}, perLane={ModConfig.NoteSpeedChaosPerLane}), " +
+                        $"Hidden={ModConfig.Hidden}%, FadeIn={ModConfig.FadeIn}, FadeOut={ModConfig.FadeOut}, 표시 범위 {_baseRenderRange:F2} -> {range:F2}"));
             }
             catch (Exception ex) { Core.WarnOnce(ref _hookErrorLogged, "[NoteEffects] 노트 효과 훅 실패(게임 노트 그리기대로)", ex); }
         }
@@ -85,7 +87,7 @@ public static class NoteEffects
     /// <summary>Called once per frame: reads the renderer's scroll scale once instead of once per visible note.</summary>
     public static void OnFrame()
     {
-        if (_headPatchActive && ModConfig.AnyLaneCover && _renderer is not null && !_renderer.WasCollected)
+        if (_headPatchActive && ModConfig.AnyLaneCover && _renderer != null)
             _laneScale = _renderer._scrollSpeed * _renderer._noteDistanceInterval;
     }
 
