@@ -9,7 +9,6 @@ namespace SixtarGateMod.Managers;
 public static class AudioMath
 {
     private const string PreviewPrefix = "preview_";
-    private const string CustomPrefix = "CUSTOM_";
 
     /// <summary>
     /// <c>ISoundModule</c> 음원 이름(<c>preview_{trackID}</c> 또는 <c>{trackID}</c>)에서
@@ -27,7 +26,7 @@ public static class AudioMath
         if (hasPreview)
             candidate = candidate.Substring(PreviewPrefix.Length);
 
-        if (!candidate.StartsWith(CustomPrefix, StringComparison.OrdinalIgnoreCase))
+        if (!HwaScan.IsCustomTrackId(candidate))
             return false;
 
         trackId = candidate;

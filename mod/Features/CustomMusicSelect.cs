@@ -28,9 +28,7 @@ public static class CustomMusicSelect
                 var track = __instance.SelectedTrack;
                 if (track == null) return;
                 string? id = track.TrackID;
-                bool isCustom = !string.IsNullOrEmpty(id)
-                    && (id.StartsWith("CUSTOM_", StringComparison.OrdinalIgnoreCase)
-                        || CustomTrackManager.AlbumsByTrackId.ContainsKey(id));
+                bool isCustom = HwaScan.IsCustomTrackId(id) || CustomTrackManager.FindAlbum(id) != null;
                 LastCustomTrackId = isCustom ? id : null;
             }
             catch (Exception ex)

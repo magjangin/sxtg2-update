@@ -28,6 +28,37 @@ public sealed class HwaScanTests : IDisposable
         }
     }
 
+    [Theory]
+    [InlineData("CUSTOM_MY_SONG", true)]
+    [InlineData("custom_lower", true)]
+    [InlineData("CUSTOM_", true)]
+    [InlineData("CUSTOM", false)]
+    [InlineData("preview_CUSTOM_A", false)]
+    [InlineData("S001", false)]
+    [InlineData("", false)]
+    [InlineData(null, false)]
+    public void IsCustomTrackId_SharedPrefixCheck(string? id, bool expected)
+    {
+        Assert.Equal(expected, HwaScan.IsCustomTrackId(id));
+    }
+
+    [Theory]
+    [InlineData("my song")]
+    [InlineData("Ünïcode 곡")]
+    [InlineData("x")]
+    public void TrackIdFor_AlwaysRecognizedAsCustom_ByEveryConsumer(string folder)
+    {
+        // 곡 분류(GotoPlayScene)·곡 선택 복원·음원 이름 해석이 같은 접두어를 봐야 커스텀 곡이 공식 곡으로 새지 않는다.
+        string id = HwaScan.TrackIdFor(folder);
+        Assert.True(HwaScan.IsCustomTrackId(id));
+        Assert.True(AudioMath.TryParseAudioName(id, out var parsed, out var preview));
+        Assert.Equal(id, parsed);
+        Assert.False(preview);
+        Assert.True(AudioMath.TryParseAudioName("preview_" + id, out parsed, out preview));
+        Assert.Equal(id, parsed);
+        Assert.True(preview);
+    }
+
     private string CreateSongFolder(string folderName, string bmsBody, params string[] extraFiles)
     {
         string dir = Path.Combine(_root, folderName);

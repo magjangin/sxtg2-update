@@ -83,8 +83,8 @@ category == "CUSTOM" ?
 
 `SixtarGlobal.GotoPlayScene` Prefix에서 아래 중 하나면 커스텀 곡입니다.
 - `track.Category`가 `"CUSTOM"` (대소문자 무시, v2.3.3~)
-- `track.TrackID`가 `CUSTOM_`으로 시작
-- 표시 이름에 `(Custom 1-Note)` (빈 hwa 폴더용 시험 곡)
+- `track.TrackID`가 `CUSTOM_`으로 시작 (대소문자 무시). 판정은 `HwaScan.IsCustomTrackId` 하나로, 곡 ID 생성(`HwaScan.TrackIdFor`)·곡 선택 위치 복원(`CustomMusicSelect`)·음원 이름 해석(`AudioMath.TryParseAudioName`)이 같은 접두어 상수 `HwaScan.TrackIdPrefix`를 쓴다(v2.10.5).
+- 빈 hwa 폴더용 시험 곡(`Starting Point (Custom 1-Note)`)은 ID가 `CUSTOM_1NOTE_DEFAULT`라 위 접두어 규칙으로 판별된다(표시 이름은 보지 않음).
 
 판별되면 `Core.IsCustomTrackActive = true`, `CustomTrackManager.CurrentSelectedAlbum` = 그 앨범.
 `GotoPlayScene` Prefix에서 `CustomMarathon.OnPlayStarting` 직전에 `ModConfig.ReloadIfChanged()`를 호출하므로 `config.txt`의 `CustomMarathon` 변경이 다음 곡부터 즉시 반영됩니다.
