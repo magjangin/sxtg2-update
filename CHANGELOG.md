@@ -2,6 +2,14 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.11.15] - 2026-12-10
+
+> 65차 감사 — `CustomMarathon` 배너 텍스트 예외 방어 및 중단 시 배너 상태 정리. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 530건, `bodycheck`, `sigcheck`).
+
+### 안정성 (`Features/CustomMarathon.cs`)
+- `CustomMarathon.Draw`에서 다음 곡 `DisplayName` 읽기에 `try/catch` 폴백(`"?"`)을 추가해 트랙 래퍼가 수집된 상태에서도 마라톤 결과 배너가 정상 표시되도록 보강했습니다.
+- `CustomMarathon.Abort`에서 `_banner`와 `_bannerSecond`를 함께 초기화해 중단 시 배너 캐시가 남지 않도록 정리했습니다.
+
 ## [2.11.14] - 2026-12-10
 
 > 64차 감사 — `PlayAssist` 세션 종료 플래그 정리 및 불변 문화권 로그 포맷 보강. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 530건, `bodycheck`, `sigcheck`).
