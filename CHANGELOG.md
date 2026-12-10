@@ -2,6 +2,13 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.11.12] - 2026-12-10
+
+> 62차 감사 — `JudgmentBar.GetShapeSprite` 스프라이트 래퍼 생존 검사 보강. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 530건, `bodycheck`, `sigcheck`).
+
+### 안전성 (`Features/JudgmentBar.cs`)
+- `GetShapeSprite` 캐시 조회에서 `cached.texture != null` 접근 전에 `cached != null` Unity 생존 검사를 먼저 수행하도록 보강해, 파괴된 `Sprite` 래퍼의 프로퍼티 접근 예외를 방지했습니다.
+
 ## [2.11.11] - 2026-12-10
 
 > 61차 감사 — `Overlay.Begin` 일시 예외 복구 및 `Overlay.Label` null 방어. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 530건, `bodycheck`, `sigcheck`).
