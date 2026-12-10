@@ -2,6 +2,15 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.11.20] - 2026-12-10
+
+> 70차 감사 — `CustomBga` 지연 재생 유한값 가드·조건부 불변 로그 및 `Unlock` 루프 인터롭 최적화. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 530건, `bodycheck`, `sigcheck`).
+
+### 안정성 · 성능 (`Features/CustomBga.cs`, `Features/Unlock.cs`)
+- `CustomBga.BackgroundUIProcessor_PlayBGA_Patch.Prefix`에서 `_reservedDelayTime`에 `float.IsFinite(delay)` 가드를 추가해 비정상 부동소수점 지연 값으로 인한 코루틴 대기 이상을 방지했습니다.
+- `DebugLog` 비활성 시 불필요한 문자열 할당과 `float` 박싱을 피하도록 조건부 `string.Create(CultureInfo.InvariantCulture, ...)`로 정리했습니다.
+- `Unlock.ItemProvideModule_GetItems_Patch.Postfix`에서 `__result.Count`를 루프 밖으로 캐시해 반복 IL2CPP 인터롭 호출을 제거했습니다.
+
 ## [2.11.19] - 2026-12-10
 
 > 69차 감사 — `Core.FinishProcessor_UpdatePatternTime_Patch` 매 프레임 핫패스 가드 및 불변 문화권 로그 보강. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 530건, `bodycheck`, `sigcheck`).
