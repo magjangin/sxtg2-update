@@ -166,9 +166,9 @@ public static class JudgmentBar
     private static Sprite? GetShapeSprite(int shape, int w, int h)
     {
         var key = (shape, w, h);
-        // 관리 코드 null 비교: Unity의 != null은 IL2CPP 호출(매 프레임 4번). 이 스프라이트는 DontUnloadUnusedAsset이라
-        // 아래에서 직접 지울 때만 없어진다.
-        if (ShapeCache.TryGetValue(key, out var cached) && cached is not null && cached.texture != null) return cached;
+        // 이 스프라이트는 DontUnloadUnusedAsset이라 아래에서 직접 지울 때만 없어지지만,
+        // cached.texture 접근 전 스프라이트 래퍼 자체의 Unity 생존 여부도 함께 확인한다.
+        if (ShapeCache.TryGetValue(key, out var cached) && cached != null && cached.texture != null) return cached;
         // 한 번 실패한 크기는 이번 플레이 동안 사각형으로 그린다(v2.7.6). 전에는 실패를 기억하지 않아 매 프레임
         // 모양마다 w*h*4바이트 버퍼를 다시 만들고 업로드를 재시도하며 경고를 남겼고, Sprite.Create가 예외를 던지면
         // 판정바 전체가 그려지지 않았다.
