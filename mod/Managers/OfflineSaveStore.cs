@@ -79,9 +79,10 @@ internal static class OfflineSaveStore
         return flat;
     }
 
-    /// <summary>저장 폴더 안 전체 경로. 쓸 수 없는 이름이면 null.</summary>
-    public static string? ResolvePath(string root, string? filename)
+    /// <summary>저장 폴더 안 전체 경로. 쓸 수 없는 이름이나 빈 루트면 null.</summary>
+    public static string? ResolvePath(string? root, string? filename)
     {
+        if (string.IsNullOrWhiteSpace(root)) return null;
         string? name = SanitizeName(filename);
         return name == null ? null : Path.Combine(root, name);
     }
@@ -152,29 +153,36 @@ internal static class OfflineSaveStore
         if (name == null) return false;
         bool deleted = false;
         Exception? first = null;
-        foreach (string? dir in new[] { root, legacyRoot })
-        {
-            if (string.IsNullOrEmpty(dir)) continue;
-            try
-            {
-                if (AtomicFile.DeleteWithRetry(Path.Combine(dir, name))) deleted = true;
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                first ??= ex;
-            }
-        }
+        deleted |= DeleteFromDir(root, name, ref first);
+        deleted |= DeleteFromDir(legacyRoot, name, ref first);
         if (first != null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(first).Throw();
         return deleted;
     }
 
-    private static string? FindExisting(string root, string? legacyRoot, string? filename)
+    private static bool DeleteFromDir(string? dir, string name, ref Exception? first)
+    {
+        if (string.IsNullOrWhiteSpace(dir)) return false;
+        try
+        {
+            return AtomicFile.DeleteWithRetry(Path.Combine(dir, name));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            first ??= ex;
+            return false;
+        }
+    }
+
+    private static string? FindExisting(string? root, string? legacyRoot, string? filename)
     {
         string? name = SanitizeName(filename);
         if (name == null) return null;
-        string primary = Path.Combine(root, name);
-        if (File.Exists(primary)) return primary;
-        if (!string.IsNullOrEmpty(legacyRoot))
+        if (!string.IsNullOrWhiteSpace(root))
+        {
+            string primary = Path.Combine(root, name);
+            if (File.Exists(primary)) return primary;
+        }
+        if (!string.IsNullOrWhiteSpace(legacyRoot))
         {
             string legacy = Path.Combine(legacyRoot, name);
             if (File.Exists(legacy)) return legacy;
@@ -204,11 +212,11 @@ internal static class OfflineSaveStore
             default: return "english";
         }
         if (string.IsNullOrEmpty(cultureName)) return "english";
-        string lang = cultureName;
+        ReadOnlySpan<char> lang = cultureName.AsSpan();
         int dash = lang.IndexOfAny(LangSeparators);
-        if (dash >= 0) lang = lang.Substring(0, dash);
-        if (lang.Equals("ko", StringComparison.OrdinalIgnoreCase)) return "koreana";
-        if (lang.Equals("ja", StringComparison.OrdinalIgnoreCase)) return "japanese";
+        if (dash >= 0) lang = lang.Slice(0, dash);
+        if (lang.Equals("ko".AsSpan(), StringComparison.OrdinalIgnoreCase)) return "koreana";
+        if (lang.Equals("ja".AsSpan(), StringComparison.OrdinalIgnoreCase)) return "japanese";
         return "english";
     }
 

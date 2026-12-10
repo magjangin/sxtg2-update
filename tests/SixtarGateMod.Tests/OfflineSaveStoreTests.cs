@@ -218,6 +218,9 @@ public class OfflineSaveStoreTests : IDisposable
     {
         Assert.False(OfflineSaveStore.Write("", "save.bin", new byte[] { 1 }));
         Assert.False(OfflineSaveStore.Write(_root, "save.bin", null!));
+        Assert.Null(OfflineSaveStore.ResolvePath(null!, "save.bin"));
+        Assert.False(OfflineSaveStore.Exists(null!, null, "save.bin"));
+        Assert.Null(OfflineSaveStore.Read(null!, null, "save.bin"));
 
         Assert.True(OfflineSaveStore.Write(_root, "empty.bin", Array.Empty<byte>()));
         var read = OfflineSaveStore.Read(_root, null, "empty.bin");
