@@ -2,6 +2,15 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.11.27] - 2026-12-10
+
+> 77차 감사 — `CustomAudioManager.PlayLocal` 스트림 등록 순서·실패 정리 보강 및 `AudioMath.ClampVolume` 단위 테스트 추가. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 538건).
+
+### 안정성 · 테스트 (`Managers/CustomAudioManager.cs`, `tests/SixtarGateMod.Tests/AudioMathTests.cs`)
+- `CustomAudioManager.PlayLocal`에서 `ch.setPaused(false)` 성공 후에만 `Streams[channel]`에 등록하고, 예외 시 `Streams.Remove(channel)`로 해제된 핸들이 사전에 남지 않도록 보강했습니다.
+- `DebugLog` 비활성 시 문자열 할당과 `float` 박싱을 피하도록 조건부 `string.Create(CultureInfo.InvariantCulture, ...)`로 정리했습니다.
+- `AudioMathTests.ClampVolume_NormalizesNegativeAndNonFinite` 5건을 추가했습니다.
+
 ## [2.11.26] - 2026-12-10
 
 > 76차 감사 — `SxtgBmsConverter.Lcm` 해상도 상한 조기 종료 최적화 및 단위 테스트 추가. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 533건).
