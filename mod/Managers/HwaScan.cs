@@ -151,7 +151,7 @@ public static class HwaScan
         => !string.IsNullOrEmpty(trackId) && trackId.StartsWith(TrackIdPrefix, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>폴더 이름으로 만든 곡 ID(<c>CUSTOM_</c> + 대문자, 공백은 <c>_</c>). 게임 저장 기록(즐겨찾기 등)의 키라 바꾸지 않는다.</summary>
-    public static string TrackIdFor(string folderName) => TrackIdPrefix + folderName.ToUpperInvariant().Replace(" ", "_");
+    public static string TrackIdFor(string? folderName) => TrackIdPrefix + (folderName ?? "").ToUpperInvariant().Replace(" ", "_");
 
     public static CustomAlbumInfo BuildAlbumInfo(string folder, string bmsFile, string[] files)
     {

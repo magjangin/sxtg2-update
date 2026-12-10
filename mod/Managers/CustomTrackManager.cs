@@ -184,8 +184,13 @@ public static class CustomTrackManager
         if (album == null || string.IsNullOrEmpty(album.BmsPath)) return "";
         string path = album.BmsPath!;
         var fi = new FileInfo(path);
+        if (!fi.Exists)
+        {
+            ModLog.Warning($"{LOG_PREFIX} 차트 파일이 사라져 읽을 수 없습니다: '{path}'");
+            return "";
+        }
         var write = fi.LastWriteTimeUtc;
-        long len = fi.Exists ? fi.Length : -1;
+        long len = fi.Length;
         if (_chart != null && _chartPath == path && _chartWrite == write && _chartLength == len) return _chart;
 
         string rawText = TextDecoder.ReadAllText(path, TextDecoder.BmsFallback);
