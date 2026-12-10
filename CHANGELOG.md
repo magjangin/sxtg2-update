@@ -2,6 +2,14 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.11.21] - 2026-12-10
+
+> 71차 감사 — `CustomMusicSelect` 루프 인터롭·디버그 로그 최적화 및 `PauseWatch` 유한값·불변 문화권 가드 보강. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 530건).
+
+### 성능 · 일관성 (`Features/CustomMusicSelect.cs`, `Features/PauseWatch.cs`)
+- `CustomMusicSelect.TrackSelectController_LoadData_Patch.Postfix`에서 `tracks.Count`를 루프 밖으로 캐시하고, `DebugLog` 비활성 시 `t.DisplayName` IL2CPP 문자열 마샬링을 건너뛰도록 가드했습니다.
+- `PauseWatch.IsPaused`의 `_pauseTime` 읽기에 `float.IsFinite(t)` 가드를 추가하고, `When()`·포커스 로그 포맷을 `CultureInfo.InvariantCulture` 기반 `string.Create`로 통일했습니다.
+
 ## [2.11.20] - 2026-12-10
 
 > 70차 감사 — `CustomBga` 지연 재생 유한값 가드·조건부 불변 로그 및 `Unlock` 루프 인터롭 최적화. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 530건, `bodycheck`, `sigcheck`).
