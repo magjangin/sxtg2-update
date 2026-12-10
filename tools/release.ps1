@@ -248,6 +248,13 @@ ${bt}SixtarGateMod.dll${bt}을 ${bt}{게임 폴더}\Mods\${bt}에 넣습니다 (
 $notesFile = Join-Path $dist "notes-$tag.md"
 Write-Utf8NoBom $notesFile $notes
 Write-Host "릴리즈 노트 초안: $notesFile"
+# 지난 버전의 노트 초안은 지운다(v2.10.9): 게시된 노트는 GitHub 릴리즈에 있고, dist\에 버전마다 쌓이기만 했다.
+Get-ChildItem -Path $dist -Filter 'notes-v*.md' -File |
+    Where-Object { $_.FullName -ne $notesFile } |
+    ForEach-Object {
+        try { Remove-Item -LiteralPath $_.FullName -Force; Write-Host "  지난 노트 초안 정리: $($_.Name)" }
+        catch { Write-Warning "  지난 노트 초안 정리 실패(계속 진행): $($_.Name) — $_" }
+    }
 
 if (-not $Publish) {
     Write-Host "`n게시하지 않았습니다. 태그·릴리즈까지 하려면: .\tools\release.ps1 -Publish" -ForegroundColor Yellow
@@ -258,7 +265,9 @@ if (-not $Publish) {
 Step "태그 $tag 생성·푸시"
 Invoke-Native 'git tag' git @('tag', '-a', $tag, '-m', "SixtarGateMod $tag")
 try {
-    Invoke-Native 'git push tag' git @('push', 'origin', "refs/tags/$tag")
+    # -q: 정상 진행 메시지("To https://...")를 stderr로 내지 않는다(호출자가 2>&1로 받으면 PowerShell 5.1이 빨간 오류처럼 보임).
+    # 실패 메시지는 그대로 나오고 성공 판정은 종료 코드로만 한다(Invoke-Native).
+    Invoke-Native 'git push tag' git @('push', '-q', 'origin', "refs/tags/$tag")
 } catch {
     git tag -d $tag | Out-Null
     throw "태그 푸시 실패, 로컬 태그를 지웠습니다: $_"
@@ -267,7 +276,7 @@ try {
 $hasLocalRemote = (git remote | Where-Object { $_.Trim() -eq 'local' })
 if ($hasLocalRemote) {
     # 태그만 올리면 local 미러의 main 이 태그 커밋보다 뒤처진다(v2.6.4~v2.6.8 는 손으로 git push local main). main 도 함께.
-    try { Invoke-Native 'git push local main+tag' git @('push', 'local', "refs/heads/main:refs/heads/main", "refs/tags/$tag") }
+    try { Invoke-Native 'git push local main+tag' git @('push', '-q', 'local', "refs/heads/main:refs/heads/main", "refs/tags/$tag") }
     catch { Write-Warning "local 원격 main·태그 동기화 실패(계속 진행): $_" }
 }
 
