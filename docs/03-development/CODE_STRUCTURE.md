@@ -1,6 +1,6 @@
 # 코드 구조
 
-`mod/` 49개 파일, 14,108줄 (2026-12-10 v2.11.17 갱신). 순수 모듈 단위 테스트는 `tests/SixtarGateMod.Tests/`(24개 테스트 파일, 530건; 테스트 스텁 `TestStubs.cs` 포함 `.cs` 25개)에 있습니다. 모듈 관계는 [ARCHITECTURE.md](../00-overview/ARCHITECTURE.md), 훅 목록은 [HOOK_TABLE.md](../02-systems/HOOK_TABLE.md).
+`mod/` 49개 파일, 14,117줄 (2026-12-10 v2.11.18 갱신). 순수 모듈 단위 테스트는 `tests/SixtarGateMod.Tests/`(24개 테스트 파일, 530건; 테스트 스텁 `TestStubs.cs` 포함 `.cs` 25개)에 있습니다. 모듈 관계는 [ARCHITECTURE.md](../00-overview/ARCHITECTURE.md), 훅 목록은 [HOOK_TABLE.md](../02-systems/HOOK_TABLE.md).
 
 | 파일 | 줄 | 역할 |
 | --- | ---: | --- |
@@ -8,7 +8,7 @@
 | `Managers/LambdaTranslator.cs` | 1102 | 이중래퍼 람다 번역가: 통합 지문 캐시 직행(RVA 대조) + 후보 수집·거르기 + 기계어 대조(`SafeReadableBytes` 검증·`RtlLookupFunctionEntry`·`UnverifiedCount` 추적) |
 | `Core.cs` | 871 | 진입점. `DebugLog`(`[InterpolatedStringHandler]`), CUSTOM 탭(`GetTracks` 가드), 플레이 진입(`ModConfig.ReloadIfChanged`), 차트 주입, 씬 복귀·Retry 상태 정리, `OnLateUpdate` 모듈별 격리·`KeyViewer` 선행 그리기, 마라톤·1노트 대체 해석 예외 격리, 씬 로드 단계별 격리(`RunSceneStep`)·`bool` Prefix `try` |
 | `Managers/PatchResilience.cs` | 856 | 업데이트 내성: 패치 찾기 `IsDefined`·패치별 준비 격리(게임 형식이 없어져도 나머지 적용), `SameNameMethods`/`InstanceDeclared`, `IsApplied`, `BaseType` 체인 순회, `PatchPreflight` → `PatchSignatureCheck` → `IcfScanner` → `Harmony`, ICF/스텁 가드, 캐시된 Expression 접근자·복제기 |
-| `Managers/UpdateGuard.cs` | 458 | Steam 빌드 확인(크기+PE `TimeDateStamp`, 매니페스트를 못 읽으면 바이너리로 판별), `HasRequiredBinaryKeys` 신뢰 지문 비교, `Il2CppDataDirectory` 우선 탐색, 패치 점검 요약 한 줄, Unity 예외 포워딩 |
+| `Managers/UpdateGuard.cs` | 467 | Steam 빌드 확인(크기+PE `TimeDateStamp`, 매니페스트를 못 읽으면 바이너리로 판별), `HasRequiredBinaryKeys` 신뢰 지문 비교, `Il2CppDataDirectory` 우선 탐색, 패치 점검 요약 한 줄, Unity 예외 포워딩 |
 | `Loaders/BmsParser.cs` | 432 | `ReadOnlySpan<char>` 스트리밍 파싱, `#BPM0xx` 3자리 헤더·0/극소·위치 0 BPM, 변속(03/08)·변박(02 상한 1000)·네이티브 `03`/`05` WAV 키 반영, 레인별 마지막 노트 시각 |
 | `Managers/X64Decoder.cs` | 415 | 최소 x64 명령 길이 해독기 + 레지스터 쓰기 마스크 (`0F 38`/`0F 3A`/`F3 0F 7E`/고바이트 `AH..BH`·`blsr`/`mulx`·`REX.W`+`0x66`·`cmov`/`movzx`/`cmpxchg`) |
 | `Managers/ModConfig.cs` | 414 | 설정 파일 I/O(`FileShare.ReadWrite`, `AtomicFile`, `TextDecoder.InfoFallback`, `(LastWriteTimeUtc, Length)` 비교, `MaxScore` `double`). 순수 파싱/마이그레이션은 `ModConfigParser`에 위임 |
