@@ -24,6 +24,7 @@ public static class CustomJackets
 
     private static void SetJacketImage(Image img, Sprite sprite)
     {
+        if (img == null || sprite == null || sprite.texture == null) return;
         img.sprite = sprite;
         img.color = Overlay.White;
         img.enabled = true;
@@ -73,7 +74,7 @@ public static class CustomJackets
                 MediaOverrideManager.RequestAlbumSprite(album, sprite =>
                 {
                     // The selection may have moved on while the PNG was decoding.
-                    if (img == null || _shownTrackId != trackId) return;
+                    if (img == null || !string.Equals(_shownTrackId, trackId, StringComparison.OrdinalIgnoreCase)) return;
                     SetJacketImage(img, sprite);
                     Core.DebugLog($"[MusicSelect] 가운데 자켓 표시: '{album.Title}'");
                 });
@@ -171,7 +172,7 @@ public static class CustomJackets
             string trackId = album.TrackId;
             MediaOverrideManager.RequestAlbumSprite(album, s =>
             {
-                if (img == null || !Core.IsCustomTrackActive || CustomTrackManager.CurrentSelectedAlbum?.TrackId != trackId) return;
+                if (img == null || !Core.IsCustomTrackActive || !string.Equals(CustomTrackManager.CurrentSelectedAlbum?.TrackId, trackId, StringComparison.OrdinalIgnoreCase)) return;
                 SetJacketImage(img, s);
                 Core.DebugLog($"[Jacket] 비동기 해독 완료 후 커스텀 자켓 적용: {where}");
             });
