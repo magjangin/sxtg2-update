@@ -188,4 +188,14 @@ public sealed class HwaScanTests : IDisposable
             Assert.Equal($"CUSTOM_TRACK_{i:D2}", result.Albums[i].TrackId);
         Assert.Equal(HwaStamp.Compute(_root), result.Stamp);
     }
+
+    [Fact]
+    public void ScanAndFindHelpers_HandleNullOrEmptySafely()
+    {
+        var empty = HwaScan.Scan(null!, null);
+        Assert.NotNull(empty);
+        Assert.Empty(empty!.Albums);
+        Assert.Null(HwaScan.FindNamedFile(null!, "music", HwaScan.AudioExtensions));
+        Assert.Null(HwaScan.FindFirstByExtension(Array.Empty<string>(), HwaScan.BmsExtensions));
+    }
 }
