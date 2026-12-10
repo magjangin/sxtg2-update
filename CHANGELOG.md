@@ -2,6 +2,14 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.11.17] - 2026-12-10
+
+> 67차 감사 — `ModConfig.ReloadIfChanged` 빈 경로 가드 및 불변 문화권 로그 포맷 보강. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 530건, `bodycheck`, `sigcheck`).
+
+### 안정성 · 일관성 (`Managers/ModConfig.cs`)
+- `ReloadIfChanged`에 `string.IsNullOrEmpty(ConfigPath)` 가드를 추가해 초기화 전 호출 시 `FileInfo("")` 예외 로그가 남지 않도록 방어했습니다.
+- 설정 로드 요약 로그를 `string.Create(CultureInfo.InvariantCulture, ...)`로 통일했습니다.
+
 ## [2.11.16] - 2026-12-10
 
 > 66차 감사 — `OfflineSaveStore` 공유 읽기 중복 제거(`TextDecoder.ReadAllBytesShared` 재사용). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 530건, `bodycheck`, `sigcheck`).

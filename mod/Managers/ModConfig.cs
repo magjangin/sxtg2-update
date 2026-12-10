@@ -131,6 +131,7 @@ public static class ModConfig
 
     public static void ReloadIfChanged(bool force = false)
     {
+        if (string.IsNullOrEmpty(ConfigPath)) return;
         try
         {
             var fi = new FileInfo(ConfigPath);
@@ -144,10 +145,8 @@ public static class ModConfig
             Apply(ModConfigParser.ParseLines(lines));
             _lastWrite = write;
             _lastLength = len;
-            Melon<Core>.Logger.Msg($"{LOG_PREFIX} 설정 로드: AutoPlay={AutoPlay}, AllPerfect={AllPerfect}, BlockSave={BlockSave}, MaxScore={MaxScore:0}, " +
-                $"JudgmentBar={EnableJudgmentBar}(vertical={JudgmentBarVertical}, shape={JudgmentBarShape}, side={JudgmentBarSide}), KeyViewer={EnableKeyViewer}, CustomNotes={CustomNotes}, RandomNoteSkin={RandomNoteSkin}, " +
-                $"SpeedChaos={NoteSpeedChaos}({NoteSpeedChaosMin}-{NoteSpeedChaosMax}, perLane={NoteSpeedChaosPerLane}), Hidden={Hidden}, FadeIn={FadeIn}, FadeOut={FadeOut}, " +
-                $"Marathon={CustomMarathon}(autoNext={CustomMarathonAutoNext}s)");
+            Melon<Core>.Logger.Msg(string.Create(CultureInfo.InvariantCulture,
+                $"{LOG_PREFIX} 설정 로드: AutoPlay={AutoPlay}, AllPerfect={AllPerfect}, BlockSave={BlockSave}, MaxScore={MaxScore:0}, JudgmentBar={EnableJudgmentBar}(vertical={JudgmentBarVertical}, shape={JudgmentBarShape}, side={JudgmentBarSide}), KeyViewer={EnableKeyViewer}, CustomNotes={CustomNotes}, RandomNoteSkin={RandomNoteSkin}, SpeedChaos={NoteSpeedChaos}({NoteSpeedChaosMin}-{NoteSpeedChaosMax}, perLane={NoteSpeedChaosPerLane}), Hidden={Hidden}, FadeIn={FadeIn}, FadeOut={FadeOut}, Marathon={CustomMarathon}(autoNext={CustomMarathonAutoNext}s)"));
         }
         catch (Exception ex)
         {
