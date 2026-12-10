@@ -1,6 +1,6 @@
 # 코드 구조
 
-`mod/` 49개 파일, 14,102줄 (2026-12-10 v2.11.6 갱신). 순수 모듈 단위 테스트는 `tests/SixtarGateMod.Tests/`(24개 테스트 파일, 530건; 테스트 스텁 `TestStubs.cs` 포함 `.cs` 25개)에 있습니다. 모듈 관계는 [ARCHITECTURE.md](../00-overview/ARCHITECTURE.md), 훅 목록은 [HOOK_TABLE.md](../02-systems/HOOK_TABLE.md).
+`mod/` 49개 파일, 14,103줄 (2026-12-10 v2.11.7 갱신). 순수 모듈 단위 테스트는 `tests/SixtarGateMod.Tests/`(24개 테스트 파일, 530건; 테스트 스텁 `TestStubs.cs` 포함 `.cs` 25개)에 있습니다. 모듈 관계는 [ARCHITECTURE.md](../00-overview/ARCHITECTURE.md), 훅 목록은 [HOOK_TABLE.md](../02-systems/HOOK_TABLE.md).
 
 | 파일 | 줄 | 역할 |
 | --- | ---: | --- |
@@ -23,7 +23,7 @@
 | `Managers/PatchPreflight.cs` | 305 | 패치 적용 전 사전 JIT(`Check`·`ResolveSignatureTypes`·`InlineField` `.cctor`) 및 JIT 없는 IL 토큰 검사(`CheckTokens`, `tools/sigcheck` 공용)·외부 코루틴 `MoveNext()` 검사 |
 | `Features/CustomNoteSkin.cs` | 304 | PNG 노트 스킨(스테이징 로드 실패 시 기존 유지, 작업 스레드 해독, 정확 `.png` 필터, `HwaStamp.FoldFiles` 실시간 핫리로드) + 스폰 훅(`GetNoteObejct`) |
 | `Features/Overlay.cs` | 287 | uGUI 즉시모드 그리기, `Item.Go` 캐시·단조 증가 `SiblingOrder`, `Box`/`Rgba`/`White`, `InvalidateSpriteCache`, `ForceRecheck`, 폰트 재해석 풀 전파 |
-| `Managers/CustomAudioManager.cs` | 272 | FMOD Core 스트림 재생/정지/탐색(`LocalStream.LengthMs` 캐시·`getMasterChannelGroup` 결과 확인·`ChangeVolume` 정확한 시그니처·`ApplyVolumes` null 가드·`ForgetAll`) |
+| `Managers/CustomAudioManager.cs` | 269 | FMOD Core 스트림 재생/정지/탐색(`LocalStream.LengthMs` 캐시·`getMasterChannelGroup` 결과 확인·`ChangeVolume` 정확한 시그니처·`ApplyVolumes` null 가드·`ForgetAll`) |
 | `Managers/HwaScan.cs` | 264 | hwa 폴더 순수 스캔(곡 폴더 열거·4개 이상 병렬 읽기, 곡 정보·BMS 머리 해석, 미디어 파일 선택, 곡 ID 충돌 번호, 지문 재사용) (순수 모듈) |
 | `Features/CustomMarathon.cs` | 259 | 마라톤 (`Queue.Count == 0` 완료 배너·`Loading` 유지·Pause→Exit·예외 가드, 중단 정리는 `Abort()` 하나) |
 | `Managers/ModConfigParser.cs` | 255 | `config.txt` 순수 파싱·색상 정규화·v7~v14 대소문자 무시 마이그레이션·숫자 파싱 경고·초기화 헬퍼 (게임 DLL 비의존 순수 모듈) |
@@ -45,7 +45,7 @@
 | `Features/Unlock.cs` | 109 | 전곡·DLC·아이템 보유(`GetItems`/`IsOwned`)·숨김 곡(`FindHideTracks`)·스팀(`ContentsCheckerForSteam.IsContentOwned`) 해금 오버라이드 (8개 훅) |
 | `Managers/SteamManifest.cs` | 95 | Steam `appmanifest` 읽기: Steam이 쓰는 중에도 공유 읽기·재시도(`ReadText`), `buildid`(정확한 키·대소문자 무시), 업데이트 대기(`TargetBuildID` 불일치·`StateFlags` 업데이트 필요 비트), 끝 구분자 무시한 `steamapps` 경로 (순수 모듈) |
 | `Managers/ModLog.cs` | 94 | 작업 스레드 로그 버퍼 (`DebugLog=0` 시 메인 로거 생략, `RunCaptured` 예외 보존) |
-| `Managers/AudioMath.cs` | 85 | 커스텀 음원 대상 해석(`TryParseAudioName`·`SelectAudioPath`) 및 스트림 위치 계산(`StartMs`·`TrySeekMs`) (순수 모듈) |
+| `Managers/AudioMath.cs` | 89 | 커스텀 음원 대상 해석(`TryParseAudioName`·`SelectAudioPath`) 및 스트림 위치 계산(`StartMs`·`TrySeekMs`) (순수 모듈) |
 | `Managers/HwaStamp.cs` | 81 | 폴더 변경 감지 지문(파일 이름·크기·수정 시각, 루트·하위 폴더 I/O 예외 격리). `CustomTrackManager`·`CustomNoteSkin` 공용 |
 | `Managers/IcfCacheFile.cs` | 76 | `IcfScanner` 결과 캐시 형식(`fingerprint=…`, `0xRVA=개수|이름`): 지문 비교, CRLF·BOM, 깨진 줄·개수 0/-2 이하 버림, 새 훅 대상이면 다시 훑기(`Covers`) (순수 모듈) |
 | `Features/CustomMusicSelect.cs` | 72 | 목록 복귀 위치 (`CUSTOM_` 접두사 검증 및 이탈 시 stale ID 정리) |

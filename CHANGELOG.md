@@ -2,6 +2,14 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.11.7] - 2026-12-10
+
+> 57차 감사 — `AudioMath.ClampVolume` 도입 및 `CustomAudioManager` 스트림 등록 순서 보강. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 530건, `bodycheck`, `sigcheck`).
+
+### 안전성 · 일관성 (`Managers/AudioMath.cs`, `Managers/CustomAudioManager.cs`)
+- `AudioMath.ClampVolume`을 추가해 비유한 볼륨은 `1f`로, 음수 볼륨은 `0f`로 보정해 FMOD 위상 반전을 방지하고 `PlayLocal`·`ApplyVolumes`의 중복 볼륨 보정을 통합했습니다.
+- `CustomAudioManager.PlayLocal`에서 `Streams` 등록을 `ch.setPaused(false)` 직전으로 옮겨 재생 시작 시점부터 스트림 관리 맵과 동기화되도록 정리했습니다.
+
 ## [2.11.6] - 2026-12-10
 
 > 56차 감사 — `TrackInfoParser` 정규식 타임아웃 가드 및 `PngDecoder` `multiIdat` 스트림 해제 보강. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 530건, `bodycheck`, `sigcheck`).
