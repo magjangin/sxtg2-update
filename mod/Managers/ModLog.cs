@@ -52,6 +52,7 @@ internal static class ModLog
     /// <summary>현재 실행 컨텍스트(하위 Parallel/Task 워커 포함)에서 <paramref name="work"/>를 돌리며 그동안의 로그를 모아 돌려준다.</summary>
     public static List<Entry> RunCaptured(Action work)
     {
+        if (work == null) return new List<Entry>();
         var previous = _capture.Value;
         var buffer = new CaptureBuffer();
         _capture.Value = buffer;
