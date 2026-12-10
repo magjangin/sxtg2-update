@@ -2,6 +2,14 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.11.5] - 2026-12-10
+
+> 55차 감사 — `SxtgBmsConverter` 3자리 `#WAV` 헤더 판별·줄 순회 헬퍼 통합. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 530건, `bodycheck`, `sigcheck`).
+
+### 코드 품질 (`Loaders/SxtgBmsConverter.cs`)
+- `NormalizeValueWidth`와 `HasThreeCharWavHeader`에 중복되던 3자리 `#WAVxxx` 헤더 판별을 `TryParseThreeCharWavHeader`로 통합했습니다.
+- `HasThreeCharWavHeader`와 `IsSxtgFormat`의 수동 줄 분할 루프를 `NextLineSpan`으로 통합해 CR/LF 처리 일관성을 높였습니다.
+
 ## [2.11.4] - 2026-12-10
 
 > 54차 감사 — BGA URL 비교 정규화 및 판정바 텍스처 생존 검사. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 530건, `bodycheck`, `sigcheck`).
