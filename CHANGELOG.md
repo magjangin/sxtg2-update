@@ -2,6 +2,15 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.11.30] - 2026-12-10
+
+> 80차 감사 — `HwaScan` null/빈 입력 가드 및 불변 문화권 포맷 통일. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 539건).
+
+### 안정성 · 일관성 (`Managers/HwaScan.cs`, `tests/SixtarGateMod.Tests/HwaScanTests.cs`)
+- `HwaScan.Scan`, `FindNamedFile`, `FindFirstByExtension`에 null/빈 배열·문자열 가드를 추가했습니다.
+- `HwaScan.Scan` 디버그 로그와 `StampOf` 자켓 지문 포맷을 `CultureInfo.InvariantCulture` 기반 `string.Create`로 통일했습니다.
+- `HwaScanTests.ScanAndFindHelpers_HandleNullOrEmptySafely` 테스트를 추가했습니다.
+
 ## [2.11.29] - 2026-12-10
 
 > 79차 감사 — `ModConfigParser.TryParseRgba` 스택 버퍼 전환 및 `ModLog.RunCaptured` null 가드 보강. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 538건).
