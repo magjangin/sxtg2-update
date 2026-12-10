@@ -2,6 +2,14 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.11.2] - 2026-12-10
+
+> 52차 감사 — `CustomNoteSkin` 풀 노트 예외 경고 1회 제한 및 `Overlay` 실패 텍스처 해제. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 530건, `bodycheck`, `sigcheck`).
+
+### 안정성 · 리소스 (`Features/CustomNoteSkin.cs`, `Features/Overlay.cs`)
+- `CustomNoteSkin.Apply`의 예외 경고를 `_applyWarned`로 1회 제한해 업데이트 시 풀 노트마다 경고가 반복되는 로그 폭주를 막았습니다.
+- `Overlay` 초기화에서 `_whiteSprite = MakeSprite(tex)`가 null을 반환하면 생성한 `tex`를 즉시 파괴하도록 누수 방어를 추가했습니다.
+
 ## [2.11.1] - 2026-12-10
 
 > 51차 감사 — `Overlay.MakeSprite` `FullRect` 최적화 및 null 방어. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 530건, `bodycheck`, `sigcheck`).
