@@ -335,5 +335,9 @@ public class BmsParserTests
 
         Assert.Null(BmsParser.ParseBmsFile(""));
         Assert.Null(BmsParser.ParseBmsFile(null!));
+
+        var rSingle = BmsParser.Parse(new[] { "#BPM 120\n#00116:01" });
+        Assert.Equal(120f, rSingle.BaseBpm);
+        Assert.Equal(2.0f, rSingle.MaxTime, 3);
     }
 }
