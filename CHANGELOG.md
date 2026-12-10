@@ -2,6 +2,17 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.10.9] - 2026-12-10
+
+> 5차 10회 연속 감사 9회차(49차, 도구·CI·위생·청소). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 530건, `bodycheck`(+ 자체 검사), `dumpdiff --self-test`, `sigcheck`, `docs_sync --check --trx`), 모드 동작 변경 없음. 상세는 [REVIEW_2026-12-10.md](docs/03-development/REVIEW_2026-12-10.md) 49장.
+
+### 도구 (`tools/release.ps1`)
+- 릴리즈 노트 초안은 지금 버전 하나만 남기고 지난 초안을 정리.
+- 태그·`local` 미러 푸시를 `git push -q`로 — 정상 진행 메시지가 PowerShell 5.1에서 오류처럼 빨갛게 보이던 것 제거(실패 메시지·종료 코드 판정은 그대로).
+
+### 청소
+- `tools/**/__pycache__`, `dist\` 지난 노트 초안 삭제(모두 `.gitignore` 대상).
+
 ## [2.10.8] - 2026-12-10
 
 > 5차 10회 연속 감사 8회차(48차, 플레이 보조·오버레이·노트 효과·마라톤). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 530건, `bodycheck`, `sigcheck`, `docs_sync --check --trx`), **실기 미확인**. 상세는 [REVIEW_2026-12-10.md](docs/03-development/REVIEW_2026-12-10.md) 48장.
