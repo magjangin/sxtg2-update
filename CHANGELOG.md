@@ -2,6 +2,13 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.11.3] - 2026-12-10
+
+> 53차 감사 — `LambdaTranslator.FieldRegex` 컴파일·타임아웃·스레드 안전 보강. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 530건, `bodycheck`, `sigcheck`).
+
+### 안정성 · 성능 (`Managers/LambdaTranslator.cs`)
+- `FieldRegex` 캐시 조회에 `lock (cache)`를 추가하고, 정규식에 `RegexOptions.Compiled` 및 1초 매치 타임아웃(`TimeSpan.FromSeconds(1)`)을 적용해 역추적 지연 및 스레드 경합을 방지했습니다.
+
 ## [2.11.2] - 2026-12-10
 
 > 52차 감사 — `CustomNoteSkin` 풀 노트 예외 경고 1회 제한 및 `Overlay` 실패 텍스처 해제. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 530건, `bodycheck`, `sigcheck`).
