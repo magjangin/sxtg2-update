@@ -69,6 +69,7 @@ public static class Overlay
     private static Font? _font;
     private static Sprite? _whiteSprite;
     private static bool _failed;
+    private static int _consecutiveFailures;
     /// <summary>캔버스를 만들었고 아직 살아 있다고 본다(관리 코드 플래그: Rect/Label마다 네이티브 null 비교를 하지 않음).</summary>
     private static bool _ready;
     private const int RecheckFrames = 30;
@@ -106,12 +107,16 @@ public static class Overlay
             }
             _imageIndex = _textIndex = 0;
             Drawn.Clear();
+            _consecutiveFailures = 0;
             return true;
         }
         catch (Exception ex)
         {
-            _failed = true;
-            Melon<Core>.Logger.Error($"[Overlay] 오버레이 캔버스 생성 실패: {ex}");
+            _ready = false;
+            _recheckCountdown = 0;
+            if (++_consecutiveFailures >= 3)
+                _failed = true;
+            Melon<Core>.Logger.Error($"[Overlay] 오버레이 캔버스 생성 실패 ({_consecutiveFailures}/3): {ex}");
             return false;
         }
     }
@@ -151,9 +156,10 @@ public static class Overlay
         Show(it, b, color);
     }
 
-    public static void Label(Box b, string text, Color color, int fontSize, TextAnchor anchor, bool outline)
+    public static void Label(Box b, string? text, Color color, int fontSize, TextAnchor anchor, bool outline)
     {
         if (!_ready || _font is null) return;
+        text ??= "";
         if (_textIndex == Texts.Count)
         {
             var go = NewChild("Label");
