@@ -30,8 +30,10 @@ public static class TrackInfoParser
     private static readonly Regex RegexContractions = new($@"\b([A-Za-z]+)\s*{Q}\s*(re|ve|ll|t|s|d|m)\b(?![:\-]|\s*{Q})", RegexOptions.Compiled | RegexOptions.IgnoreCase);
     private static readonly Regex RegexMultipleSpaces = new(@"[ \t]+", RegexOptions.Compiled);
 
-    // Subtitle / chart author keys are never title or artist.
-    private static readonly string[] IgnoredKeyParts = { "sub", "副", "부제", "谱", "譜", "chart", "채보" };
+    // Subtitle keys are never title, artist or level; chart author keys are never title or artist
+    // ("谱面难度", "채보 난이도"처럼 난이도를 함께 적은 키는 난이도로 먼저 받는다).
+    private static readonly string[] SubtitleKeyParts = { "sub", "副", "부제" };
+    private static readonly string[] ChartAuthorKeyParts = { "谱", "譜", "chart", "채보" };
     // Lyricist / arranger / visual credit keys are skipped unless the key also names the composer ("作词/作曲", "작사·작곡").
     private static readonly string[] OtherCreditParts = { "作词", "作詞", "작사", "lyric", "編曲", "编曲", "편곡", "arrange", "bga", "illust", "イラスト", "jacket" };
     private static readonly string[] ComposerParts = { "作曲", "composer", "작곡" };
@@ -105,15 +107,14 @@ public static class TrackInfoParser
             string key = line.Substring(0, colon).Trim().ToLowerInvariant();
             string value = line.Substring(colon + 1).Trim();
             if (value.Length == 0) continue;
-            if (key.Contains("sub", StringComparison.Ordinal) || key.Contains("副", StringComparison.Ordinal) || key.Contains("부제", StringComparison.Ordinal))
-                continue;
+            if (ContainsAnyOrdinal(key, SubtitleKeyParts)) continue;
             // "谱面难度", "채보 난이도", "Chart Level" 등 난이도 키는 차트 접두사 거부 전에 먼저 허용한다.
             if (Matches(key, LevelKeys, Array.Empty<string>()))
             {
                 if (info.Difficulties.Count == 0) info.Difficulties = ParseLevels(value);
                 continue;
             }
-            if (ContainsAnyOrdinal(key, IgnoredKeyParts)) continue;
+            if (ContainsAnyOrdinal(key, ChartAuthorKeyParts)) continue;
             if (ContainsAnyOrdinal(key, OtherCreditParts) && !ContainsAnyOrdinal(key, ComposerParts)) continue;
 
             if (Matches(key, TitleKeys, TitleExactKeys))

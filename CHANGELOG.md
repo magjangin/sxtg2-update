@@ -2,6 +2,18 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.10.1] - 2026-12-10
+
+> 5차 10회 연속 감사 1회차(41차, `Loaders/` 계층). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 490건, `bodycheck`, `sigcheck`, `docs_sync --check --trx`), **실기 미확인**. 상세는 [REVIEW_2026-12-10.md](docs/03-development/REVIEW_2026-12-10.md) 41장.
+
+### 성능 (`Loaders/PngDecoder.cs`, `Loaders/SxtgBmsConverter.cs`, `Loaders/TrackInfoParser.cs`)
+- `PngDecoder`: 축소될 자켓의 첫 2×2 축소를 해독 루프와 합쳐, 전체 해상도 RGBA 버퍼(`w*h*4`)를 잡지 않고 행 2개 + 절반 크기 결과만 할당 — 4K 자켓 기준 작업 스레드 최대 메모리 33MB → 8MB(LOH 할당·GC 부담 감소). 출력은 예전과 바이트 단위로 같고, 버려지는 홀수 맨 윗줄의 잘못된 팔레트 색인도 예전처럼 `false`(Unity 폴백).
+- `SxtgBmsConverter.Convert`: 마디×채널 출력 머리(`#MMMCC:`)의 `ToString("D3")`/`("D2")` 문자열 할당 제거(숫자 문자 직접 기록).
+- `TrackInfoParser.ParseLines`: 부제 키 중복 검사 제거(`SubtitleKeyParts`/`ChartAuthorKeyParts` 분리, 동작 동일).
+
+### 테스트
+- `PngDecoderTests` +6건(합친 축소 = 전체 해독 후 축소 바이트 대조 5건, 버려지는 줄의 팔레트 색인 오류 1건) (**484건 → 490건**).
+
 ## [2.10.0] - 2026-12-09
 
 > 4차 10회 연속 감사 10회차(40차, 총괄·문서화·인수인계 최신화). 모드 DLL 동작 변경 없음(v2.9.9와 같은 코드, 버전만 올림). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 484건·테스트 빌드 0경고, `bodycheck`, `sigcheck`, `dumpdiff --self-test`, `lambdascan` 빌드, `py_compile`, `docs_sync --check --trx`), **실기 미확인**. 상세는 [REVIEW_2026-12-09.md](docs/03-development/REVIEW_2026-12-09.md) 40장·총괄.
