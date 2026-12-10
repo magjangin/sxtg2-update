@@ -370,7 +370,7 @@ public static class MediaOverrideManager
             // Absolute path: a relative "file://hwa/..." resolves against *_Data and VideoPlayer reports an empty file.
             string url = Path.GetFullPath(album.BgaPath!);
             // Called from Initialize and again after the game's async VideoClip callback; keep an already-loaded URL.
-            if (videoPlayer.source == VideoSource.Url && videoPlayer.url == url)
+            if (videoPlayer.source == VideoSource.Url && string.Equals(videoPlayer.url, url, StringComparison.OrdinalIgnoreCase))
                 return true;
             if (!File.Exists(url))
             {
