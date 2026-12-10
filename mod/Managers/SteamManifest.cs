@@ -1,8 +1,6 @@
 using System;
 using System.IO;
-using System.Text;
 using System.Text.RegularExpressions;
-using System.Threading;
 
 namespace SixtarGateMod.Managers;
 
@@ -46,28 +44,7 @@ public static class SteamManifest
     /// "검증되지 않은 빌드 ?"로 찍혔다. 끝내 못 읽으면 마지막 <see cref="IOException"/>을 그대로 던진다(호출자가 바이너리로 판별).
     /// </summary>
     public static string? ReadText(string? path, int attempts = 3, int retryDelayMs = 50)
-    {
-        if (string.IsNullOrEmpty(path)) return null;
-        if (attempts < 1) attempts = 1;
-        if (retryDelayMs < 0) retryDelayMs = 0;
-        for (int attempt = 1; ; attempt++)
-        {
-            try
-            {
-                using var fs = new FileStream(path!, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-                using var reader = new StreamReader(fs, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
-                return reader.ReadToEnd();
-            }
-            catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
-            {
-                return null;
-            }
-            catch (IOException) when (attempt < attempts)
-            {
-                Thread.Sleep(retryDelayMs);
-            }
-        }
-    }
+        => AtomicFile.ReadAllTextShared(path, attempts, retryDelayMs); // v2.10.4: 모드 캐시 파일 읽기와 같은 구현을 공유
 
     /// <summary>설치된 빌드 ID(숫자만). 없거나 숫자가 아니면 null.</summary>
     public static string? BuildId(string? acfText) => Digits(Field(acfText, "buildid"));

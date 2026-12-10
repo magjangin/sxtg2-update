@@ -12,7 +12,9 @@ public class LambdaNamesTests
     [InlineData("<Show>b__7_12", 12)]
     [InlineData("MoveNext", int.MaxValue)]
     [InlineData("_Show_b__", int.MaxValue)]
-    public void LambdaOrdinal_ReadsSourceOrder(string name, int expected)
+    [InlineData("", int.MaxValue)]
+    [InlineData(null, int.MaxValue)]                // 이름 없는 메서드 정보도 예외 없이 "번호 없음"
+    public void LambdaOrdinal_ReadsSourceOrder(string? name, int expected)
         => Assert.Equal(expected, LambdaNames.LambdaOrdinal(name));
 
     [Theory]
