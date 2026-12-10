@@ -131,6 +131,7 @@ public static class RandomNoteSkin
         InstanceParts.Clear();
         LaneSuffix.Clear();
 
+        _rendererPtr = uiPtr;
         var prefabs = ui.notePackage?.noteObjects;
         if (prefabs == null)
         {
@@ -138,13 +139,17 @@ public static class RandomNoteSkin
             return;
         }
         var names = new List<string>();
-        for (int i = 0; i < prefabs.Count; i++)
+        int prefabCount = prefabs.Count;
+        for (int i = 0; i < prefabCount; i++)
         {
             var prefab = prefabs[i];
             if (prefab == null) continue;
             string name = prefab.name;
             bool effector = false;
-            foreach (var e in Effectors) effector |= name.IndexOf(e, StringComparison.OrdinalIgnoreCase) >= 0;
+            foreach (var e in Effectors)
+            {
+                if (name.IndexOf(e, StringComparison.OrdinalIgnoreCase) >= 0) { effector = true; break; }
+            }
             if (effector) continue;
 
             string suffix = SuffixOf(name);
@@ -153,10 +158,7 @@ public static class RandomNoteSkin
             names.Add(name);
         }
         if (SkinsBySuffix.Count > 0)
-        {
-            _rendererPtr = uiPtr;
             Melon<Core>.Logger.Msg($"{LOG_PREFIX} 노트 프리팹 {names.Count}개: {string.Join(", ", names)}");
-        }
     }
 
     /// <summary>
