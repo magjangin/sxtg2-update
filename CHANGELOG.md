@@ -2,6 +2,14 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.11.26] - 2026-12-10
+
+> 76차 감사 — `SxtgBmsConverter.Lcm` 해상도 상한 조기 종료 최적화 및 단위 테스트 추가. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 533건).
+
+### 성능 · 테스트 (`Loaders/SxtgBmsConverter.cs`, `tests/SixtarGateMod.Tests/SxtgBmsConverterTests.cs`)
+- `SxtgBmsConverter.Lcm`이 `MaxResolution(3072)`에 도달하면 즉시 상한을 반환하고 `Convert` 루프에서 조기 종료하도록 개선했습니다.
+- `SxtgBmsConverterTests.Convert_ClampsHugeLcmResolutionToMaxResolution` 테스트를 추가했습니다.
+
 ## [2.11.25] - 2026-12-10
 
 > 75차 감사 — `TrackInfoParser` 줄 분할·전각 숫자 변환 할당 제거 및 `BmsParser.Parse` 단일 줄 빠른 경로 추가. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 532건).
