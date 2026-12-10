@@ -93,7 +93,7 @@ internal static class OfflineSaveStore
     public static byte[]? Read(string root, string? legacyRoot, string? filename)
     {
         string? path = FindExisting(root, legacyRoot, filename);
-        return path == null ? null : ReadShared(path);
+        return path == null ? null : Loaders.TextDecoder.ReadAllBytesShared(path);
     }
 
     /// <summary>
@@ -180,24 +180,6 @@ internal static class OfflineSaveStore
             if (File.Exists(legacy)) return legacy;
         }
         return null;
-    }
-
-    private static byte[] ReadShared(string path)
-    {
-        // 게임이 같은 파일을 동시에 쓰는 중이어도(다른 모듈의 저장) 읽기가 공유 위반으로 실패하지 않게
-        using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-        long len = fs.Length;
-        if (len <= 0) return Array.Empty<byte>();
-        var buffer = new byte[len];
-        int read = 0;
-        while (read < buffer.Length)
-        {
-            int n = fs.Read(buffer, read, buffer.Length - read);
-            if (n <= 0) break;
-            read += n;
-        }
-        if (read < buffer.Length) Array.Resize(ref buffer, read);
-        return buffer;
     }
 
     /// <summary>
