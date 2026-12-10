@@ -2,6 +2,14 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.11.0] - 2026-12-10
+
+> 5차 10회 연속 감사 10회차(50차, 총괄·인수인계 문서 정리). 모드 DLL 동작은 `v2.10.9`와 같음. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 530건, `bodycheck`, `sigcheck`, `docs_sync --check --trx`). 상세는 [REVIEW_2026-12-10.md](docs/03-development/REVIEW_2026-12-10.md) 50장·총괄.
+
+### 문서
+- `REVIEW_2026-12-10.md` 41~50차 총괄표·다음 실기 확인 목록, `docs/README.md` 링크 범위 마감.
+- `CURRENT_STATUS.md` 41~50차 이력, `HANDOVER_NOTES.md` 실기 검증 현황, `rationale.md` 8항(5차 감사 설계 원칙), `AGENTS.md` 훅 요약(오디오 `ACCURATETIME`·곡 ID 접두어 단일화) 최신화.
+
 ## [2.10.9] - 2026-12-10
 
 > 5차 10회 연속 감사 9회차(49차, 도구·CI·위생·청소). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 530건, `bodycheck`(+ 자체 검사), `dumpdiff --self-test`, `sigcheck`, `docs_sync --check --trx`), 모드 동작 변경 없음. 상세는 [REVIEW_2026-12-10.md](docs/03-development/REVIEW_2026-12-10.md) 49장.
