@@ -273,6 +273,64 @@ public class PngDecoderTests
         Assert.False(PngDecoder.TryDecode(badChunk, 0, out _, out _, out _));
     }
 
+    /// <summary>예전 방식(전체 해독 후 2×2 평균 반복)으로 기대값을 만든다.</summary>
+    private static (int W, int H, byte[] Rgba) ReferenceDownscale(int w, int h, byte[] px, int maxWidth)
+    {
+        while (maxWidth > 0 && (w > maxWidth || h > maxWidth) && w >= 2 && h >= 2)
+        {
+            int nw = w / 2, nh = h / 2;
+            var half = new byte[nw * nh * 4];
+            for (int y = 0; y < nh; y++)
+                for (int x = 0; x < nw; x++)
+                    for (int c = 0; c < 4; c++)
+                    {
+                        int s0 = (y * 2) * w * 4 + x * 8 + c, s1 = s0 + w * 4;
+                        half[(y * nw + x) * 4 + c] = (byte)((px[s0] + px[s0 + 4] + px[s1] + px[s1 + 4] + 2) >> 2);
+                    }
+            (w, h, px) = (nw, nh, half);
+        }
+        return (w, h, px);
+    }
+
+    [Theory]
+    [InlineData(6, 37, 23, 8)]   // RGBA, 홀수 크기, 두 번 축소
+    [InlineData(2, 16, 9, 8)]    // RGB, 홀수 높이
+    [InlineData(0, 33, 40, 16)]  // 회색조, 홀수 너비
+    [InlineData(4, 20, 20, 5)]   // 회색+알파, 두 번 축소
+    [InlineData(6, 64, 3, 32)]   // 높이 3 → 한 번 축소 후 높이 1에서 멈춤
+    public void FusedFirstHalving_MatchesFullDecodeThenDownscale(int colorType, int w, int h, int maxWidth)
+    {
+        int ch = colorType switch { 0 => 1, 2 => 3, 4 => 2, _ => 4 };
+        var rng = new Random(w * 131 + h * 7 + colorType);
+        var raw = new List<byte>();
+        for (int y = 0; y < h; y++)
+        {
+            raw.Add((byte)rng.Next(5)); // 필터 0~4 섞기
+            var row = new byte[w * ch];
+            rng.NextBytes(row);
+            raw.AddRange(row);
+        }
+        byte[] png = Png(w, h, colorType, raw.ToArray());
+
+        Assert.True(PngDecoder.TryDecode(png, 0, out int fw, out int fh, out var full));
+        Assert.Equal((w, h), (fw, fh));
+        var expected = ReferenceDownscale(fw, fh, full, maxWidth);
+
+        Assert.True(PngDecoder.TryDecode(png, maxWidth, out int dw, out int dh, out var got));
+        Assert.Equal((expected.W, expected.H), (dw, dh));
+        Assert.Equal(expected.Rgba, got);
+    }
+
+    [Fact]
+    public void FusedFirstHalving_BadPaletteIndexInDroppedTopRow_StillFails()
+    {
+        // 높이 3: 맨 윗줄은 축소 때 버려지지만, 잘못된 팔레트 색인 판정은 예전처럼 false
+        var plte = new byte[] { 1, 2, 3, 4, 5, 6 };
+        var raw = new byte[] { 0, 5, 0, /* y0: 색인 5(범위 밖) */ 0, 1, 1, /* y1 */ 0, 0, 1 /* y2 */ };
+        Assert.False(PngDecoder.TryDecode(Png(2, 3, 3, raw, plte: plte), 1, out _, out _, out _));
+        Assert.False(PngDecoder.TryDecode(Png(2, 3, 3, raw, plte: plte), 0, out _, out _, out _));
+    }
+
     [Fact]
     public void Downscale_OddDimensionsAndHeightOne_StopCleanly()
     {
