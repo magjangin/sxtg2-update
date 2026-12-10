@@ -37,6 +37,8 @@ public static class PngDecoder
         byte[]? palette = null, paletteAlpha = null;
         int firstIdatOff = -1, firstIdatLen = 0;
         MemoryStream? multiIdat = null;
+        try
+        {
 
         const int ChunkIhdr = 0x49484452; // "IHDR"
         const int ChunkPlte = 0x504C5445; // "PLTE"
@@ -127,6 +129,7 @@ public static class PngDecoder
         using Stream idatStream = multiIdat != null
             ? multiIdat
             : new MemoryStream(file, firstIdatOff, firstIdatLen, writable: false);
+        multiIdat = null;
         idatStream.Position = 0;
         try
         {
@@ -217,6 +220,11 @@ public static class PngDecoder
         height = h;
         rgba = pixels;
         return true;
+        }
+        finally
+        {
+            multiIdat?.Dispose();
+        }
     }
 
     private static void AverageRowPair(byte[] row0, byte[] row1, byte[] dst, int d, int halfWidth)
