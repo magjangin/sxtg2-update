@@ -17,7 +17,7 @@
 
 ```text
 module.Stop(channel)                                    이전 스트림 정리
-RuntimeManager.CoreSystem.createStream(path, CREATESTREAM | (프리뷰 ? LOOP_NORMAL : LOOP_OFF))
+RuntimeManager.CoreSystem.createStream(path, CREATESTREAM | (프리뷰 ? LOOP_NORMAL : LOOP_OFF) | (본곡 .mp3/.mp2 ? ACCURATETIME : 0))
 core.playSound(sound, masterGroup, paused: true)
 channel.setVolume(module.GetVolume(ch) * CurrectionVolume(동적 getter))
 position(곡 길이 비율) > 0 이면 setPosition(AudioMath.StartMs: 길이 × position, 끝 1ms 앞까지)
@@ -30,6 +30,7 @@ return false
 
 - `position`은 초가 아니라 곡 길이에 대한 비율입니다. 원본도 `EventDescription.getLength × position`을 `setTimelinePosition`에 넣습니다(2026-12-06 역어셈블 확인).
 - **프리뷰는 반복합니다(v2.6.4, 실기 미확인).** 곡 선택 `SoundController`는 `Play` 한 번 뒤 위치를 보지 않고 FMOD 이벤트에 재생을 맡깁니다. 전에는 프리뷰도 `LOOP_OFF`라 `demo.*`(보통 15~30초)가 끝나면 곡을 다시 고를 때까지 무음이었습니다. 본곡(`Game` 채널)은 곡 길이·종료 판정(`GetStreamLength`) 때문에 반복하지 않습니다.
+- **MP3 본곡은 `ACCURATETIME`으로 엽니다(v2.10.7, 실기 미확인).** MPEG 음원은 이 모드 없이 열면 길이(`Sound.getLength`)와 위치 이동(`Channel.setPosition`)이 비트레이트로 추정한 값이라, 가변 비트레이트(VBR) 파일은 곡 끝 판정(`max(노트 끝 + 3초, 스트림 길이)`)이 늦거나 빨라지고 일시정지 뒤 `Resume(time)`·시작 위치가 채보와 어긋날 수 있습니다. 열 때 파일을 한 번 훑는 비용이 있어 본곡(반복하지 않는 스트림, 로딩 화면)에만 켜고, 곡 선택 프리뷰에는 켜지 않습니다. 판정은 `AudioMath.NeedsAccurateTime`(단위 테스트). `DebugLog=1`이면 재생 로그에 `, 정확 시간`이 붙습니다.
 
 ## 같이 구동하는 함수
 

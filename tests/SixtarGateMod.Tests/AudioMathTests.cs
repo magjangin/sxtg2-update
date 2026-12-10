@@ -23,6 +23,22 @@ public class AudioMathTests
         Assert.Equal(expectedPreview, isPreview);
     }
 
+    // v2.10.7: VBR MP3 본곡은 FMOD ACCURATETIME으로 열어 곡 길이·재개 위치를 정확히(프리뷰·비MPEG는 열기 비용 없이).
+    [Theory]
+    [InlineData(@"C:\hwa\song\bgm.mp3", false, true)]
+    [InlineData(@"C:\hwa\song\BGM.MP3", false, true)]
+    [InlineData(@"C:\hwa\song\bgm.mp2", false, true)]
+    [InlineData(@"C:\hwa\song\preview.mp3", true, false)]
+    [InlineData(@"C:\hwa\song\bgm.ogg", false, false)]
+    [InlineData(@"C:\hwa\song\bgm.wav", false, false)]
+    [InlineData(@"C:\hwa\song.mp3\bgm.flac", false, false)]
+    [InlineData("", false, false)]
+    [InlineData(null, false, false)]
+    public void NeedsAccurateTime_OnlyForNonLoopingMpegStreams(string? path, bool loop, bool expected)
+    {
+        Assert.Equal(expected, AudioMath.NeedsAccurateTime(path, loop));
+    }
+
     [Fact]
     public void SelectAudioPath_PrefersPreviewThenFallsBackToBgm()
     {

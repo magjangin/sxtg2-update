@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using SixtarGateMod.Models;
 
 namespace SixtarGateMod.Managers;
@@ -32,6 +33,20 @@ public static class AudioMath
         trackId = candidate;
         isPreview = hasPreview;
         return true;
+    }
+
+    /// <summary>
+    /// 스트림을 FMOD <c>ACCURATETIME</c>으로 열어야 하는가(v2.10.7). MPEG 음원(<c>.mp3</c>/<c>.mp2</c>)은 이 모드 없이 열면
+    /// 길이(<c>Sound.getLength</c>)와 위치 이동(<c>Channel.setPosition</c>)이 첫 프레임 비트레이트로 추정한 값이라, 가변
+    /// 비트레이트(VBR) 파일은 곡 끝 판정(<c>max(노트 끝 + 3초, 스트림 길이)</c>)이 늦거나 빨라지고, 일시정지 뒤
+    /// <c>Resume(time)</c>·시작 위치 이동이 채보와 어긋난다. 이 모드는 열 때 파일을 한 번 훑어 비용이 들므로 본곡(반복하지
+    /// 않는 스트림)에만 켜고, 곡 선택에서 자주 바뀌는 반복 프리뷰에는 켜지 않는다. WAV·OGG·FLAC은 길이가 정확해 필요 없다.
+    /// </summary>
+    public static bool NeedsAccurateTime(string? filePath, bool loop)
+    {
+        if (loop || string.IsNullOrEmpty(filePath)) return false;
+        string ext = Path.GetExtension(filePath);
+        return ext.Equals(".mp3", StringComparison.OrdinalIgnoreCase) || ext.Equals(".mp2", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>프리뷰 여부와 앨범 보유 파일에 따라 재생할 음원 경로를 고른다(프리뷰 없으면 본곡 BGM 폴백).</summary>

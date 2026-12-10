@@ -47,7 +47,7 @@ public static class CustomTrackManager
             }
 
             Melon<Core>.Logger.Msg($"{LOG_PREFIX} 'hwa' 폴더에서 커스텀 곡 검색 시작 (작업 스레드)");
-            _scan = System.Threading.Tasks.Task.Run(() => ModLog.RunCaptured(ScanHwaFolder));
+            _scan = System.Threading.Tasks.Task.Run(() => ModLog.RunCaptured(() => { ScanHwaFolder(); }));
         }
         catch (Exception ex)
         {
@@ -110,7 +110,13 @@ public static class CustomTrackManager
         _chart = null;
         _chartPath = null;
         MediaOverrideManager.ClearFailed();
-        ScanHwaFolder();
+        // 하위 폴더 열거가 실패하면(옮기는 중·권한) 이전 목록을 그대로 두고 지문도 그대로라 1초 뒤 다시 본다. 전에는 이때도
+        // "변경 감지 → 다시 스캔 (N곡)"을 옛 곡 수로 남기고 true를 돌려 CUSTOM 목록을 쓸데없이 다시 만들었다(v2.10.7).
+        if (!ScanHwaFolder())
+        {
+            Core.DebugLog($"{LOG_PREFIX} 'hwa' 폴더 변경 감지했으나 하위 폴더 열거 실패 — 이전 목록 유지(다음 확인 때 다시)");
+            return false;
+        }
         Melon<Core>.Logger.Msg($"{LOG_PREFIX} 'hwa' 폴더 변경 감지 → 커스텀 곡 다시 스캔 ({Albums.Count}곡, 바뀌지 않은 폴더 {_reusedLastScan}곡은 다시 읽지 않음)");
         return true;
     }
@@ -144,11 +150,12 @@ public static class CustomTrackManager
     private static int _reusedLastScan;
 
     // 작업 스레드에서도 돈다: 스캔 규칙은 순수 모듈 HwaScan(단위 테스트, v2.8.5), 여기서는 결과를 원자적으로 교체하고 요약만 남긴다.
-    private static void ScanHwaFolder()
+    /// <returns>목록을 새 스캔 결과로 바꿨으면 true, 하위 폴더 열거 실패로 이전 목록을 유지했으면 false.</returns>
+    private static bool ScanHwaFolder()
     {
         var sw = System.Diagnostics.Stopwatch.StartNew();
         var result = HwaScan.Scan(HwaFolderPath, _folderCache);
-        if (result == null) return; // 하위 폴더 열거 실패: 이전 목록 유지(다음 확인 때 다시)
+        if (result == null) return false; // 하위 폴더 열거 실패: 이전 목록 유지(다음 확인 때 다시)
 
         Albums.Clear();
         Albums.AddRange(result.Albums);
@@ -157,9 +164,10 @@ public static class CustomTrackManager
         _reusedLastScan = result.Reused;
         _lastHwaStamp = result.Stamp;
         _folderCache = result.Cache;
-        if (!Directory.Exists(HwaFolderPath)) return;
+        if (!Directory.Exists(HwaFolderPath)) return true;
         ModLog.Msg($"{LOG_PREFIX} 검색 완료: 커스텀 곡 {result.Albums.Count}곡 발견 ({sw.Elapsed.TotalMilliseconds:F0}ms" +
                    (result.Reused > 0 ? $", {result.Reused}곡은 바뀌지 않아 재사용)" : ")"));
+        return true;
     }
 
     private static string? _chartPath, _chart;
