@@ -45,6 +45,8 @@ public class NoteCoverMathTests
     [InlineData(60f, 100f, 0f)]           // zero fade length -> no 0/0 NaN
     [InlineData(60f, 100f, -5f)]          // negative fade length
     [InlineData(60f, 100f, float.NaN)]    // NaN fade length
+    [InlineData(float.PositiveInfinity, 100f, 20f)]
+    [InlineData(float.NegativeInfinity, 100f, 20f)]
     public void NonFiniteOrDegenerateInputs_NeverReturnNaN(float head, float fullRange, float fadeLength)
     {
         float actual = NoteCoverMath.ComputeAlpha(head, fullRange, 0f, 0f, true, 60f, fadeLength, true, 40f, fadeLength);
