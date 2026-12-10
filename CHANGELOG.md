@@ -2,6 +2,15 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.11.23] - 2026-12-10
+
+> 73차 감사 — `RandomNoteSkin.EnsureCatalog` 실패 시 매 노트 재시도·경고 스팸 방지 및 루프 인터롭 최적화. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 532건).
+
+### 안정성 · 성능 (`Features/RandomNoteSkin.cs`)
+- `EnsureCatalog`에서 `notePackage.noteObjects`가 비어 있거나 스킨이 0개일 때도 `_rendererPtr = uiPtr`을 기록해, 이후 매 노트 스폰마다 카탈로그 구성과 경고 로그가 반복되지 않도록 수정했습니다.
+- `prefabs.Count`를 루프 밖으로 캐시하고 이펙터 이름 검사에 조기 `break`를 추가했습니다.
+- `NoteCoverMathTests`에 `PositiveInfinity`/`NegativeInfinity` 경계 케이스 2건을 추가했습니다.
+
 ## [2.11.22] - 2026-12-10
 
 > 72차 감사 — `KeyLabel` 빈 선행 바인딩 폴백·스택 버퍼 정규화 및 `KeyViewer` 배열 경계 가드 보강. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 530건).
