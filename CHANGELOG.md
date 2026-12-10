@@ -2,6 +2,15 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.11.8] - 2026-12-10
+
+> 58차 감사 — `HwaStamp.Compute`·`CustomTrackManager.LoadChartText`·`HwaScan.TrackIdFor` I/O·null 방어 보강. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 530건, `bodycheck`, `sigcheck`).
+
+### 안정성 (`Managers/HwaStamp.cs`, `Managers/CustomTrackManager.cs`, `Managers/HwaScan.cs`)
+- `HwaStamp.Compute`의 `SortedSubDirs(root)` 호출에 `IOException`·`UnauthorizedAccessException` 가드를 추가해 루트 열거 실패 시에도 0을 안전하게 반환하도록 했습니다.
+- `CustomTrackManager.LoadChartText`에서 스캔 후 삭제된 차트 파일(`!fi.Exists`)에 대해 경고 로그와 함께 빈 문자열을 반환하도록 방어했습니다.
+- `HwaScan.TrackIdFor`의 `folderName` 매개변수에 null-안전 처리를 추가했습니다.
+
 ## [2.11.7] - 2026-12-10
 
 > 57차 감사 — `AudioMath.ClampVolume` 도입 및 `CustomAudioManager` 스트림 등록 순서 보강. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 530건, `bodycheck`, `sigcheck`).
