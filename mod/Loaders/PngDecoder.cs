@@ -11,7 +11,8 @@ namespace SixtarGateMod.Loaders;
 /// Supports non-interlaced PNGs of color type 0/2/3/4/6 (gray, RGB, palette (+tRNS), gray+alpha, RGBA) at 8 bits,
 /// plus 16 bits for 0/2/4/6 (high byte kept) and 1/2/4 bits for gray and palette (v2.6.3: these used to fall back to
 /// LoadImage on the main thread, a 50-100 ms hitch per jacket).
-/// Output is RGBA32 with rows bottom-up (Unity texture origin), optionally box-downscaled to maxWidth.
+/// Output is RGBA32 with rows bottom-up (Unity texture origin), optionally box-downscaled to maxWidth
+/// (the first halving is fused into decoding, so a downscaled image never holds a full-size RGBA buffer, v2.10.1).
 /// Anything else (interlaced, gray/RGB tRNS color key) returns false and the caller falls back to LoadImage.
 /// </summary>
 public static class PngDecoder
@@ -113,7 +114,15 @@ public static class PngDecoder
         var rowBuf = new byte[stride + 1];
         var cur = new byte[stride];
         var prev = new byte[stride];
-        var pixels = new byte[(int)pixLenLong];
+
+        // 첫 2×2 축소를 해독과 합친다(v2.10.1): 축소될 그림은 전체 해상도 RGBA(w*h*4)를 통째로 잡지 않고, 행 2개(w*4 ×2)와
+        // 절반 크기 결과만 잡는다. 4K 자켓(3840×2160) 기준 최대 메모리 33MB → 8MB, 작업 스레드의 대형 객체 힙(LOH) 할당·GC 부담 감소.
+        // 출력은 예전(전체 해독 후 축소)과 바이트 단위로 같다: 아래→위 순서의 행 2j, 2j+1을 같은 식으로 평균한다.
+        bool fuseHalf = maxWidth > 0 && (w > maxWidth || h > maxWidth) && w >= 2 && h >= 2;
+        int halfW = w / 2, halfH = h / 2;
+        var pixels = fuseHalf ? new byte[halfW * halfH * 4] : new byte[(int)pixLenLong];
+        byte[]? rowOdd = fuseHalf ? new byte[w * 4] : null;
+        byte[]? rowEven = fuseHalf ? new byte[w * 4] : null;
 
         using Stream idatStream = multiIdat != null
             ? multiIdat
@@ -159,48 +168,24 @@ public static class PngDecoder
                         break;
                 }
 
-                // Expand to RGBA, writing rows bottom-up.
-                int o = (h - 1 - y) * w * 4;
-                if (bitDepth != 8)
+                // Expand to RGBA, writing rows bottom-up. 축소를 합칠 때는 행 버퍼에 펴고 짝(아래→위 2j+1, 2j)이 차면 평균한다.
+                int r = h - 1 - y;
+                byte[] dst;
+                int o;
+                if (!fuseHalf)
                 {
-                    if (!ExpandRow(cur, pixels, o, w, colorType, bitDepth, palette, paletteAlpha)) return false;
+                    dst = pixels;
+                    o = r * w * 4;
                 }
-                else switch (colorType)
+                else
                 {
-                    case 6:
-                        // 가장 흔한 RGBA(8-bit): 픽셀당 호출 대신 행 단위로 한 번 복사한다.
-                        Buffer.BlockCopy(cur, 0, pixels, o, w * 4);
-                        break;
-                    case 2:
-                        for (int x = 0, s = 0; x < w; x++, o += 4, s += 3)
-                        {
-                            pixels[o] = cur[s]; pixels[o + 1] = cur[s + 1]; pixels[o + 2] = cur[s + 2]; pixels[o + 3] = 255;
-                        }
-                        break;
-                    case 0:
-                        for (int x = 0; x < w; x++, o += 4)
-                        {
-                            pixels[o] = pixels[o + 1] = pixels[o + 2] = cur[x]; pixels[o + 3] = 255;
-                        }
-                        break;
-                    case 3:
-                        int maxIdx = palette!.Length / 3;
-                        for (int x = 0; x < w; x++, o += 4)
-                        {
-                            int idx = cur[x];
-                            if (idx >= maxIdx) return false;
-                            int p = idx * 3;
-                            pixels[o] = palette[p]; pixels[o + 1] = palette[p + 1]; pixels[o + 2] = palette[p + 2];
-                            pixels[o + 3] = paletteAlpha != null && idx < paletteAlpha.Length ? paletteAlpha[idx] : (byte)255;
-                        }
-                        break;
-                    case 4:
-                        for (int x = 0, s = 0; x < w; x++, o += 4, s += 2)
-                        {
-                            pixels[o] = pixels[o + 1] = pixels[o + 2] = cur[s]; pixels[o + 3] = cur[s + 1];
-                        }
-                        break;
+                    // 높이가 홀수면 맨 윗줄(r = h-1)은 예전처럼 버려지지만, 잘못된 팔레트 색인 판정은 같게 하려고 펴기는 한다.
+                    dst = (r & 1) == 1 && r < halfH * 2 ? rowOdd! : rowEven!;
+                    o = 0;
                 }
+                if (!ExpandRowRgba(cur, dst, o, w, colorType, bitDepth, palette, paletteAlpha)) return false;
+                if (fuseHalf && (r & 1) == 0 && r < halfH * 2)
+                    AverageRowPair(rowEven!, rowOdd!, pixels, (r >> 1) * halfW * 4, halfW);
                 (prev, cur) = (cur, prev);
             }
         }
@@ -208,26 +193,21 @@ public static class PngDecoder
         {
             return false;
         }
+        if (fuseHalf)
+        {
+            w = halfW;
+            h = halfH;
+        }
 
         // Halve with a 2x2 box filter until it fits; the largest on-screen jacket is far smaller than 1080p sources.
+        // 첫 단계는 위에서 해독과 함께 했고, 그래도 크면 여기서 마저 줄인다.
         while (maxWidth > 0 && (w > maxWidth || h > maxWidth) && w >= 2 && h >= 2)
         {
             int nw = w / 2, nh = h / 2;
             var half = new byte[nw * nh * 4];
             int rowBytes = w * 4;
-            int d = 0;
             for (int y = 0; y < nh; y++)
-            {
-                int s0 = (y * 2) * rowBytes;
-                int s1 = s0 + rowBytes;
-                for (int x = 0; x < nw; x++, s0 += 8, s1 += 8, d += 4)
-                {
-                    half[d]     = (byte)((pixels[s0]     + pixels[s0 + 4] + pixels[s1]     + pixels[s1 + 4] + 2) >> 2);
-                    half[d + 1] = (byte)((pixels[s0 + 1] + pixels[s0 + 5] + pixels[s1 + 1] + pixels[s1 + 5] + 2) >> 2);
-                    half[d + 2] = (byte)((pixels[s0 + 2] + pixels[s0 + 6] + pixels[s1 + 2] + pixels[s1 + 6] + 2) >> 2);
-                    half[d + 3] = (byte)((pixels[s0 + 3] + pixels[s0 + 7] + pixels[s1 + 3] + pixels[s1 + 7] + 2) >> 2);
-                }
-            }
+                AverageRowPair(pixels, (y * 2) * rowBytes, pixels, (y * 2 + 1) * rowBytes, half, y * nw * 4, nw);
             pixels = half;
             w = nw;
             h = nh;
@@ -237,6 +217,64 @@ public static class PngDecoder
         height = h;
         rgba = pixels;
         return true;
+    }
+
+    private static void AverageRowPair(byte[] row0, byte[] row1, byte[] dst, int d, int halfWidth)
+        => AverageRowPair(row0, 0, row1, 0, dst, d, halfWidth);
+
+    /// <summary>RGBA 두 행(s0, s1)을 2×2 상자 평균(반올림)으로 반 폭 한 행에 쓴다.</summary>
+    private static void AverageRowPair(byte[] a, int s0, byte[] b, int s1, byte[] dst, int d, int halfWidth)
+    {
+        for (int x = 0; x < halfWidth; x++, s0 += 8, s1 += 8, d += 4)
+        {
+            dst[d]     = (byte)((a[s0]     + a[s0 + 4] + b[s1]     + b[s1 + 4] + 2) >> 2);
+            dst[d + 1] = (byte)((a[s0 + 1] + a[s0 + 5] + b[s1 + 1] + b[s1 + 5] + 2) >> 2);
+            dst[d + 2] = (byte)((a[s0 + 2] + a[s0 + 6] + b[s1 + 2] + b[s1 + 6] + 2) >> 2);
+            dst[d + 3] = (byte)((a[s0 + 3] + a[s0 + 7] + b[s1 + 3] + b[s1 + 7] + 2) >> 2);
+        }
+    }
+
+    /// <summary>필터를 푼 한 행을 RGBA로 펴서 <paramref name="pixels"/>의 <paramref name="o"/>부터 쓴다. 잘못된 팔레트 색인이면 false.</summary>
+    private static bool ExpandRowRgba(byte[] cur, byte[] pixels, int o, int w, int colorType, int bitDepth, byte[]? palette, byte[]? paletteAlpha)
+    {
+        if (bitDepth != 8)
+            return ExpandRow(cur, pixels, o, w, colorType, bitDepth, palette, paletteAlpha);
+        switch (colorType)
+        {
+            case 6:
+                // 가장 흔한 RGBA(8-bit): 픽셀당 호출 대신 행 단위로 한 번 복사한다.
+                Buffer.BlockCopy(cur, 0, pixels, o, w * 4);
+                return true;
+            case 2:
+                for (int x = 0, s = 0; x < w; x++, o += 4, s += 3)
+                {
+                    pixels[o] = cur[s]; pixels[o + 1] = cur[s + 1]; pixels[o + 2] = cur[s + 2]; pixels[o + 3] = 255;
+                }
+                return true;
+            case 0:
+                for (int x = 0; x < w; x++, o += 4)
+                {
+                    pixels[o] = pixels[o + 1] = pixels[o + 2] = cur[x]; pixels[o + 3] = 255;
+                }
+                return true;
+            case 3:
+                int maxIdx = palette!.Length / 3;
+                for (int x = 0; x < w; x++, o += 4)
+                {
+                    int idx = cur[x];
+                    if (idx >= maxIdx) return false;
+                    int p = idx * 3;
+                    pixels[o] = palette[p]; pixels[o + 1] = palette[p + 1]; pixels[o + 2] = palette[p + 2];
+                    pixels[o + 3] = paletteAlpha != null && idx < paletteAlpha.Length ? paletteAlpha[idx] : (byte)255;
+                }
+                return true;
+            default: // 4
+                for (int x = 0, s = 0; x < w; x++, o += 4, s += 2)
+                {
+                    pixels[o] = pixels[o + 1] = pixels[o + 2] = cur[s]; pixels[o + 3] = cur[s + 1];
+                }
+                return true;
+        }
     }
 
     private static bool IsSupportedDepth(int colorType, int bitDepth) => colorType switch
