@@ -2,6 +2,14 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.11.6] - 2026-12-10
+
+> 56차 감사 — `TrackInfoParser` 정규식 타임아웃 가드 및 `PngDecoder` `multiIdat` 스트림 해제 보강. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 530건, `bodycheck`, `sigcheck`).
+
+### 안정성 · 리소스 (`Loaders/TrackInfoParser.cs`, `Loaders/PngDecoder.cs`)
+- `TrackInfoParser`의 메타데이터 정규화 정규식 5종에 1초 매치 타임아웃(`TimeSpan.FromSeconds(1)`)을 추가하고 `RegexMatchTimeoutException` 시 원문 트림으로 폴백하도록 보강해 비정상 입력으로 인한 역추적 지연을 방지했습니다.
+- `PngDecoder.TryDecode`에서 다중 `IDAT` 청크용 `MemoryStream`이 조기 반환(`return false`) 경로에서 누수되지 않도록 `try/finally`로 해제를 보장했습니다.
+
 ## [2.11.5] - 2026-12-10
 
 > 55차 감사 — `SxtgBmsConverter` 3자리 `#WAV` 헤더 판별·줄 순회 헬퍼 통합. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 530건, `bodycheck`, `sigcheck`).
