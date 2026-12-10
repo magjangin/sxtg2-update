@@ -57,7 +57,12 @@ public static class HwaStamp
         // 호출자가 "안 바뀜"(이전 지문)으로 보는 바람에, 게임 실행 중 hwa 폴더를 지우거나 옮기면 사라진 곡이 목록에 계속 남았다(v2.10.2).
         if (!Directory.Exists(hwaFolder)) return 0;
         var root = new DirectoryInfo(hwaFolder);
-        var dirs = SortedSubDirs(root);
+        DirectoryInfo[] dirs;
+        try { dirs = SortedSubDirs(root); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return 0;
+        }
         long rootFold;
         try { rootFold = FoldFiles(root.EnumerateFiles()); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
