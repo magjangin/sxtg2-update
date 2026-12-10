@@ -216,5 +216,7 @@ public class ModConfigParserTests
         Assert.Equal(0, kept);
         Assert.Empty(ModConfigParser.ResetChallengeLines(null!, null!, out bool changed));
         Assert.False(changed);
+        Assert.False(ModConfigParser.TryParseRgba("NaN, 0, 0", out _));
+        Assert.False(ModConfigParser.TryParseRgba("1, Infinity, 0, 1", out _));
     }
 }
