@@ -50,14 +50,11 @@ public static class KeyLabel
         ["leftbutton"] = "LMB", ["rightbutton"] = "RMB", ["middlebutton"] = "MMB",
     };
 
-    /// <summary>표시 문자열(여러 바인딩이면 " | "로 이어진 것)에서 첫 바인딩의 짧은 이름. 비면 "-".</summary>
+    /// <summary>표시 문자열(여러 바인딩이면 " | "로 이어진 것)에서 첫 비어 있지 않은 바인딩의 짧은 이름. 비면 "-".</summary>
     public static string Shorten(string? display)
     {
         if (string.IsNullOrWhiteSpace(display)) return "-";
-        string s = display!;
-        int bar = s.IndexOf(" | ", StringComparison.Ordinal);
-        if (bar >= 0) s = s.Substring(0, bar);
-        s = s.Trim();
+        string s = FirstNonEmptyBinding(display!);
         if (s.Length == 0) return "-";
 
         string key = Compact(s);
@@ -87,8 +84,30 @@ public static class KeyLabel
         ["plus"] = "+", ["add"] = "+", ["period"] = ".", ["decimal"] = ".", ["equals"] = "=",
     };
 
+    private static string FirstNonEmptyBinding(string display)
+    {
+        int start = 0;
+        while (start <= display.Length)
+        {
+            int bar = display.IndexOf(" | ", start, StringComparison.Ordinal);
+            string part = (bar >= 0 ? display.Substring(start, bar - start) : display.Substring(start)).Trim();
+            if (part.Length > 0) return part;
+            if (bar < 0) break;
+            start = bar + 3;
+        }
+        return "";
+    }
+
     private static string Compact(string s)
     {
+        if (s.Length <= 64)
+        {
+            Span<char> buf = stackalloc char[s.Length];
+            int n = 0;
+            foreach (char c in s)
+                if (!char.IsWhiteSpace(c)) buf[n++] = char.ToLowerInvariant(c);
+            return new string(buf.Slice(0, n));
+        }
         var sb = new StringBuilder(s.Length);
         foreach (char c in s)
             if (!char.IsWhiteSpace(c)) sb.Append(char.ToLowerInvariant(c));
