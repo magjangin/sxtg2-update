@@ -9,8 +9,11 @@ namespace SixtarGateMod.Features;
 /// <summary>Client-side full track &amp; DLC unlock overrides.</summary>
 public static class Unlock
 {
-    // GetItems Postfix 예외가 아이템 목록 구성으로 새지 않게(v2.7.5).
-    private static bool _hookErrorLogged;
+    // GetItems Postfix 예외가 아이템 목록 구성으로 새지 않게(v2.7.5). 훅마다 따로 한 번씩 알린다(v2.10.6): 전에는 세 훅이
+    // 한 플래그를 같이 써서, 업데이트로 둘 이상이 깨지면 먼저 실패한 것만 로그에 남고 나머지는 조용히 묻혔다.
+    private static bool _getItemsErrorLogged;
+    private static bool _hideTracksErrorLogged;
+    private static bool _steamCheckErrorLogged;
 
     /// <summary>Shared prefix body: report "owned / unlocked" and skip the original check (also OfflineBypass's ItemHelper).</summary>
     internal static bool Unlocked(ref bool result)
@@ -48,7 +51,7 @@ public static class Unlock
                         data.IsOwned = true;
                 }
             }
-            catch (Exception ex) { Core.WarnOnce(ref _hookErrorLogged, "[Unlock] 아이템 소유 보정 실패(게임 목록대로)", ex); }
+            catch (Exception ex) { Core.WarnOnce(ref _getItemsErrorLogged, "[Unlock] 아이템 소유 보정 실패(게임 목록대로)", ex); }
         }
     }
 
@@ -67,7 +70,7 @@ public static class Unlock
             catch (Exception ex)
             {
                 // 업데이트로 HideTracks를 못 비우면 게임 원래 숨김 판정대로(숨김 곡만 가려지고 나머지는 정상, v2.8.1).
-                Core.WarnOnce(ref _hookErrorLogged, "[Unlock] 숨김 곡 목록 비우기 실패(게임 숨김 판정대로)", ex);
+                Core.WarnOnce(ref _hideTracksErrorLogged, "[Unlock] 숨김 곡 목록 비우기 실패(게임 숨김 판정대로)", ex);
                 return true;
             }
         }
@@ -89,7 +92,7 @@ public static class Unlock
             {
                 // 여기서만은 원본으로 넘기지 않는다: 원본은 Steam이 준비되지 않으면 게임을 끈다(RequestApplicationQuit).
                 // Steam 상태를 못 읽으면 "소유 안 함"으로 답해 게임은 계속 돈다(v2.8.1).
-                Core.WarnOnce(ref _hookErrorLogged, "[Unlock] Steam 상태 확인 실패(콘텐츠 미소유로 답함, 게임 종료 방지)", ex);
+                Core.WarnOnce(ref _steamCheckErrorLogged, "[Unlock] Steam 상태 확인 실패(콘텐츠 미소유로 답함, 게임 종료 방지)", ex);
                 __result = false;
                 return false;
             }

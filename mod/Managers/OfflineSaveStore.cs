@@ -138,20 +138,33 @@ internal static class OfflineSaveStore
         }
     }
 
-    /// <summary>두 위치 모두에서 지운다(옛 위치에 남은 파일이 다시 읽히지 않게). 하나라도 지웠으면 true.</summary>
+    /// <summary>
+    /// 두 위치 모두에서 지운다(옛 위치에 남은 파일이 다시 읽히지 않게). 하나라도 지웠으면 true.
+    /// <para>
+    /// v2.10.6: 일시적 잠금은 <see cref="AtomicFile.DeleteWithRetry"/>로 다시 시도하고, 한 위치가 끝내 실패해도 나머지 위치는
+    /// 마저 지운 뒤 첫 예외를 던진다. 전에는 새 위치 삭제가 예외로 끝나면 옛 위치(<c>{게임}\OfflineSave\</c>)를 건드리지 않아,
+    /// 새 위치 파일이 나중에 지워져도 옛 위치의 지난 세이브가 보조 읽기로 되살아날 수 있었다.
+    /// </para>
+    /// </summary>
     public static bool Delete(string root, string? legacyRoot, string? filename)
     {
         string? name = SanitizeName(filename);
         if (name == null) return false;
         bool deleted = false;
+        Exception? first = null;
         foreach (string? dir in new[] { root, legacyRoot })
         {
             if (string.IsNullOrEmpty(dir)) continue;
-            string path = Path.Combine(dir, name);
-            if (!File.Exists(path)) continue;
-            File.Delete(path);
-            deleted = true;
+            try
+            {
+                if (AtomicFile.DeleteWithRetry(Path.Combine(dir, name))) deleted = true;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                first ??= ex;
+            }
         }
+        if (first != null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(first).Throw();
         return deleted;
     }
 
