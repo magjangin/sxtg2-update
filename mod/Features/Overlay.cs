@@ -267,6 +267,7 @@ public static class Overlay
             tex.Apply();
             tex.hideFlags = HideFlags.DontUnloadUnusedAsset;
             _whiteSprite = MakeSprite(tex);
+            if (_whiteSprite == null) UnityEngine.Object.Destroy(tex);
         }
 
         _font = ResolveFont();
