@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Reflection;
 using HarmonyLib;
@@ -118,17 +119,20 @@ public static class CustomAudioManager
                 ch.setPosition(startMs, TIMEUNIT.MS);
             if (loop)
                 ch.setLoopCount(-1);
-            Streams[channel] = new LocalStream { Sound = sound, Channel = ch, LengthSeconds = lengthMs / 1000f, LengthMs = lengthMs };
             ch.setPaused(false);
+            Streams[channel] = new LocalStream { Sound = sound, Channel = ch, LengthSeconds = lengthMs / 1000f, LengthMs = lengthMs };
         }
         catch
         {
+            Streams.Remove(channel);
             // 재생 실패 뒤 정리: 핸들이 이미 무효일 수 있어 결과는 무시하고 원래 예외를 다시 던진다.
             try { ch.stop(); } catch (Exception) { /* 이미 무효인 핸들 */ }
             try { sound.release(); } catch (Exception) { /* 이미 해제됨 */ }
             throw;
         }
-        Core.DebugLog($"{LOG_PREFIX} 스트리밍 재생: '{Path.GetFileName(filePath)}', 채널 {channel}, 볼륨 {volume:F2}{(loop ? ", 반복" : "")}{(accurate ? ", 정확 시간" : "")}");
+        if (ModConfig.DebugLog)
+            Core.DebugLog(string.Create(CultureInfo.InvariantCulture,
+                $"{LOG_PREFIX} 스트리밍 재생: '{Path.GetFileName(filePath)}', 채널 {channel}, 볼륨 {volume:F2}{(loop ? ", 반복" : "")}{(accurate ? ", 정확 시간" : "")}"));
     }
 
     private static void ApplyVolumes(SoundModuleForFMOD? module)
