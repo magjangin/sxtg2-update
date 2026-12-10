@@ -2,6 +2,13 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.11.16] - 2026-12-10
+
+> 66차 감사 — `OfflineSaveStore` 공유 읽기 중복 제거(`TextDecoder.ReadAllBytesShared` 재사용). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 530건, `bodycheck`, `sigcheck`).
+
+### 코드 품질 · 안정성 (`Managers/OfflineSaveStore.cs`)
+- `OfflineSaveStore.Read`가 중복 구현되어 있던 `ReadShared` 대신 `Loaders.TextDecoder.ReadAllBytesShared`를 직접 호출하도록 통합해 `int.MaxValue` 초과 크기 폴백 가드를 함께 적용했습니다.
+
 ## [2.11.15] - 2026-12-10
 
 > 65차 감사 — `CustomMarathon` 배너 텍스트 예외 방어 및 중단 시 배너 상태 정리. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 530건, `bodycheck`, `sigcheck`).
