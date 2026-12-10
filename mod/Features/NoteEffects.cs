@@ -68,8 +68,9 @@ public static class NoteEffects
                 catch (Exception ex) { Melon<Core>.Logger.Error($"[NoteEffects] NoteObject 위치 훅 부착/해제 실패: {ex.Message}"); }
 
                 bool speedChaosActive = ModConfig.NoteSpeedChaos && _headPatchActive && _lengthPatchActive;
-                float range = speedChaosActive && ModConfig.NoteSpeedChaosMin < 1f
-                    ? _baseRenderRange / ModConfig.NoteSpeedChaosMin
+                float minSpeed = Math.Max(0.1f, ModConfig.NoteSpeedChaosMin);
+                float range = speedChaosActive && minSpeed < 1f
+                    ? _baseRenderRange / minSpeed
                     : _baseRenderRange;
                 __instance.renderRange = range;
 
