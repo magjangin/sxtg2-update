@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Runtime.InteropServices;
 using HarmonyLib;
 using MelonLoader;
@@ -49,7 +50,7 @@ public static class PauseWatch
             if (_pauseTimeOffset > 0)
             {
                 float t = BitConverter.Int32BitsToSingle(Marshal.ReadInt32(_processor, _pauseTimeOffset));
-                return t >= 0f;
+                return float.IsFinite(t) && t >= 0f;
             }
             try { return _processorObj.IsPaused; }
             catch (Exception ex)
@@ -75,7 +76,8 @@ public static class PauseWatch
     }
 
     private static string When()
-        => $"t={Time.time:0.00}s, 창 포커스={Application.isFocused}, 커스텀 곡={Core.IsCustomTrackActive}";
+        => string.Create(CultureInfo.InvariantCulture,
+            $"t={Time.time:0.00}s, 창 포커스={Application.isFocused}, 커스텀 곡={Core.IsCustomTrackActive}");
 
     [HarmonyPatch(typeof(CommonPauseProcessor), nameof(CommonPauseProcessor.Initialize))]
     public static class CommonPauseProcessor_Initialize_Patch
@@ -138,8 +140,9 @@ public static class PauseWatch
                 // 씬에 플레이어 컴포넌트가 여러 개(실기 4개) 있어 같은 변화가 여러 번 온다: 실제 재생 중인 플레이어
                 // (_args가 있는 것)만 남긴다.
                 if (__instance == null || __instance._args == null) return;
-                Core.DebugLog($"[Pause] 창 포커스 {(focus ? "얻음" : "잃음")} " +
-                    $"(t={Time.time:0.00}s, 곡 시작 전={__instance._startTime < 0f}, 커스텀 곡={Core.IsCustomTrackActive})");
+                Core.DebugLog(string.Create(CultureInfo.InvariantCulture,
+                    $"[Pause] 창 포커스 {(focus ? "얻음" : "잃음")} " +
+                    $"(t={Time.time:0.00}s, 곡 시작 전={__instance._startTime < 0f}, 커스텀 곡={Core.IsCustomTrackActive})"));
             }
             catch (Exception ex) { Core.DebugLog($"[Pause] 포커스 로그 실패: {ex.Message}"); }
         }
