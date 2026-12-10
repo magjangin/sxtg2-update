@@ -235,4 +235,18 @@ public class SxtgBmsConverterTests
         Assert.Equal("", SxtgBmsConverter.Convert("", out int n2));
         Assert.Equal(0, n2);
     }
+
+    [Fact]
+    public void Convert_ClampsHugeLcmResolutionToMaxResolution()
+    {
+        // 서로소 분할(7, 11, 13, 17 -> LCM=17017)이 합쳐져도 MaxResolution(3072)에서 즉시 상한 고정된다.
+        string bms = string.Join("\n",
+            "#00116:" + "01" + new string('0', 12),
+            "#00116:" + "01" + new string('0', 20),
+            "#00116:" + "01" + new string('0', 24),
+            "#00116:" + "01" + new string('0', 32));
+        string converted = SxtgBmsConverter.Convert(bms, out int count);
+        Assert.Equal(4, count);
+        Assert.Contains("#00111:" + "01" + new string('0', 3072 * 2 - 2), converted);
+    }
 }
