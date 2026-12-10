@@ -2,6 +2,14 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.11.4] - 2026-12-10
+
+> 54차 감사 — BGA URL 비교 정규화 및 판정바 텍스처 생존 검사. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 530건, `bodycheck`, `sigcheck`).
+
+### 안전성 · 일관성 (`Managers/MediaOverrideManager.cs`, `Features/JudgmentBar.cs`)
+- `MediaOverrideManager`의 인게임 BGA 중복 적용 방지를 `StringComparison.OrdinalIgnoreCase` 비교로 보강해 대소문자만 다른 Windows 경로에서의 불필요한 재준비를 막았습니다.
+- `JudgmentBar.GetShapeSprite` 캐시 히트 시 `cached.texture != null` 생존 여부까지 확인하도록 보강했습니다.
+
 ## [2.11.3] - 2026-12-10
 
 > 53차 감사 — `LambdaTranslator.FieldRegex` 컴파일·타임아웃·스레드 안전 보강. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 530건, `bodycheck`, `sigcheck`).
