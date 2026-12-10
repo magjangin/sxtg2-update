@@ -25,6 +25,7 @@ internal static class AtomicFile
 
     public static void WriteAllLines(string path, IEnumerable<string> lines, bool durable = false)
     {
+        ArgumentNullException.ThrowIfNull(lines);
         // File.WriteAllLines와 같은 모양(줄마다 뒤에 줄바꿈)
         var sb = new StringBuilder();
         foreach (var line in lines) sb.Append(line).Append(Environment.NewLine);
@@ -58,7 +59,7 @@ internal static class AtomicFile
             {
                 return null;
             }
-            catch (IOException) when (attempt < attempts)
+            catch (Exception ex) when (attempt < attempts && IsTransient(ex))
             {
                 Thread.Sleep(retryDelayMs);
             }
