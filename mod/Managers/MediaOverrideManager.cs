@@ -28,6 +28,7 @@ public static class MediaOverrideManager
 
     private static void Store(CustomAlbumInfo album, string key, Sprite sprite)
     {
+        sprite.hideFlags = HideFlags.DontUnloadUnusedAsset;
         if (CurrentKeyByTrack.TryGetValue(album.TrackId, out var old) && !string.Equals(old, key, StringComparison.OrdinalIgnoreCase))
             SpriteCache.Remove(old);
         CurrentKeyByTrack[album.TrackId] = key;
