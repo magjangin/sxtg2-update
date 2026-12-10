@@ -82,4 +82,8 @@ public static class AudioMath
         ms = (uint)Math.Clamp(Math.Floor(Math.Max(0.0, seconds) * 1000.0), 0.0, max);
         return true;
     }
+
+    /// <summary>FMOD 채널 볼륨 정규화: 비유한 값은 1, 음수는 0(위상 반전 방지)으로 보정한다.</summary>
+    public static float ClampVolume(float volume)
+        => float.IsFinite(volume) ? Math.Max(0f, volume) : 1f;
 }
