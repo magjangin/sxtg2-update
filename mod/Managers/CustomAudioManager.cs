@@ -80,7 +80,11 @@ public static class CustomAudioManager
         module.Stop(channel);
 
         var core = RuntimeManager.CoreSystem;
-        var result = core.createStream(filePath, MODE.CREATESTREAM | (loop ? MODE.LOOP_NORMAL : MODE.LOOP_OFF), out Sound sound);
+        var mode = MODE.CREATESTREAM | (loop ? MODE.LOOP_NORMAL : MODE.LOOP_OFF);
+        // VBR MP3 본곡의 길이·위치 이동을 정확하게(곡 끝 판정·일시정지 후 재개 위치, v2.10.7). 프리뷰는 열기 비용 때문에 제외.
+        bool accurate = AudioMath.NeedsAccurateTime(filePath, loop);
+        if (accurate) mode |= MODE.ACCURATETIME;
+        var result = core.createStream(filePath, mode, out Sound sound);
         if (result != RESULT.OK)
         {
             Melon<Core>.Logger.Error($"{LOG_PREFIX} createStream 실패 ({result}): '{filePath}'");
@@ -126,7 +130,7 @@ public static class CustomAudioManager
             try { sound.release(); } catch (Exception) { /* 이미 해제됨 */ }
             throw;
         }
-        Core.DebugLog($"{LOG_PREFIX} 스트리밍 재생: '{Path.GetFileName(filePath)}', 채널 {channel}, 볼륨 {volume:F2}{(loop ? ", 반복" : "")}");
+        Core.DebugLog($"{LOG_PREFIX} 스트리밍 재생: '{Path.GetFileName(filePath)}', 채널 {channel}, 볼륨 {volume:F2}{(loop ? ", 반복" : "")}{(accurate ? ", 정확 시간" : "")}");
     }
 
     private static void ApplyVolumes(SoundModuleForFMOD? module)
