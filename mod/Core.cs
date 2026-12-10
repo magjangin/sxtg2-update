@@ -15,7 +15,7 @@ using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using SixtarGateMod.Managers;
 using SixtarGateMod.Features;
 
-[assembly: MelonInfo(typeof(SixtarGateMod.Core), "SixtarGateMod", "2.11.18", "화영왕 (Hwa-young-wang)")]
+[assembly: MelonInfo(typeof(SixtarGateMod.Core), "SixtarGateMod", "2.11.19", "화영왕 (Hwa-young-wang)")]
 [assembly: MelonGame("Lyrebird Studio", "Sixtar Gate STARTRAIL")]
 // OnInitializeMelon calls PatchAll itself; without this MelonLoader auto-patches too and every hook runs twice.
 [assembly: HarmonyDontPatchAll]
@@ -789,7 +789,7 @@ public class Core : MelonMod
 
         public static void Prefix(FinishProcessor? __instance)
         {
-            if (__instance == null || !IsCustomTrackActive) return;
+            if (!IsCustomTrackActive || __instance is null) return;
             try { Extend(__instance); }
             catch (Exception ex)
             {
@@ -814,7 +814,8 @@ public class Core : MelonMod
                 if (_loggedFor != ptr) // once per play (a new FinishProcessor per play)
                 {
                     _loggedFor = ptr;
-                    Melon<Core>.Logger.Msg($"[FinishProcessor] 종료 시점이 오프셋 {offset:F1}초 + {current:F1}초라서 곡 길이 {length:F1}초로 연장");
+                    Melon<Core>.Logger.Msg(string.Create(System.Globalization.CultureInfo.InvariantCulture,
+                        $"[FinishProcessor] 종료 시점이 오프셋 {offset:F1}초 + {current:F1}초라서 곡 길이 {length:F1}초로 연장"));
                 }
                 __instance.TrackEndTiming = Math.Max(0f, length - offset);
             }
