@@ -2,6 +2,13 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.11.9] - 2026-12-10
+
+> 59차 감사 — `MediaOverrideManager` 캐시 스프라이트 `DontUnloadUnusedAsset` 보호 보강. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 530건, `bodycheck`, `sigcheck`).
+
+### 안정성 · 리소스 (`Managers/MediaOverrideManager.cs`)
+- `MediaOverrideManager.Store`에서 캐시되는 `Sprite`에도 `HideFlags.DontUnloadUnusedAsset`를 지정해 씬 전환 시 `Resources.UnloadUnusedAssets()`가 텍스처가 아닌 스프라이트 래퍼를 해제하지 않도록 보강했습니다.
+
 ## [2.11.8] - 2026-12-10
 
 > 58차 감사 — `HwaStamp.Compute`·`CustomTrackManager.LoadChartText`·`HwaScan.TrackIdFor` I/O·null 방어 보강. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 530건, `bodycheck`, `sigcheck`).
