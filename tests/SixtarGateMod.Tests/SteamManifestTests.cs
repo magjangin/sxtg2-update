@@ -44,10 +44,28 @@ public class SteamManifestTests
     [InlineData("6", "?")]    // 설치됨 + 업데이트 필요
     [InlineData("1026", "?")] // 업데이트 중 비트들 + 업데이트 필요
     [InlineData("4", null)]
+    [InlineData("516", "?")]      // 설치됨 + 업데이트 일시 중지(512), 업데이트 필요 비트 없음
+    [InlineData("1048580", "?")]  // 설치됨 + 내려받는 중
+    [InlineData("4194308", "?")]  // 설치됨 + 적용(커밋) 중
+    [InlineData("68", null)]      // 설치됨 + 실행 중(64): 업데이트 아님
+    [InlineData("-2", null)]      // 음수·비정상 값은 무시
     public void PendingBuild_StateFlagsUpdateRequired(string flags, string? expected)
     {
         string acf = Installed.Replace("\"StateFlags\"\t\t\"4\"", $"\"StateFlags\"\t\t\"{flags}\"");
         Assert.Equal(expected, SteamManifest.PendingBuild(acf));
+    }
+
+    [Theory]
+    [InlineData("36", true)]   // 설치됨 + 파일 누락(32)
+    [InlineData("132", true)]  // 설치됨 + 파일 손상(128)
+    [InlineData("4", false)]
+    [InlineData("6", false)]   // 업데이트 필요만: 누락·손상 아님
+    [InlineData("x", false)]
+    public void FilesNeedRepair_ReadsMissingOrCorruptBits(string flags, bool expected)
+    {
+        string acf = Installed.Replace("\"StateFlags\"\t\t\"4\"", $"\"StateFlags\"\t\t\"{flags}\"");
+        Assert.Equal(expected, SteamManifest.FilesNeedRepair(acf));
+        Assert.False(SteamManifest.FilesNeedRepair(null));
     }
 
     [Fact]

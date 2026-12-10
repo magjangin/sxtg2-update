@@ -321,6 +321,11 @@ public static class UpdateGuard
                 Melon<Core>.Logger.Warning(
                     $"{LOG_PREFIX} Steam이 게임 업데이트(빌드 {pending})를 기다리고 있습니다: 다음 실행 때 게임 파일이 바뀔 수 있습니다. " +
                     "바뀐 뒤 첫 실행에서 패치 결과 요약과 이 [UpdateGuard] 경고를 확인하세요.");
+            // 파일 누락·손상 표시: Steam이 다음 실행(또는 검증) 때 파일을 다시 받으며 고정 빌드가 최신으로 바뀔 수 있다(v2.10.3)
+            if (SteamManifest.FilesNeedRepair(acfText))
+                Melon<Core>.Logger.Warning(
+                    $"{LOG_PREFIX} Steam이 게임 파일을 누락·손상으로 표시했습니다(StateFlags): 다음 실행이나 파일 검증 때 다시 받으면서 " +
+                    "최신 빌드로 바뀔 수 있습니다. 빌드를 고정해 쓰는 중이면 게임 폴더를 먼저 백업하세요.");
 
             // .acf가 검증된 빌드라고 해도 바이너리 크기나 PE TimeDateStamp가 기록과 다르면 실제로는 다른 빌드
             if (CurrentBuildId != null && ga.Exists
