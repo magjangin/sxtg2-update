@@ -2,6 +2,14 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.10.8] - 2026-12-10
+
+> 5차 10회 연속 감사 8회차(48차, 플레이 보조·오버레이·노트 효과·마라톤). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 530건, `bodycheck`, `sigcheck`, `docs_sync --check --trx`), **실기 미확인**. 상세는 [REVIEW_2026-12-10.md](docs/03-development/REVIEW_2026-12-10.md) 48장.
+
+### 안정성 (`Features/CustomMarathon.cs`)
+- 마라톤 도중 `hwa\`에서 지운 곡(앨범·채보 파일 없음)은 다음 곡으로 넘어갈 때 건너뜀 — 전에는 채보 없는 곡으로 로딩하거나 빈 항목 하나로 마라톤 전체를 접음.
+- 대기열 구성 때 시작 곡 ID를 한 번만 읽음.
+
 ## [2.10.7] - 2026-12-10
 
 > 5차 10회 연속 감사 7회차(47차, 미디어: 자켓·BGA·오디오·곡 관리). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 530건, `bodycheck`, `sigcheck`, `docs_sync --check --trx`), **실기 미확인**. 상세는 [REVIEW_2026-12-10.md](docs/03-development/REVIEW_2026-12-10.md) 47장.

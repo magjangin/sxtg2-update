@@ -48,10 +48,12 @@ public static class CustomMarathon
         if (all == null || all.Count < 2) return;
 
         var rng = new System.Random();
+        // 시작 곡 ID는 한 번만 읽는다(전에는 곡마다 IL2CPP 문자열 마샬링을 다시 했다, v2.10.8).
+        string? startId = track.TrackID;
         for (int i = 0; i < all.Count; i++)
         {
             var t = all[i];
-            if (t != null && !string.Equals(t.TrackID, track.TrackID, StringComparison.OrdinalIgnoreCase)) Queue.Add(t);
+            if (t != null && !string.Equals(t.TrackID, startId, StringComparison.OrdinalIgnoreCase)) Queue.Add(t);
         }
         for (int i = Queue.Count - 1; i > 0; i--)
         {
@@ -133,9 +135,22 @@ public static class CustomMarathon
             return false;
         }
 
-        var next = Queue[0];
-        Queue.RemoveAt(0);
-        if (next == null) { Abort(); return false; }
+        // 마라톤 도중 hwa\에서 지운 곡(앨범이 없거나 채보 파일이 사라짐)은 건너뛴다(v2.10.8). 전에는 그대로 GotoPlayScene에
+        // 넘겨 채보 없는 커스텀 곡으로 로딩하거나, 빈 항목 하나로 마라톤 전체를 접었다.
+        ITrack? next = null;
+        while (Queue.Count > 0)
+        {
+            var candidate = Queue[0];
+            Queue.RemoveAt(0);
+            if (candidate != null && IsStillPlayable(candidate)) { next = candidate; break; }
+            _total--;
+        }
+        if (next == null)
+        {
+            Melon<Core>.Logger.Msg("[Marathon] 남은 커스텀 곡이 없어(지워진 곡 건너뜀) 곡 목록으로 돌아감");
+            IsActive = false;
+            return false;
+        }
         _played++;
         _transitioning = true;
         _startingNext = true;
@@ -151,6 +166,25 @@ public static class CustomMarathon
             Abort();
             Melon<Core>.Logger.Warning($"[Marathon] 다음 곡 시작 실패: {ex.Message}");
             return false;
+        }
+    }
+
+    /// <summary>대기열 곡의 앨범과 채보 파일이 아직 있는가. 확인 자체가 실패하면 원래대로 시작해 본다(게임이 판단).</summary>
+    private static bool IsStillPlayable(ITrack track)
+    {
+        string? id = null;
+        try
+        {
+            id = track.TrackID;
+            var album = CustomTrackManager.FindAlbum(id);
+            if (album != null && !string.IsNullOrEmpty(album.BmsPath) && System.IO.File.Exists(album.BmsPath)) return true;
+            Melon<Core>.Logger.Warning($"[Marathon] 곡 파일이 사라져 건너뜀: '{id}'");
+            return false;
+        }
+        catch (Exception ex)
+        {
+            Core.DebugLog($"[Marathon] 대기열 곡 확인 실패('{id}'), 그대로 시작: {ex.Message}");
+            return true;
         }
     }
 
