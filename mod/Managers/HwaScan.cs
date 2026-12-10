@@ -101,7 +101,9 @@ public static class HwaScan
             }
             result.Albums.Add(album);
             result.ById[album.TrackId] = album;
-            ModLog.Debug($"{LogPrefix} 커스텀 곡 로드: '{album.Title}' - '{album.Artist}' (BPM: {album.Bpm}, 노트 길이: {album.Duration:F1}초, 자켓: {album.JacketPath}, BGA: {album.BgaPath}, 음원: {album.BgmPath}, 프리뷰: {album.PreviewPath})");
+            // DebugLog=0(기본)이면 곡마다 긴 경로 6개를 붙인 문자열을 만들지 않는다(재스캔·대형 라이브러리에서 곡 수만큼 할당되던 것, v2.10.2).
+            if (ModLog.DebugEnabled)
+                ModLog.Debug($"{LogPrefix} 커스텀 곡 로드: '{album.Title}' - '{album.Artist}' (BPM: {album.Bpm}, 노트 길이: {album.Duration:F1}초, 자켓: {album.JacketPath}, BGA: {album.BgaPath}, 음원: {album.BgmPath}, 프리뷰: {album.PreviewPath})");
         }
         result.Stamp = totalStamp;
         return result;

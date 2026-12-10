@@ -2,6 +2,20 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.10.2] - 2026-12-10
+
+> 5차 10회 연속 감사 2회차(42차, `Managers/` 설정·파일·스캔·로그). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 495건, `bodycheck`, `sigcheck`, `docs_sync --check --trx`), **실기 미확인**. 상세는 [REVIEW_2026-12-10.md](docs/03-development/REVIEW_2026-12-10.md) 42장.
+
+### 수정 (`Managers/HwaStamp.cs`)
+- 게임 실행 중 `hwa\` 폴더를 지우거나 옮기면 지문 계산이 예외로 "안 바뀜" 처리돼 사라진 곡이 CUSTOM 탭에 계속 남던 문제 수정 — 폴더가 없으면 스캔과 같은 지문 `0`을 돌려줘 삭제가 변경으로 감지되고 목록이 비워짐.
+
+### 성능 · 안정성 (`Managers/HwaScan.cs`, `Managers/ModLog.cs`, `Managers/OfflineSaveStore.cs`)
+- `HwaScan`: `DebugLog=0`이면 곡마다 경로 6개를 보간하던 디버그 문자열을 만들지 않음(`ModLog.DebugEnabled` 추가).
+- `OfflineSaveStore.SanitizeName`: 예약 장치 이름에 `COM0`·`LPT0`·`COM¹²³`·`LPT¹²³` 추가.
+
+### 테스트
+- `HwaStampTests` +1건(없는 폴더 지문 = 스캔 지문 0), `OfflineSaveStoreTests` +4건(추가 예약 이름) (**490건 → 495건**).
+
 ## [2.10.1] - 2026-12-10
 
 > 5차 10회 연속 감사 1회차(41차, `Loaders/` 계층). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 490건, `bodycheck`, `sigcheck`, `docs_sync --check --trx`), **실기 미확인**. 상세는 [REVIEW_2026-12-10.md](docs/03-development/REVIEW_2026-12-10.md) 41장.
