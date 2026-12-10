@@ -2,6 +2,15 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.11.22] - 2026-12-10
+
+> 72차 감사 — `KeyLabel` 빈 선행 바인딩 폴백·스택 버퍼 정규화 및 `KeyViewer` 배열 경계 가드 보강. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 530건).
+
+### 안정성 · 성능 (`Features/KeyLabel.cs`, `Features/KeyViewer.cs`)
+- `KeyLabel.Shorten`이 `" | D"`처럼 첫 바인딩 슬롯이 비어 있는 경우 다음 비어 있지 않은 바인딩(`"D"`)을 선택하도록 개선하고, `Compact`에서 64자 이하 키 이름은 `stackalloc` 버퍼를 사용해 `StringBuilder` 할당을 제거했습니다.
+- `KeyViewer.TryBindLabels`에서 `Labels` 대입 시 `Math.Min(actions.Length, Labels.Length)` 경계 가드를 추가했습니다.
+- `KeyLabelTests.Shorten_TakesFirstBinding`에 선행 빈 바인딩 케이스를 추가했습니다.
+
 ## [2.11.21] - 2026-12-10
 
 > 71차 감사 — `CustomMusicSelect` 루프 인터롭·디버그 로그 최적화 및 `PauseWatch` 유한값·불변 문화권 가드 보강. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 530건).
