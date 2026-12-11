@@ -2,6 +2,14 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.11.34] - 2026-12-10
+
+> 84차 감사 — `HwaStamp` null 요소·디렉터리·폴더명 가드 보강. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 539건, `bodycheck`, `sigcheck`).
+
+### 안정성 (`Managers/HwaStamp.cs`, `tests/SixtarGateMod.Tests/HwaStampTests.cs`)
+- `HwaStamp.FoldFiles`, `AddFolder`, `SortedSubDirs`에 null 입력/원소 가드를 추가해 비정상 열거 결과에서도 `NullReferenceException`·`ArgumentNullException`이 발생하지 않도록 보강했습니다.
+- `HwaStampTests.NullOrBlankInputs_ReturnZeroSafely`에 null 원소·디렉터리·폴더명 케이스를 추가했습니다.
+
 ## [2.11.33] - 2026-12-10
 
 > 83차 감사 — `LambdaNames.MatchesPrefix` 무할당 스팬 비교 전환 및 `CoroutineCore` null·정규식 타임아웃 가드 보강. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 539건).
