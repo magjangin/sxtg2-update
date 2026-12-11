@@ -109,6 +109,9 @@ public class HwaStampTests : IDisposable
     public void NullOrBlankInputs_ReturnZeroSafely()
     {
         Assert.Equal(0, HwaStamp.FoldFiles(null!));
+        Assert.Equal(0, HwaStamp.FoldFiles(new FileInfo[] { null! }));
+        Assert.Empty(HwaStamp.SortedSubDirs(null));
+        Assert.Equal(HwaStamp.AddFolder(17, "", 5), HwaStamp.AddFolder(17, null, 5));
         Assert.Equal(0, HwaStamp.Compute(""));
         Assert.Equal(0, HwaStamp.Compute(null!));
     }
