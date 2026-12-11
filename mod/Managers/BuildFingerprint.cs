@@ -126,7 +126,7 @@ public static class BuildFingerprint
         int pe = BinaryPrimitives.ReadInt32LittleEndian(head.Slice(0x3C, 4));
         if (pe < 0x40 || pe > head.Length - 12) return "?";
         if (BinaryPrimitives.ReadUInt32LittleEndian(head.Slice(pe, 4)) != 0x00004550) return "?"; // "PE\0\0"
-        return BinaryPrimitives.ReadUInt32LittleEndian(head.Slice(pe + 8, 4)).ToString("X8");
+        return BinaryPrimitives.ReadUInt32LittleEndian(head.Slice(pe + 8, 4)).ToString("X8", CultureInfo.InvariantCulture);
     }
 
     /// <summary>
@@ -142,7 +142,7 @@ public static class BuildFingerprint
         version = BinaryPrimitives.ReadInt32LittleEndian(head.Slice(4, 4)).ToString(CultureInfo.InvariantCulture);
         int len = BinaryPrimitives.ReadInt32LittleEndian(head.Slice(8, 4));
         if (len < 12 || len > head.Length) len = Math.Min(head.Length, 0x100);
-        headerHash = Fnv1a64(head.Slice(0, len)).ToString("X16");
+        headerHash = Fnv1a64(head.Slice(0, len)).ToString("X16", CultureInfo.InvariantCulture);
     }
 
     private static ulong Fnv1a64(ReadOnlySpan<byte> data)

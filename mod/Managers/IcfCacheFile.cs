@@ -38,26 +38,38 @@ public static class IcfCacheFile
     /// (그 주소는 캐시에 없는 것으로 보고 <see cref="Covers"/>가 false → 다시 훑음). 전에는 개수 0도 그대로 믿어
     /// 손상된 캐시가 "공유 없음"으로 읽힐 수 있었다.
     /// </summary>
-    public static Dictionary<long, Entry>? Parse(string text, string fingerprint)
+    public static Dictionary<long, Entry>? Parse(string? text, string? fingerprint)
     {
         if (string.IsNullOrEmpty(text) || string.IsNullOrEmpty(fingerprint)) return null;
-        var lines = text.Split('\n');
-        string first = lines[0].TrimEnd('\r').TrimStart('﻿');
-        if (!string.Equals(first, "fingerprint=" + fingerprint, StringComparison.Ordinal)) return null;
+        ReadOnlySpan<char> span = text.AsSpan();
+        int nl = span.IndexOf('\n');
+        ReadOnlySpan<char> first = (nl < 0 ? span : span.Slice(0, nl)).TrimEnd('\r').TrimStart('\uFEFF');
+        if (!first.StartsWith("fingerprint=".AsSpan(), StringComparison.Ordinal)
+            || !first.Slice("fingerprint=".Length).Equals(fingerprint.AsSpan(), StringComparison.Ordinal))
+            return null;
 
         var map = new Dictionary<long, Entry>();
-        for (int i = 1; i < lines.Length; i++)
+        if (nl < 0) return map;
+        int pos = nl + 1;
+        while (pos <= span.Length)
         {
-            string line = lines[i].TrimEnd('\r');
+            int nextNl = span.Slice(pos).IndexOf('\n');
+            ReadOnlySpan<char> line = (nextNl < 0 ? span.Slice(pos) : span.Slice(pos, nextNl)).TrimEnd('\r');
             int eq = line.IndexOf('=');
-            if (eq <= 2 || !line.StartsWith("0x", StringComparison.Ordinal)) continue;
-            if (!long.TryParse(line.AsSpan(2, eq - 2), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out long rva) || rva < 0)
-                continue;
-            int bar = line.IndexOf('|', eq);
-            ReadOnlySpan<char> countText = bar < 0 ? line.AsSpan(eq + 1) : line.AsSpan(eq + 1, bar - eq - 1);
-            if (!int.TryParse(countText, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out int count)) continue;
-            if (count == 0 || count < -1) continue;
-            map[rva] = new Entry(count, bar < 0 ? "" : line.Substring(bar + 1));
+            if (eq > 2 && line.StartsWith("0x".AsSpan(), StringComparison.Ordinal)
+                && long.TryParse(line.Slice(2, eq - 2), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out long rva)
+                && rva >= 0)
+            {
+                int bar = line.Slice(eq + 1).IndexOf('|');
+                ReadOnlySpan<char> countText = bar < 0 ? line.Slice(eq + 1) : line.Slice(eq + 1, bar);
+                if (int.TryParse(countText, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out int count)
+                    && count != 0 && count >= -1)
+                {
+                    map[rva] = new Entry(count, bar < 0 ? "" : line.Slice(eq + 1 + bar + 1).ToString());
+                }
+            }
+            if (nextNl < 0) break;
+            pos += nextNl + 1;
         }
         return map;
     }
