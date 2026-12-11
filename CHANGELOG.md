@@ -2,6 +2,15 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.11.33] - 2026-12-10
+
+> 83차 감사 — `LambdaNames.MatchesPrefix` 무할당 스팬 비교 전환 및 `CoroutineCore` null·정규식 타임아웃 가드 보강. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 539건).
+
+### 성능 · 안전성 (`Managers/LambdaNames.cs`, `tests/SixtarGateMod.Tests/LambdaNamesTests.cs`)
+- `LambdaNames.MatchesPrefix`에서 Roslyn 원본 이름 비교 시 문자열 연결(`altPrefix`) 할당을 제거하고 `ReadOnlySpan<char>` 직접 비교로 전환했습니다.
+- `CoroutineCore`에 `null` 입력 가드를 추가하고, `OrdinalRx` 및 `CoroutineRx`에 1초 정규식 타임아웃을 지정했습니다.
+- `LambdaNamesTests.NullOrEmptyInputs_DoNotThrow`에 `CoroutineCore(null)` 검증을 추가했습니다.
+
 ## [2.11.32] - 2026-12-10
 
 > 82차 감사 — `IcfCacheFile.Parse` 스팬 기반 무할당 줄 순회 전환 및 `BuildFingerprint` 16진수 불변 문화권 포맷 통일. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 539건).
