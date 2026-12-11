@@ -80,5 +80,7 @@ public class IcfCacheFileTests
         Assert.False(IcfCacheFile.Covers(null!, new long[] { 0x10 }));
         var map = IcfCacheFile.Parse("fingerprint=" + Fp + "\n0x10=1\n", Fp)!;
         Assert.False(IcfCacheFile.Covers(map, null!));
+        Assert.Null(IcfCacheFile.Parse(null, Fp));
+        Assert.Null(IcfCacheFile.Parse("fingerprint=" + Fp, null));
     }
 }
