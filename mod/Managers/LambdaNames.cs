@@ -14,7 +14,8 @@ namespace SixtarGateMod.Managers;
 /// </summary>
 public static class LambdaNames
 {
-    private static readonly Regex OrdinalRx = new(@"b__(?:\d+_)?(\d+)$", RegexOptions.Compiled | RegexOptions.CultureInvariant);
+    private static readonly TimeSpan RegexTimeout = TimeSpan.FromSeconds(1);
+    private static readonly Regex OrdinalRx = new(@"b__(?:\d+_)?(\d+)$", RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
 
     /// <summary>람다 번호(<c>b__N</c> 또는 <c>b__M_N</c>의 N = 메서드 안 람다 순번 = 소스 순서). 없으면 <see cref="int.MaxValue"/>.</summary>
     public static int LambdaOrdinal(string? name)
@@ -33,8 +34,14 @@ public static class LambdaNames
         int b = methodPrefix.IndexOf("_b__", 1, StringComparison.Ordinal);
         if (b < 0) return false;
         // 메서드 이름 안의 다른 "_b__"까지 바꾸지 않도록 첫 "_b__" 하나만 ">b__"로(전에는 Replace로 전부 바꿈).
-        string altPrefix = "<" + methodPrefix.Substring(1, b - 1) + ">b__" + methodPrefix.Substring(b + 4);
-        return name.StartsWith(altPrefix, StringComparison.Ordinal);
+        int methodLen = b - 1;
+        var tail = methodPrefix.AsSpan(b + 4);
+        int altLen = 1 + methodLen + 4 + tail.Length;
+        if (name.Length < altLen || name[0] != '<') return false;
+        var nameSpan = name.AsSpan();
+        return nameSpan.Slice(1, methodLen).Equals(methodPrefix.AsSpan(1, methodLen), StringComparison.Ordinal)
+            && nameSpan.Slice(1 + methodLen, 4).Equals(">b__".AsSpan(), StringComparison.Ordinal)
+            && nameSpan.Slice(1 + methodLen + 4, tail.Length).Equals(tail, StringComparison.Ordinal);
     }
 
     /// <summary>클로저 형식(<c>&lt;&gt;c</c>, <c>&lt;&gt;c__DisplayClass…</c>, Interop 이름은 <c>__c…</c>)인지.</summary>
@@ -51,9 +58,10 @@ public static class LambdaNames
     /// 코루틴 접두사에서 메서드 이름만 뽑는다. <c>_M_d__</c>·<c>&lt;M&gt;d__</c>·<c>M_d__</c>·<c>M</c> 모두 <c>M</c>.
     /// 전에는 앞 <c>_</c> 없는 <c>M_d__</c>를 <c>M_d</c>로 잘라 상태머신을 하나도 못 찾았다.
     /// </summary>
-    public static string CoroutineCore(string coroutinePrefix)
+    public static string CoroutineCore(string? coroutinePrefix)
     {
-        string p = coroutinePrefix;
+        if (string.IsNullOrEmpty(coroutinePrefix)) return "";
+        string p = coroutinePrefix!;
         if (p.StartsWith("<", StringComparison.Ordinal))
         {
             int close = p.IndexOf(">d__", StringComparison.Ordinal);
@@ -80,7 +88,7 @@ public static class LambdaNames
         {
             if (!CoroutineRx.TryGetValue(core, out rx!))
                 CoroutineRx[core] = rx = new Regex(
-                    "^(?:_" + Regex.Escape(core) + "_d__|<" + Regex.Escape(core) + ">d__)(\\d+)$", RegexOptions.CultureInvariant);
+                    "^(?:_" + Regex.Escape(core) + "_d__|<" + Regex.Escape(core) + ">d__)(\\d+)$", RegexOptions.CultureInvariant, RegexTimeout);
         }
         var m = rx.Match(typeName);
         return m.Success && int.TryParse(m.Groups[1].Value, NumberStyles.None, CultureInfo.InvariantCulture, out int n) ? n : null;

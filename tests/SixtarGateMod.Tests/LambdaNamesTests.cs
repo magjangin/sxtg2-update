@@ -97,6 +97,7 @@ public class LambdaNamesTests
         Assert.False(LambdaNames.IsStateMachineTypeName(null));
         Assert.Null(LambdaNames.StateMachineOrdinal(null, "_M_d__"));
         Assert.Null(LambdaNames.StateMachineOrdinal("_M_d__0", null));
+        Assert.Equal("", LambdaNames.CoroutineCore(null));
         Assert.Equal("", LambdaNames.UnescapeJson(null));
     }
 }
