@@ -25,6 +25,7 @@ public static class HwaStamp
         long sum = 0, xor = 0;
         foreach (var f in files)
         {
+            if (f == null) continue;
             long h = StringComparer.OrdinalIgnoreCase.GetHashCode(f.Name);
             h = h * 1_000_003 + f.Length;
             h = h * 1_000_003 + f.LastWriteTimeUtc.Ticks;
@@ -38,12 +39,13 @@ public static class HwaStamp
     public static long Begin(long rootFold, int subDirCount) => ((17L * 31) + rootFold) * 31 + subDirCount;
 
     /// <summary>하위 곡 폴더 하나를 더한다. 하위 폴더는 이름 순(대소문자 무시)으로 넣어야 한다.</summary>
-    public static long AddFolder(long acc, string folderName, long fold)
-        => (acc * 31 + StringComparer.OrdinalIgnoreCase.GetHashCode(folderName)) * 31 + fold;
+    public static long AddFolder(long acc, string? folderName, long fold)
+        => (acc * 31 + StringComparer.OrdinalIgnoreCase.GetHashCode(folderName ?? "")) * 31 + fold;
 
     /// <summary>하위 폴더를 이름 순(대소문자 무시)으로 정렬한 배열.</summary>
-    public static DirectoryInfo[] SortedSubDirs(DirectoryInfo root)
+    public static DirectoryInfo[] SortedSubDirs(DirectoryInfo? root)
     {
+        if (root == null) return Array.Empty<DirectoryInfo>();
         var dirs = root.GetDirectories();
         Array.Sort(dirs, (a, b) => StringComparer.OrdinalIgnoreCase.Compare(a.Name, b.Name));
         return dirs;
