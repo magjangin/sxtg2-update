@@ -16,6 +16,9 @@ namespace SixtarGateMod.Loaders;
 /// 3. BPM 변속은 파일에 나온 순서대로 블록을 쌓는다(위치로 정렬하지 않음). 정의 없는 <c>#BPMxx</c>(대소문자 구분)나 16진수가 아닌 값은 예외.
 /// 4. 기본 BPM은 <c>#BPM</c>으로 <b>시작하는</b> 첫 줄을 빈칸 하나로 나눈 둘째 조각: <c>#BPM01</c>이 앞에 있으면 그 값을 쓰고, 탭·빈칸 두 개·소문자·없음은 예외.
 /// 5. 롱노트(5x)는 줄이 나온 순서대로 두 개씩 짝짓는다.
+/// 6. 줄을 다듬지 않고 <c>^#(\d{3})(\d{2}):(.*)</c>로 읽는다(ParseList <c>0x7ED6B0</c>). 들여쓴 줄은 무시하고, 값 앞뒤 빈칸도 두 글자씩 끊어 "값"으로 본다
+///    (끝 빈칸 두 개 = 칸이 하나 늘어 박자가 밀리고 유령 노트가 생김, 변속 줄이면 예외). <c>\d</c>는 전각 숫자도 받아 정수 변환에서 예외(v2.11.51).
+/// 7. 변속 사이 길이를 32비트 정수(앞 칸 수 × 이번 칸 수 × 4 × 마디 수)로 구한다. 넘치면 예외 없이 음수가 되어 그 뒤 시각이 모두 망가진다(v2.11.51).
 ///
 /// 걸리는 것이 없으면 받은 문자열을 그대로 돌려준다(이미 잘 되던 차트는 한 글자도 바뀌지 않음).
 /// </summary>
@@ -23,6 +26,7 @@ public static class GameBmsNormalizer
 {
     private const int MaxResolution = 3072;
     private const int MaxMeasure = 999;
+    private const double MeasureLimit = MaxMeasure + 1 - 1e-6; // 999마디 안(끝자리 반올림으로 1000마디가 되지 않게)
     private const float DefaultBpm = 150f;
 
     private readonly record struct Item(int Measure, double Frac, int Channel);
@@ -39,13 +43,14 @@ public static class GameBmsNormalizer
         var bpmLines = new List<(int Measure, int Channel, string Data)>();
         var definitions = new Dictionary<string, float>(StringComparer.OrdinalIgnoreCase);
         var exactDefinitions = new HashSet<string>(StringComparer.Ordinal);
+        var seenBpmKeys = new HashSet<string>(StringComparer.Ordinal);
         var scales = new Dictionary<int, double>();
         var unknown = new SortedSet<int>();
         var seenLines = new HashSet<(int, int)>();
         var lastLongMeasure = new Dictionary<int, int>();
         float baseBpm = 0f;
         bool bpmHeaderOk = false, sawBpmLine = false;
-        bool scaled = false, duplicated = false, longOutOfOrder = false;
+        bool scaled = false, duplicated = false, longOutOfOrder = false, misread = false;
 
         foreach (var raw in Lines(content))
         {
@@ -54,10 +59,15 @@ public static class GameBmsNormalizer
 
             if (line.StartsWith("#BPM", StringComparison.OrdinalIgnoreCase))
             {
-                ReadBpmHeader(raw, line, definitions, exactDefinitions, ref baseBpm, ref bpmHeaderOk, ref sawBpmLine);
+                ReadBpmHeader(raw, line, definitions, exactDefinitions, seenBpmKeys, ref baseBpm, ref bpmHeaderOk, ref sawBpmLine);
                 continue;
             }
-            if (!TryParseData(line, out int measure, out int channel, out var data)) continue;
+            if (!TryParseData(line, out int measure, out int channel, out var data))
+            {
+                misread |= IsDataShape(raw) && char.IsDigit(raw[4]) && char.IsDigit(raw[5]); // 전각 숫자: 게임은 데이터 줄로 보고 예외
+                continue;
+            }
+            misread |= !GameSeesSameData(raw, data);
 
             if (channel == 2)
             {
@@ -67,7 +77,7 @@ public static class GameBmsNormalizer
                     scales[measure] = scale;
                     scaled |= scale != 1.0;
                 }
-                if (data.Length >= 2) unknown.Add(2);
+                if (data.Length >= 2) unknown.Add(2); // 한 글자("1")면 게임이 읽을 값이 없어 그대로 둬도 된다
                 continue;
             }
             if (channel is 3 or 8)
@@ -95,7 +105,7 @@ public static class GameBmsNormalizer
 
         bool bpmBroken = ReadBpmEvents(bpmLines, definitions, exactDefinitions, bpms);
         bool headerBroken = !bpmHeaderOk || baseBpm <= 0f;
-        if (unknown.Count == 0 && !scaled && !duplicated && !longOutOfOrder && !bpmBroken && !headerBroken)
+        if (unknown.Count == 0 && !scaled && !duplicated && !longOutOfOrder && !misread && !bpmBroken && !headerBroken)
             return content;
 
         var why = new List<string>();
@@ -104,6 +114,7 @@ public static class GameBmsNormalizer
         if (unknown.Count > 0) why.Add("게임이 모르는 채널 제외: " + string.Join(", ", ChannelNames(unknown)));
         if (duplicated) why.Add("같은 마디·채널 줄 합침");
         if (longOutOfOrder) why.Add("롱노트 줄 순서 정렬");
+        if (misread) why.Add("빈칸·들여쓰기 정리");
         if (bpmBroken) why.Add("BPM 변속 정리");
 
         string result = Rebuild(content, baseBpm > 0f ? baseBpm : DefaultBpm, notes, bpms, scaled ? scales : null, out int dropped);
@@ -115,10 +126,16 @@ public static class GameBmsNormalizer
     // ---- 읽기 ----
 
     private static void ReadBpmHeader(string raw, ReadOnlySpan<char> line, Dictionary<string, float> definitions,
-        HashSet<string> exactDefinitions, ref float baseBpm, ref bool headerOk, ref bool sawBpmLine)
+        HashSet<string> exactDefinitions, HashSet<string> seenBpmKeys, ref float baseBpm, ref bool headerOk, ref bool sawBpmLine)
     {
+        // 게임은 "#BPMxx"로 시작하는 첫 줄만 본다: 값 없는 줄이나 "#BPMxxx"가 앞에 있으면 뒤의 올바른 정의는 쓰이지 않는다
+        bool firstForKey = raw.Length >= 6 && raw.StartsWith("#BPM", StringComparison.Ordinal) && seenBpmKeys.Add(raw.Substring(4, 2));
         int sep = line.IndexOfAny(' ', '\t');
-        if (sep < 4) return;
+        if (sep < 4)
+        {
+            sawBpmLine = true; // 값이 없는 "#BPM"·"#BPM:120": 게임은 이 줄에서 예외가 난다(v2.11.51)
+            return;
+        }
         bool valid = float.TryParse(line.Slice(sep + 1).Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out float value)
             && float.IsFinite(value) && value > 0f;
         // 게임이 보는 모양: 줄 맨 앞부터 대문자 "#BPM", 이름과 값 사이는 빈칸 정확히 하나, 값은 지수 표기 없는 수
@@ -134,7 +151,7 @@ public static class GameBmsNormalizer
         {
             // 3자리 키(#BPM001)는 NormalizeValueWidth가 먼저 줄인다. 남아 있으면 BmsParser처럼 앞의 0을 뗀다.
             string key = (sep == 7 && line[4] == '0' ? line.Slice(5, 2) : line.Slice(4, sep - 4)).ToString();
-            if (gameReadable && sep == 6 && !exactDefinitions.Contains(key) && !definitions.ContainsKey(key)) exactDefinitions.Add(key);
+            if (gameReadable && sep == 6 && firstForKey && !definitions.ContainsKey(key)) exactDefinitions.Add(key);
             else if (definitions.TryGetValue(key, out float old) && old != value) exactDefinitions.Remove(key); // 게임은 첫 정의, BmsParser는 마지막 정의
             definitions[key] = value;
         }
@@ -148,6 +165,7 @@ public static class GameBmsNormalizer
         bool broken = false;
         var seen = new HashSet<(int, int)>();
         double lastPos = -1.0;
+        long lastNumerator = 0, lastCount = 1;
         foreach (var (measure, channel, data) in lines)
         {
             bool first = seen.Add((measure, channel));
@@ -169,6 +187,9 @@ public static class GameBmsNormalizer
                 if (bpm <= 0f) { broken = true; continue; }
                 double pos = measure + (double)i / count;
                 if (!first || pos <= lastPos) broken = true;
+                long numerator = (long)measure * count + i;
+                if ((numerator * lastCount - lastNumerator * count) * 4 > int.MaxValue) broken = true; // 규칙 7
+                (lastNumerator, lastCount) = (numerator, count);
                 lastPos = Math.Max(lastPos, pos);
                 events.Add(new BpmItem(measure, (double)i / count, bpm));
             }
@@ -198,7 +219,7 @@ public static class GameBmsNormalizer
         foreach (var n in notes)
         {
             double pos = Position(starts, scales, n.Measure, n.Frac);
-            if (pos > MaxMeasure) dropped++;
+            if (pos >= MeasureLimit) dropped++;
             else Put(pos, n.Channel, 1);
         }
 
@@ -207,7 +228,7 @@ public static class GameBmsNormalizer
         foreach (var b in bpms)
         {
             double pos = Position(starts, scales, b.Measure, b.Frac);
-            if (pos > MaxMeasure) continue;
+            if (pos >= MeasureLimit) continue;
             if (!keys.TryGetValue(b.Bpm, out int key))
             {
                 if (keys.Count >= 36 * 36 - 1) continue; // 서로 다른 BPM 1295가지: 실제 차트에서는 나오지 않음
@@ -228,9 +249,14 @@ public static class GameBmsNormalizer
             AppendBase36(sb.Append("#BPM"), key).Append(' ').Append(Number(bpm)).Append('\n');
 
         // SortedDictionary 순서 = 마디, 채널 오름차순 → 게임이 롱노트 짝과 변속을 시간순으로 읽는다
+        int lastBpmMeasure = 0, lastBpmResolution = 1;
         foreach (var ((measure, channel), slots) in groups)
         {
-            int resolution = FindResolution(slots.Keys);
+            int limit = MaxResolution;
+            if (channel == 8) // 규칙 7: 앞 변속과의 거리 × 두 줄의 칸 수 × 4가 32비트를 넘지 않는 만큼만 잘게
+                limit = (int)Math.Min(limit, int.MaxValue / (4L * (measure - lastBpmMeasure + 1) * lastBpmResolution));
+            int resolution = FindResolution(slots.Keys, limit);
+            if (channel == 8) (lastBpmMeasure, lastBpmResolution) = (measure, resolution);
             var line = new int[resolution];
             foreach (var (frac, value) in slots)
                 line[Math.Min(resolution - 1, (int)Math.Round(frac * resolution))] = value;
@@ -260,9 +286,9 @@ public static class GameBmsNormalizer
             : starts[measure] + frac * (scales!.TryGetValue(measure, out double s) ? s : 1.0);
 
     /// <summary>모든 위치가 칸에 정확히 들어맞는 가장 작은 칸 수. 없으면 상한(120BPM에서 오차 0.33ms 이하).</summary>
-    private static int FindResolution(IEnumerable<double> fractions)
+    private static int FindResolution(IEnumerable<double> fractions, int limit)
     {
-        for (int r = 1; r < MaxResolution; r++)
+        for (int r = 1; r < limit; r++)
         {
             bool fits = true;
             foreach (double f in fractions)
@@ -274,7 +300,7 @@ public static class GameBmsNormalizer
             }
             if (fits) return r;
         }
-        return MaxResolution;
+        return limit;
     }
 
     // ---- 도우미 ----
@@ -286,17 +312,28 @@ public static class GameBmsNormalizer
     private static bool IsMarker(ReadOnlySpan<char> token)
         => !(token[0] == '0' && (token[1] == '0' || token[1] == 'A' || token[1] == '4'));
 
+    /// <summary>마디 번호가 있는 데이터 줄 모양(게임의 <c>\d</c>처럼 전각 숫자도 포함). 다시 쓸 때 원본에서 빼는 줄이다.</summary>
     private static bool IsDataShape(ReadOnlySpan<char> line)
-        => line.Length >= 7 && line[0] == '#' && line[6] == ':' && IsDigit(line[1]) && IsDigit(line[2]) && IsDigit(line[3]);
+        => line.Length >= 7 && line[0] == '#' && line[6] == ':' && char.IsDigit(line[1]) && char.IsDigit(line[2]) && char.IsDigit(line[3]);
+
+    /// <summary>다듬지 않은 줄에서 게임이 두 글자씩 끊어 읽는 값이 <paramref name="data"/>와 같은가(끝 빈칸 하나는 짝이 없어 무시되므로 같음).</summary>
+    private static bool GameSeesSameData(string raw, ReadOnlySpan<char> data)
+    {
+        if (raw[0] != '#') return false;
+        var seen = raw.AsSpan(7);
+        return seen.Length / 2 == data.Length / 2 && seen.StartsWith(data, StringComparison.Ordinal);
+    }
 
     private static bool TryParseData(ReadOnlySpan<char> line, out int measure, out int channel, out ReadOnlySpan<char> data)
     {
         measure = channel = 0;
         data = default;
-        if (!IsDataShape(line) || !IsDigit(line[4]) || !IsDigit(line[5])) return false;
+        if (line.Length < 7 || line[0] != '#' || line[6] != ':') return false;
+        for (int i = 1; i <= 5; i++)
+            if (!IsDigit(line[i])) return false;
         measure = (line[1] - '0') * 100 + (line[2] - '0') * 10 + (line[3] - '0');
         channel = (line[4] - '0') * 10 + (line[5] - '0');
-        data = line.Slice(7).Trim();
+        data = SxtgBmsConverter.DataPart(line);
         return true;
     }
 
