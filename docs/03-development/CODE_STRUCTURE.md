@@ -1,6 +1,6 @@
 # 코드 구조
 
-`mod/` 49개 파일, 14,447줄 (2026-12-12 v2.11.43 갱신). 순수 모듈 단위 테스트는 `tests/SixtarGateMod.Tests/`(24개 테스트 파일, 575건; 테스트 스텁 `TestStubs.cs` 포함 `.cs` 25개)에 있습니다. 모듈 관계는 [ARCHITECTURE.md](../00-overview/ARCHITECTURE.md), 훅 목록은 [HOOK_TABLE.md](../02-systems/HOOK_TABLE.md).
+`mod/` 49개 파일, 14,492줄 (2026-12-12 v2.11.44 갱신). 순수 모듈 단위 테스트는 `tests/SixtarGateMod.Tests/`(24개 테스트 파일, 576건; 테스트 스텁 `TestStubs.cs` 포함 `.cs` 25개)에 있습니다. 모듈 관계는 [ARCHITECTURE.md](../00-overview/ARCHITECTURE.md), 훅 목록은 [HOOK_TABLE.md](../02-systems/HOOK_TABLE.md).
 
 | 파일 | 줄 | 역할 |
 | --- | ---: | --- |
@@ -17,10 +17,10 @@
 | `Loaders/PngDecoder.cs` | 364 | 관리 코드 PNG 디코더 (8비트 0/2/3/4/6 + 16비트 0/2/4/6 + 1/2/4비트 회색조·팔레트, null/`tRNS <= 256`/`IHDR`/`PLTE`/`MaxPixels` 검증, 단일 `IDAT` 무복사 스트림, 행 단위 언필터(`bpp`)·가로/세로 박스 축소) |
 | `Features/CustomJackets.cs` | 356 | 곡 선택(`TryGetCachedSprite`·목록 행 stale 방지), 로딩(`IsApplied` 무할당 체크·중복 재적용 생략), 일시정지, 결과 화면 자켓 오버라이드 |
 | `Managers/PatchSignatureCheck.cs` | 342 | 패치 인자 ↔ 훅 대상 시그니처 대조(이름·값/구조체/포인터 형식·위치 인자·`__instance`·`CompareResult` `IsAssignableFrom`·같은 크기 정수/열거형 반환·정확 대소문자 `FieldInfo`+`___0`), `PickOverload`, `PickChangedSignature`, `SameNameMethods` |
+| `Managers/HwaScan.cs` | 340 | hwa 폴더 순수 스캔(곡 폴더 열거·4개 이상 병렬 읽기, 곡 정보·BMS 머리 해석, 미디어 파일 선택, 곡 ID 충돌 번호, 지문 재사용) (순수 모듈) |
 | `Features/NoteEffects.cs` | 338 | 속도 카오스, 히든/페이드, `HeadPosition`/`NoteLength` 동적 패치 분리(`SetNotePatches`·동일 노트 포인터 캐시·`renderRange` 복구) |
 | `Managers/CustomTrackManager.cs` | 328 | hwa 스캔 조율(작업 스레드·원자적 스왑, `IsFavorite` 제외 복제, `RefreshIfChanged` 1초 간격, 폴더 삭제 시 미디어 실패 기록 초기화), 차트 텍스트 캐시(크기 포함) — 순수 스캔은 `HwaScan` 위임 |
 | `Loaders/SxtgBmsConverter.cs` | 325 | sxtg2 → 게임 BMS (`TryParseDataSpan` 빈 줄 제거, `#BPM0xx`·채널 `03` 3자리 정규화, 시간순 02/03·04/05 짝 검증 + XOR 토글, `MaxResolution = 3072`) |
-| `Managers/HwaScan.cs` | 309 | hwa 폴더 순수 스캔(곡 폴더 열거·4개 이상 병렬 읽기, 곡 정보·BMS 머리 해석, 미디어 파일 선택, 곡 ID 충돌 번호, 지문 재사용) (순수 모듈) |
 | `Managers/PatchPreflight.cs` | 305 | 패치 적용 전 사전 JIT(`Check`·`ResolveSignatureTypes`·`InlineField` `.cctor`) 및 JIT 없는 IL 토큰 검사(`CheckTokens`, `tools/sigcheck` 공용)·외부 코루틴 `MoveNext()` 검사 |
 | `Features/CustomNoteSkin.cs` | 305 | PNG 노트 스킨(스테이징 로드 실패 시 기존 유지, 작업 스레드 해독, 정확 `.png` 필터, `HwaStamp.FoldFiles` 실시간 핫리로드) + 스폰 훅(`GetNoteObejct`) |
 | `Features/Overlay.cs` | 293 | uGUI 즉시모드 그리기, `Item.Go` 캐시·단조 증가 `SiblingOrder`, `Box`/`Rgba`/`White`, `InvalidateSpriteCache`, `ForceRecheck`, 폰트 재해석 풀 전파 |
@@ -44,17 +44,17 @@
 | `Features/KeyLabel.cs` | 130 | 키뷰어 키 이름 축약: 긴/짧은 표시 이름(`Left Shift`/`LShift`) 모두, 넘패드 `N4`/`NENT`, 마우스 `LMB`, 문자 요소 단위 4글자 자르기 (순수 모듈) |
 | `Features/AttendancePopup.cs` | 110 | 출석 창 생략 (`moveNext == null` 우선 검사, `_setState != null`, `LambdaTranslator.LogWarning` 및 누락 state 3 경고) |
 | `Features/Unlock.cs` | 110 | 전곡·DLC·아이템 보유(`GetItems`/`IsOwned`)·숨김 곡(`FindHideTracks`)·스팀(`ContentsCheckerForSteam.IsContentOwned`) 해금 오버라이드 (8개 훅) |
+| `Managers/HwaStamp.cs` | 102 | 폴더 변경 감지 지문(파일 이름·크기·수정 시각, 루트·하위 폴더 I/O 예외 격리). `CustomTrackManager`·`CustomNoteSkin` 공용 |
 | `Managers/ModLog.cs` | 95 | 작업 스레드 로그 버퍼 (`DebugLog=0` 시 메인 로거 생략, `RunCaptured` 예외 보존) |
 | `Managers/AudioMath.cs` | 91 | 커스텀 음원 대상 해석(`TryParseAudioName`·`SelectAudioPath`) 및 스트림 위치 계산(`StartMs`·`TrySeekMs`) (순수 모듈) |
 | `Managers/IcfCacheFile.cs` | 88 | `IcfScanner` 결과 캐시 형식(`fingerprint=…`, `0xRVA=개수|이름`): 지문 비교, CRLF·BOM, 깨진 줄·개수 0/-2 이하 버림, 새 훅 대상이면 다시 훑기(`Covers`) (순수 모듈) |
-| `Managers/HwaStamp.cs` | 88 | 폴더 변경 감지 지문(파일 이름·크기·수정 시각, 루트·하위 폴더 I/O 예외 격리). `CustomTrackManager`·`CustomNoteSkin` 공용 |
 | `Features/CustomMusicSelect.cs` | 74 | 목록 복귀 위치 (`CUSTOM_` 접두사 검증 및 이탈 시 stale ID 정리) |
 | `Features/NoteCoverMath.cs` | 57 | 노트 레인 가림(Hidden/FadeIn/FadeOut) 알파 계산 및 0 이하/비유한 길이 `NaN` 방어 (순수 모듈) |
 | `Features/ShapeMask.cs` | 56 | 판정바 모양 마스크(캡슐·마름모, 흰색 RGBA·0.5px 안티에일리어싱), 모양 여부 판정 (순수 모듈) |
 | `Managers/ScoreMath.cs` | 51 | `MaxScore` 범위 맞춤(`< 1` 기본값 정규화, `double` 오버로드) 및 int 포화 점수 환산 |
 | `Models/CustomAlbumInfo.cs` | 36 | 앨범 정보 |
 
-## 순수 모듈 테스트 (`tests/SixtarGateMod.Tests/`, 575건)
+## 순수 모듈 테스트 (`tests/SixtarGateMod.Tests/`, 576건)
 
 | 파일 | 건수 | 대상 |
 | --- | ---: | --- |
@@ -77,7 +77,7 @@
 | `TextDecoderTests.cs` | 40 | `TextDecoder` UTF-8/UTF-16/UTF-32 BOM·무BOM·GBK/Big5/CP949/Shift-JIS 판별·짧은 CP949 한글의 반각 가타카나 오독 방지·진짜 반각 가타카나 유지·`ReadAllBytesShared` 공유 읽기·ANSI 중복 생략·lossy 폴백·캐시 일관성 |
 | `TrackInfoParserTests.cs` | 23 | `TrackInfoParser` 다국어 키·`LevelKeys` 우선순위·전각 구분자·주석/첫 값 우선·축약형(`:`/`-` 예외)/정상 따옴표 보존·Fast-Path |
 | `HwaStampTests.cs` | 8 | 스캔·변경 확인 지문 일치, 제자리/같은 크기 수정·새 폴더/빈 루트 감지, 하위 폴더 정렬 |
-| `HwaScanTests.cs` | 20 | 빈/누락 폴더, 메타데이터·미디어 우선순위(`demo.*` 제외), 곡 ID 충돌 번호, 지문 재사용·변경 재파싱, 12폴더 병렬 결정론 |
+| `HwaScanTests.cs` | 21 | 빈/누락 폴더, 메타데이터·미디어 우선순위(`demo.*` 제외), 곡 ID 충돌 번호, 지문 재사용·변경 재파싱, 12폴더 병렬 결정론 |
 | `OfflineSaveStoreTests.cs` | 52 | `OfflineSaveStore` 이름 펼침·`..`/`.` 거부·금지 문자·장치 이름·끝 점·긴 이름 해시·루트 밖 차단·쓰기/읽기/삭제 왕복·옛 폴더 보조 읽기·같은 내용 쓰기 생략·버퍼 경계 비교·언어 이름 |
 | `AtomicFileTests.cs` | 15 | `AtomicFile` 상위 폴더 생성·`.tmp` 미잔류·덮어쓰기·BOM 없음·줄 끝 줄바꿈, `durable` 바이트, 잠깐 잠긴 대상 재시도, 영구 실패 예외·임시 파일 정리, 일시 실패 분류 |
 | `SteamManifestTests.cs` | 24 | `SteamManifest` `buildid`(앞에 `TargetBuildID`가 있어도·대소문자·숫자 아님 거부), 업데이트 대기(`TargetBuildID` 불일치·0·`StateFlags` 6/1026/4), `steamapps` 경로 끝 구분자, 다른 핸들이 쓰기로 연 파일·BOM·없는 파일 읽기 |

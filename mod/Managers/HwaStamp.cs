@@ -51,6 +51,30 @@ public static class HwaStamp
         return dirs;
     }
 
+    /// <summary>
+    /// 차트가 없는 하위 폴더 <paramref name="dir"/> 안의 폴더들(이름 순). 압축을 풀면 자주 생기는 <c>hwa\곡\곡\chart.bms</c>나
+    /// 여러 곡을 묶은 <c>hwa\모음\곡들</c>을 한 단계까지만 더 본다(v2.11.44). 차트가 있는 폴더는 곡 하나이므로 안쪽을 보지 않는다.
+    /// 스캔과 변경 확인이 같은 폴더를 봐야 하므로 두 곳 모두 이 함수를 쓴다. 읽기 실패는 빈 배열.
+    /// </summary>
+    public static DirectoryInfo[] InnerSongDirs(DirectoryInfo dir, FileInfo[] files)
+    {
+        if (dir == null || IsMacArchiveDir(dir.Name) || HwaScan.HasChart(files)) return Array.Empty<DirectoryInfo>();
+        try { return Array.FindAll(SortedSubDirs(dir), static d => !IsMacArchiveDir(d.Name)); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return Array.Empty<DirectoryInfo>(); }
+    }
+
+    /// <summary>안쪽 폴더를 지문에 넣을 때 쓰는 이름(<c>바깥/안쪽</c>).</summary>
+    public static string InnerKey(DirectoryInfo outer, DirectoryInfo inner) => outer.Name + "/" + inner.Name;
+
+    private static bool IsMacArchiveDir(string name) => name.Equals("__MACOSX", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>폴더의 파일 목록. 스캔(HwaScan.GetSortedFiles)과 같이 읽기 실패 폴더는 빈 목록으로 본다(다른 폴더의 변경 감지가 멈추지 않게).</summary>
+    private static FileInfo[] FilesOf(DirectoryInfo dir)
+    {
+        try { return dir.GetFiles(); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return Array.Empty<FileInfo>(); }
+    }
+
     /// <summary>폴더 전체 지문(스캔 없이 변경 여부만 볼 때). 스캔이 쓰는 <see cref="Begin"/>/<see cref="AddFolder"/>와 같은 값.</summary>
     public static long Compute(string hwaFolder)
     {
@@ -65,23 +89,13 @@ public static class HwaStamp
         {
             return 0;
         }
-        long rootFold;
-        try { rootFold = FoldFiles(root.EnumerateFiles()); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            rootFold = FoldFiles(Array.Empty<FileInfo>());
-        }
-        long acc = Begin(rootFold, dirs.Length);
+        long acc = Begin(FoldFiles(FilesOf(root)), dirs.Length);
         foreach (var dir in dirs)
         {
-            long fold;
-            try { fold = FoldFiles(dir.EnumerateFiles()); }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                // 스캔(CustomTrackManager.GetSortedFiles)과 동일하게 읽기 실패 폴더는 빈 목록으로 처리해 다른 폴더 변경 감지가 멈추지 않게 함
-                fold = FoldFiles(Array.Empty<FileInfo>());
-            }
-            acc = AddFolder(acc, dir.Name, fold);
+            var files = FilesOf(dir);
+            acc = AddFolder(acc, dir.Name, FoldFiles(files));
+            foreach (var inner in InnerSongDirs(dir, files))
+                acc = AddFolder(acc, InnerKey(dir, inner), FoldFiles(FilesOf(inner)));
         }
         return acc;
     }

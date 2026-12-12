@@ -39,7 +39,8 @@ public static class HwaScan
     }
 
     /// <summary>
-    /// <paramref name="hwaFolder"/>(루트도 곡 폴더 하나로 쓰임)와 직계 하위 폴더를 훑는다. <paramref name="previous"/>에 지문이 같은
+    /// <paramref name="hwaFolder"/>(루트도 곡 폴더 하나로 쓰임)와 직계 하위 폴더를 훑는다. 직계 하위 폴더에 차트가 없으면 그 안쪽 폴더를
+    /// 한 단계 더 본다(<see cref="HwaStamp.InnerSongDirs"/>, v2.11.44). <paramref name="previous"/>에 지문이 같은
     /// 폴더가 있으면 곡 정보·BMS를 다시 읽지 않는다. 폴더가 없으면 빈 결과, 하위 폴더 열거 자체가 실패하면 null(이전 결과 유지).
     /// </summary>
     public static Result? Scan(string hwaFolder, IReadOnlyDictionary<string, CacheEntry>? previous)
@@ -63,11 +64,11 @@ public static class HwaScan
 
         var slots = new SlotResult[albumFolders.Count];
         if (albumFolders.Count >= 4)
-            Parallel.For(0, albumFolders.Count, di => slots[di] = ReadFolderSlot(albumFolders[di], previous));
+            Parallel.For(0, albumFolders.Count, di => slots[di] = ReadFolderSlot(albumFolders[di], previous, lookInside: di > 0));
         else
         {
             for (int di = 0; di < albumFolders.Count; di++)
-                slots[di] = ReadFolderSlot(albumFolders[di], previous);
+                slots[di] = ReadFolderSlot(albumFolders[di], previous, lookInside: di > 0);
         }
 
         // 단일 순회에서 HwaStamp.Compute와 같은 공식으로 전체 지문을 함께 계산해 중복 디렉터리 열거를 없앤다.
@@ -75,16 +76,27 @@ public static class HwaScan
         for (int di = 0; di < slots.Length; di++)
         {
             var slot = slots[di];
-            string folder = albumFolders[di].FullName;
             totalStamp = di == 0 ? HwaStamp.Begin(slot.Stamp, subDirs.Length) : HwaStamp.AddFolder(totalStamp, albumFolders[di].Name, slot.Stamp);
+            AddAlbum(albumFolders[di].FullName, slot);
+            if (slot.Inner == null) continue;
+            foreach (var (dir, inner) in slot.Inner)
+            {
+                totalStamp = HwaStamp.AddFolder(totalStamp, HwaStamp.InnerKey(albumFolders[di], dir), inner.Stamp);
+                AddAlbum(dir.FullName, inner);
+            }
+        }
+        result.Stamp = totalStamp;
+        return result;
 
+        void AddAlbum(string folder, SlotResult slot)
+        {
             if (slot.ErrorMessage != null)
             {
                 ModLog.Warning($"{LogPrefix} 곡 폴더 로드 실패 '{Path.GetFileName(folder)}': {slot.ErrorMessage}");
-                continue;
+                return;
             }
             if (slot.Album == null)
-                continue;
+                return;
 
             var album = slot.Album;
             string baseId = slot.BaseId!;
@@ -116,13 +128,13 @@ public static class HwaScan
                 ModLog.Debug(string.Create(CultureInfo.InvariantCulture,
                     $"{LogPrefix} 커스텀 곡 로드: '{album.Title}' - '{album.Artist}' (BPM: {album.Bpm}, 노트 길이: {album.Duration:F1}초, 자켓: {album.JacketPath}, BGA: {album.BgaPath}, 음원: {album.BgmPath}, 프리뷰: {album.PreviewPath})"));
         }
-        result.Stamp = totalStamp;
-        return result;
     }
 
-    private readonly record struct SlotResult(long Stamp, CustomAlbumInfo? Album, string? BaseId, bool Reused, string? ErrorMessage);
+    // 안쪽 폴더 결과를 품으므로 구조체가 아니라 클래스(자기 자신을 담은 제네릭 필드가 있는 구조체는 런타임마다 형식 로드가 까다롭다).
+    private sealed record SlotResult(long Stamp, CustomAlbumInfo? Album, string? BaseId, bool Reused, string? ErrorMessage,
+        List<(DirectoryInfo Dir, SlotResult Slot)>? Inner = null);
 
-    private static SlotResult ReadFolderSlot(DirectoryInfo dir, IReadOnlyDictionary<string, CacheEntry>? previous)
+    private static SlotResult ReadFolderSlot(DirectoryInfo dir, IReadOnlyDictionary<string, CacheEntry>? previous, bool lookInside)
     {
         // 폴더당 1회만 디렉터리를 읽고 정렬된 파일 목록을 메모리에서 재사용(곡 정보·차트·미디어 탐색·폴더 지문 공용).
         FileInfo[] infos = GetSortedFiles(dir);
@@ -135,7 +147,13 @@ public static class HwaScan
         string[] files = usable.ToArray();
         string? bmsFile = FindFirstByExtension(files, BmsExtensions);
         if (string.IsNullOrEmpty(bmsFile))
-            return new SlotResult(stamp, null, null, false, null);
+        {
+            List<(DirectoryInfo, SlotResult)>? inner = null;
+            if (lookInside)
+                foreach (var sub in HwaStamp.InnerSongDirs(dir, infos))
+                    (inner ??= new()).Add((sub, ReadFolderSlot(sub, previous, lookInside: false)));
+            return new SlotResult(stamp, null, null, false, null, inner);
+        }
 
         try
         {
@@ -271,6 +289,19 @@ public static class HwaScan
     /// </summary>
     public static bool IsAppleDouble(string? fileName)
         => fileName != null && fileName.StartsWith("._", StringComparison.Ordinal);
+
+    /// <summary>폴더에 차트 파일(<see cref="BmsExtensions"/>)이 있는가. 스캔이 고르는 규칙과 같다(<c>._</c> 부속 파일 제외).</summary>
+    public static bool HasChart(IEnumerable<FileInfo>? files)
+    {
+        if (files == null) return false;
+        foreach (var f in files)
+        {
+            if (f == null || IsAppleDouble(f.Name)) continue;
+            foreach (var ext in BmsExtensions)
+                if (f.Extension.Equals(ext, StringComparison.OrdinalIgnoreCase)) return true;
+        }
+        return false;
+    }
 
     public static string? FindNamedFile(string[] files, string baseName, string[] extensions)
     {
