@@ -1,6 +1,5 @@
 using System;
 using System.IO;
-using System.Text.RegularExpressions;
 
 namespace SixtarGateMod.Managers;
 
@@ -27,21 +26,83 @@ public static class SteamManifest
 
     /// <summary>
     /// 최상위 <c>"key"  "value"</c> 줄의 값(첫 번째, 키는 대소문자 무시·정확히 일치). 없으면 null.
-    /// 키 앞에 따옴표를 요구하므로 <c>buildid</c>로 <c>"TargetBuildID"</c>를 잘못 집지 않는다.
+    /// 키를 따옴표 단위 토큰으로 비교하므로 <c>buildid</c>로 <c>"TargetBuildID"</c>를 잘못 집지 않는다.
+    /// <para>
+    /// v2.11.39: 정규식 대신 Valve KeyValues 토큰을 직접 훑어 <b>중첩 깊이</b>를 센다. 최상위(<c>"AppState" { … }</c> 바로 안,
+    /// 또는 감싸는 블록 없는 조각)의 키만 받고 <c>InstalledDepots</c>·<c>UserConfig</c>·<c>MountedConfig</c> 같은 하위 블록 안의
+    /// 같은 이름 키는 건너뛴다. 전에는 문서 첫 일치를 썼으므로, Steam이 매니페스트 키 순서를 바꿔 하위 블록이 앞에 오면
+    /// 다른 값(예: 하위 블록의 <c>buildid</c>)을 설치 빌드로 읽을 수 있었다. 값 안의 <c>\"</c>·<c>\\</c> 이스케이프도 푼다.
+    /// </para>
     /// </summary>
     public static string? Field(string? acfText, string key)
     {
         if (string.IsNullOrEmpty(acfText) || string.IsNullOrEmpty(key)) return null;
-        try
+        ReadOnlySpan<char> text = acfText.AsSpan();
+        int depth = 0, pos = 0;
+        bool haveKey = false, keyMatches = false;
+        while (pos < text.Length)
         {
-            var m = Regex.Match(acfText, "\"" + Regex.Escape(key) + "\"[ \\t]+\"([^\"\\r\\n]*)\"",
-                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
-            return m.Success ? m.Groups[1].Value : null;
+            char c = text[pos];
+            if (c == '"')
+            {
+                if (!TryReadToken(text, ref pos, out int tokStart, out int tokEnd, out bool escaped)) return null; // 닫히지 않은 따옴표: 깨진 파일
+                if (!haveKey)
+                {
+                    haveKey = true;
+                    keyMatches = depth <= 1 && !escaped
+                        && text.Slice(tokStart, tokEnd - tokStart).Equals(key.AsSpan(), StringComparison.OrdinalIgnoreCase);
+                }
+                else
+                {
+                    if (keyMatches)
+                        return escaped ? Unescape(text.Slice(tokStart, tokEnd - tokStart)) : text.Slice(tokStart, tokEnd - tokStart).ToString();
+                    haveKey = false;
+                }
+                continue;
+            }
+            if (c == '{') { depth++; haveKey = false; }
+            else if (c == '}') { if (depth > 0) depth--; haveKey = false; }
+            else if (c == '/' && pos + 1 < text.Length && text[pos + 1] == '/')
+            {
+                // KeyValues 줄 주석
+                int nl = text.Slice(pos).IndexOfAny('\r', '\n');
+                pos = nl < 0 ? text.Length : pos + nl;
+                continue;
+            }
+            pos++;
         }
-        catch (RegexMatchTimeoutException)
+        return null;
+    }
+
+    /// <summary>
+    /// <paramref name="pos"/>의 여는 따옴표부터 닫는 따옴표까지 읽는다(백슬래시는 다음 글자를 건너뜀). 끝나면 pos는 닫는 따옴표 다음.
+    /// 닫는 따옴표가 없으면 false.
+    /// </summary>
+    private static bool TryReadToken(ReadOnlySpan<char> text, ref int pos, out int start, out int end, out bool escaped)
+    {
+        start = pos + 1;
+        escaped = false;
+        for (int i = start; i < text.Length; i++)
         {
-            return null;
+            char c = text[i];
+            if (c == '\\' && i + 1 < text.Length) { escaped = true; i++; continue; }
+            if (c == '"') { end = i; pos = i + 1; return true; }
         }
+        end = text.Length;
+        pos = text.Length;
+        return false;
+    }
+
+    private static string Unescape(ReadOnlySpan<char> raw)
+    {
+        var sb = new System.Text.StringBuilder(raw.Length);
+        for (int i = 0; i < raw.Length; i++)
+        {
+            char c = raw[i];
+            if (c == '\\' && i + 1 < raw.Length && (raw[i + 1] == '"' || raw[i + 1] == '\\')) c = raw[++i];
+            sb.Append(c);
+        }
+        return sb.ToString();
     }
 
     /// <summary>

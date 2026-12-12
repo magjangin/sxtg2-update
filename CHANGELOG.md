@@ -2,6 +2,15 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.11.39] - 2026-12-12
+
+> 89차 감사 — `SteamManifest.Field`를 중첩 깊이를 세는 KeyValues 토큰 스캐너로 교체(하위 블록의 같은 이름 키 무시). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 549건, `bodycheck`, `sigcheck`). 상세는 [REVIEW_2026-12-12.md](docs/03-development/REVIEW_2026-12-12.md) 89장.
+
+### 업데이트 내성 (`Managers/SteamManifest.cs`, `tests/SixtarGateMod.Tests/SteamManifestTests.cs`)
+- 문서 주석은 "최상위 키"였지만 정규식은 문서 첫 일치를 써서, Steam이 매니페스트 키 순서를 바꿔 `UserConfig`·`InstalledDepots` 같은 하위 블록이 앞에 오면 하위 블록의 같은 이름 키(`buildid`·`StateFlags`)를 설치 빌드·상태로 읽을 수 있었습니다. 이제 최상위(`"AppState" { … }` 바로 안, 또는 감싸는 블록 없는 조각)의 키만 받습니다.
+- 값 안의 `\"`·`\\` 이스케이프를 풀고, `//` 줄 주석·닫히지 않은 따옴표(깨진 파일 → null)를 처리합니다. 정규식(타임아웃 포함)이 필요 없어졌습니다.
+- `SteamManifestTests.Field_IgnoresSameNamedKeysInsideNestedBlocks`, `Field_HandlesEscapesCommentsAndBrokenText`를 추가했습니다.
+
 ## [2.11.38] - 2026-12-12
 
 > 88차 감사 — `ModConfigParser.InlineCommentStart` null 가드와 15회 연속 감사 기록 문서(`REVIEW_2026-12-12.md`) 신설. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 547건, `bodycheck`, `sigcheck`). 상세는 [REVIEW_2026-12-12.md](docs/03-development/REVIEW_2026-12-12.md) 88장.
