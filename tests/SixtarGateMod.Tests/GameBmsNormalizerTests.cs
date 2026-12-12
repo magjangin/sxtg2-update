@@ -37,6 +37,7 @@ public class GameBmsNormalizerTests
 
             var blocks = new List<(double Length, float Bpm)>();
             double prev = 0;
+            int prevCount = 0, prevSplit = 1;
             float bpm = m.BaseBpm;
             foreach (var (ms, ch, data) in parsed.Where(p => p.Channel is 3 or 8))
                 for (int i = 0; i < data.Length - 1; i += 2)
@@ -45,7 +46,10 @@ public class GameBmsNormalizerTests
                     if (token == "00") continue;
                     double pos = ms + (double)(i / 2) / (data.Length / 2);
                     Assert.True(pos >= prev, "변속이 시간순이 아니면 게임 블록 길이가 음수가 된다");
-                    blocks.Add((pos - prev, bpm));
+                    // Parse 0x7EDFA5: (이번 분자×앞 분모 - 앞 분자×이번 분모)×4 를 32비트 정수로 계산한다(넘치면 예외 없이 엉뚱한 길이)
+                    int split = data.Length / 2, count = i / 2 + split * ms;
+                    blocks.Add((unchecked((count * prevSplit - prevCount * split) * 4) / 4.0 / (split * prevSplit), bpm));
+                    (prevCount, prevSplit) = (count, split);
                     prev = pos;
                     bpm = ch == 3 ? int.Parse(token, NumberStyles.HexNumber, CultureInfo.InvariantCulture)
                         : float.Parse(Property("BPM" + token)!, NumberStyles.Number, CultureInfo.InvariantCulture);
@@ -240,6 +244,93 @@ public class GameBmsNormalizerTests
             Assert.Same(fixedChart, GameBmsNormalizer.Normalize(fixedChart, out var again));
             Assert.Null(again);
             Assert.Equal(BmsParser.Parse(sb.ToString().AsSpan()).MaxTime, BmsParser.Parse(fixedChart.AsSpan()).MaxTime, 2);
+        }
+    }
+
+    // ---- v2.11.51: 게임은 줄을 다듬지 않고 ^#(\d{3})(\d{2}):(.*) 로 읽는다(ParseList 0x7ED6B0) ----
+
+    [Theory]
+    [InlineData("#BPM 120\n#00111:0100  \n#00211:01\n")]             // 끝 빈칸 2개: "01","00","  " 세 칸으로 읽혀 유령 노트·박자 어긋남
+    [InlineData("#BPM 120\n#00111:0100\t\t\n#00211:01\n")]
+    [InlineData("#BPM 120\n  #00111:0100\n#00211:01\n")]             // 들여쓴 줄: 게임이 통째로 무시
+    [InlineData("#BPM 120\n#00111: 0100\n#00211:01\n")]              // 콜론 뒤 빈칸
+    [InlineData("#BPM 120\n#00111:0100 // 메모\n#00211:01\n")]       // 값 뒤 메모
+    [InlineData("#BPM 120\n#00111:01\n#00211:01\n#\uFF10\uFF10\uFF1111:01\n")] // 전각 숫자: \d에는 걸리고 int.Parse에서 예외
+    public void Whitespace_DoesNotShiftOrDropNotes(string chart)
+    {
+        var m = Fixed(chart, out var fixes);
+        Assert.NotNull(fixes);
+        Assert.Equal(new[] { (2.0, 11), (4.0, 11) }, m.Notes);
+        Assert.Equal(4.0, BmsParser.Parse(chart.AsSpan()).MaxTime, 3);
+    }
+
+    [Fact]
+    public void Whitespace_AfterBpmChange_IsNotReadAsUndefinedBpm()
+    {
+        string chart = "#BPM 120\n#BPM01 240\n#00108:01  \n#00211:01\n";
+        Assert.ThrowsAny<Exception>(() => GameModel.Parse(chart)); // "#BPM  " 정의를 찾다가 예외 → 곡 전체 1노트
+        Near(3.0, Assert.Single(Fixed(chart, out _).Notes).Time);
+    }
+
+    [Theory]
+    [InlineData("#BPM\n#BPM 120\n#00111:01\n")]
+    [InlineData("#BPM:120\n#BPM 120\n#00111:01\n")]
+    public void BpmHeaderWithoutValue_BeforeRealOne(string chart)
+    {
+        Assert.ThrowsAny<Exception>(() => GameModel.Parse(chart));
+        var m = Fixed(chart, out _);
+        Assert.Equal(120f, m.BaseBpm);
+        Near(2.0, Assert.Single(m.Notes).Time);
+    }
+
+    [Fact]
+    public void LastMeasure_KeepsNotesAfterItsStart()
+    {
+        var m = Fixed("#BPM 120\n#00001:01\n#99911:0101\n", out var fixes);
+        Assert.DoesNotContain("넘는", fixes);
+        Assert.Equal(2, m.Notes.Count);
+    }
+
+    /// <summary>
+    /// 게임은 변속 사이 길이를 (칸 수×칸 수×4×마디 수)인 32비트 정수로 구한다. 딱 떨어지지 않는 마디 길이 때문에 칸 수가 상한이면
+    /// 변속 두 개가 57마디만 떨어져도 넘쳐서 길이가 음수가 되고 그 뒤 시각이 모두 망가진다.
+    /// </summary>
+    [Fact]
+    public void FarApartBpmChangesAtOddPositions_DoNotOverflowGameArithmetic()
+    {
+        string chart = "#BPM 120\n#BPM01 180\n#BPM02 90\n#00002:0.70710678\n#00508:01\n#00602:0.61803399\n#20008:02\n#30011:01\n";
+        var m = Fixed(chart, out _);
+        Assert.InRange(Assert.Single(m.Notes).Time, BmsParser.Parse(chart.AsSpan()).MaxTime - 0.005, BmsParser.Parse(chart.AsSpan()).MaxTime + 0.005);
+    }
+
+    /// <summary>들여쓰기·콜론 뒤 빈칸·끝 빈칸·메모를 아무 데나 넣어도, 깨끗한 차트와 같은 노트·같은 곡 길이가 나와야 한다(변환기 포함).</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void RandomWhitespace_GivesSameNotesAsCleanChart(bool sxtg)
+    {
+        var rnd = new Random(51);
+        int[] channels = sxtg ? new[] { 16, 11, 12, 13, 18, 8 } : new[] { 11, 12, 19, 51, 59, 8 };
+        for (int round = 0; round < 300; round++)
+        {
+            var clean = new StringBuilder("#BPM 150\n#BPM01 75\n");
+            var messy = new StringBuilder("#BPM 150\n#BPM01 75\n");
+            for (int ms = 0; ms < 6; ms++)
+                foreach (int ch in channels)
+                {
+                    string data = string.Concat(Enumerable.Range(0, rnd.Next(1, 9)).Select(_ => rnd.Next(3) > 0 ? "00" : ch == 8 || !sxtg ? "01" : "0" + rnd.Next(1, 6)));
+                    string line = $"#{ms:D3}{ch:D2}:";
+                    clean.Append(line).Append(data).Append('\n');
+                    string lead = rnd.Next(8) == 0 ? "  " : "", gap = rnd.Next(8) == 0 ? " " : "";
+                    string tail = rnd.Next(8) switch { 0 => " ", 1 => "  ", 2 => "\t\t\t", 3 => " ;01 메모", _ => "" };
+                    messy.Append(lead).Append(line).Append(gap).Append(data).Append(tail).Append('\n');
+                }
+            string Prepare(string c) => GameBmsNormalizer.Normalize(SxtgBmsConverter.IsSxtgFormat(c) ? SxtgBmsConverter.Convert(c, out _) : c, out _);
+            var a = GameModel.Parse(Prepare(clean.ToString()));
+            var b = GameModel.Parse(Prepare(messy.ToString()));
+            Assert.Equal(a.Notes, b.Notes);
+            Assert.Equal(a.Longs, b.Longs);
+            Assert.Equal(BmsParser.Parse(clean.ToString().AsSpan()).MaxTime, BmsParser.Parse(messy.ToString().AsSpan()).MaxTime);
         }
     }
 

@@ -130,12 +130,12 @@ public static class BmsParser
             int measure = (line[1] - '0') * 100 + (line[2] - '0') * 10 + (line[3] - '0');
             if (measure > maxMeasure) maxMeasure = measure;
             var ch = line.Slice(4, 2);
-            var data = line.Slice(7);
+            var data = SxtgBmsConverter.DataPart(line);
 
             // 채널 02: 마디 길이 배율 (비정상적인 초대형 scale로 float Overflow가 나는 것을 막기 위해 상한 1000 적용)
             if (ch.Equals("02", StringComparison.Ordinal))
             {
-                if (double.TryParse(data.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out double scale)
+                if (double.TryParse(data, NumberStyles.Float, CultureInfo.InvariantCulture, out double scale)
                     && double.IsFinite(scale) && scale > 0.0 && scale <= 1000.0)
                     (measureScales ??= new Dictionary<int, double>())[measure] = scale;
                 if (!hasMore) break;
