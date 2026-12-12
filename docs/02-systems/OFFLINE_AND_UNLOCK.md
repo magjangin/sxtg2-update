@@ -114,9 +114,11 @@ DefaultBootLoader.Start (Renewal_Boot)
 
 ```text
 AttendanceController.Initialize (RVA 0x527920) → <WaitUpdateCheck>d__6 코루틴
+(아래 state는 MoveNext가 이어받을 때의 __1__state 값, 2026-12-12 MoveNext 0x53EC40 역어셈블로 다시 확인)
   state 0: 업데이트 확인 대기
-  state 1: IRequestService로 출석표 → _attendanceTableData
-  state 2: IUserDataService로 오늘 보상 → _attendanceReward
+  state 1: IRequestService로 출석표 요청 → WaitUntil(loadedTable) → state 2
+  state 2: _attendanceTableData(+0x30)가 null이면 _loadingAttendanceData = null 후 종료(state −1, 팝업 없음)
+           아니면 IUserDataService로 오늘 보상 요청 → WaitUntil(loadedAttendanceReward) → state 3
   state 3: _loadingAttendanceData = null
            보상을 받을 수 있으면 Debug.Log("receivable attendance reward!!!")
            + PopupModule.OpenPopup<AttendanceRewardPopup>
@@ -126,4 +128,5 @@ AttendanceController.Initialize (RVA 0x527920) → <WaitUpdateCheck>d__6 코루�
 - 데이터는 남아 있어 게임의 `OpenAttendancePopup`(RVA `0x5279C0`)은 그대로 동작합니다.
 - 서버로 아무것도 보내지 않습니다. 보상은 받지 않은 상태로 남습니다.
 - `<WaitUpdateCheck>b__7`은 다른 함수와 주소를 공유하므로 패치하지 않습니다.
-- 실기 확인: 로그 `[Attendance] 출석 보상 팝업 자동 표시를 건너뜀 (SkipAttendancePopup=1)`.
+- **`BlockSave=1`(서버 차단)일 때:** `OfflineBypass`의 `BackEndRequestService.GetAttendanceEventTable` 패치가 출석표 콜백에 null을 넘기므로, 게임 코루틴이 state 2에서 팝업 없이 끝나고 위 Prefix(state 3)는 실행되지 않습니다. 이때 로그는 `[Attendance] 출석표가 없어 게임이 출석 확인을 팝업 없이 끝냄 …`(일반 메시지)입니다. v2.6.0~v2.11.49는 이 정상 종료를 `… state 3을 거치지 않고 종료 … 게임 업데이트로 상태 머신 번호가 바뀌었을 수 있음` **경고로 잘못 찍었습니다**(게임을 켤 때마다, 오경보). v2.11.50부터 이 경고는 출석표를 받고도 state 3을 거치지 않았을 때만 뜹니다.
+- 실기 확인: 로그 `[Attendance] 출석 보상 팝업 자동 표시를 건너뜀 (SkipAttendancePopup=1)` — 출석표가 오는 경우(`BlockSave=0`)에만 나옵니다.
