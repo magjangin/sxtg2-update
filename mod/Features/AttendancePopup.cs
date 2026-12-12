@@ -97,7 +97,15 @@ public static class AttendancePopup
                 if (state == -1)
                 {
                     _stateMissedWarned = true;
-                    Melon<Core>.Logger.Warning("[Attendance] WaitUpdateCheck 코루틴이 state 3을 거치지 않고 종료되었습니다 — 게임 업데이트로 상태 머신 번호가 바뀌었을 수 있음");
+                    // v2.11.50: 출석표가 없으면 게임 코루틴은 state 2에서 _loadingAttendanceData만 비우고 팝업 없이 끝난다
+                    // (MoveNext 0x53EC40 역어셈블 확인: [this+0x30] == null → false 반환). BlockSave=1이면 OfflineBypass가
+                    // GetAttendanceEventTable에 null 출석표를 주므로 게임을 켤 때마다 이 경로다. 전에는 이것도 "게임 업데이트로
+                    // 상태 머신 번호가 바뀌었을 수 있음" 경고로 찍었다(오경보). 출석표가 있었는데도 state 3을 안 거쳤을 때만 경고한다.
+                    var owner = _getOwner?.Invoke(__instance);
+                    if (owner != null && owner._attendanceTableData == null)
+                        Melon<Core>.Logger.Msg("[Attendance] 출석표가 없어 게임이 출석 확인을 팝업 없이 끝냄 (BlockSave=1이면 오프라인 차단으로 출석표가 비는 정상 동작)");
+                    else
+                        Melon<Core>.Logger.Warning("[Attendance] WaitUpdateCheck 코루틴이 출석표를 받고도 state 3을 거치지 않고 종료되었습니다 — 게임 업데이트로 상태 머신 번호가 바뀌었을 수 있음");
                 }
             }
             catch (Exception ex)
