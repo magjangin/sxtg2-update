@@ -46,7 +46,7 @@ public static class CustomNoteSkin
         var all = dir.GetFiles("*", SearchOption.TopDirectoryOnly);
         var list = new List<FileInfo>(all.Length);
         foreach (var f in all)
-            if (Path.GetExtension(f.Name).Equals(".png", StringComparison.OrdinalIgnoreCase))
+            if (Path.GetExtension(f.Name).Equals(".png", StringComparison.OrdinalIgnoreCase) && !HwaScan.IsAppleDouble(f.Name))
                 list.Add(f);
         return list.ToArray();
     }
