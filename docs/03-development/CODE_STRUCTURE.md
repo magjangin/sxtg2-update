@@ -1,6 +1,6 @@
 # 코드 구조
 
-`mod/` 50개 파일, 14,928줄 (2026-12-12 v2.11.49 갱신). 순수 모듈 단위 테스트는 `tests/SixtarGateMod.Tests/`(25개 테스트 파일, 615건; 테스트 스텁 `TestStubs.cs` 포함 `.cs` 26개)에 있습니다. 모듈 관계는 [ARCHITECTURE.md](../00-overview/ARCHITECTURE.md), 훅 목록은 [HOOK_TABLE.md](../02-systems/HOOK_TABLE.md).
+`mod/` 50개 파일, 14,936줄 (2026-12-12 v2.11.50 갱신). 순수 모듈 단위 테스트는 `tests/SixtarGateMod.Tests/`(25개 테스트 파일, 615건; 테스트 스텁 `TestStubs.cs` 포함 `.cs` 26개)에 있습니다. 모듈 관계는 [ARCHITECTURE.md](../00-overview/ARCHITECTURE.md), 훅 목록은 [HOOK_TABLE.md](../02-systems/HOOK_TABLE.md).
 
 | 파일 | 줄 | 역할 |
 | --- | ---: | --- |
@@ -43,7 +43,7 @@
 | `Features/PauseWatch.cs` | 150 | 일시정지 상태 추적(`_pauseTime`, `_processorObj` 관리 참조 + `CommonPauseProcessor.IsPaused` 폴백)으로 오버레이 숨김, `PlayStyle` 동기화 (5개 훅) |
 | `Features/KeyViewer.cs` | 141 | 키뷰어 (`InputListenerForUnityNewInputSystem` 우선, `SixtarInputAction` `NoInlining` 격리, `ResetBindings` `Array.Clear`) |
 | `Features/KeyLabel.cs` | 130 | 키뷰어 키 이름 축약: 긴/짧은 표시 이름(`Left Shift`/`LShift`) 모두, 넘패드 `N4`/`NENT`, 마우스 `LMB`, 문자 요소 단위 4글자 자르기 (순수 모듈) |
-| `Features/AttendancePopup.cs` | 110 | 출석 창 생략 (`moveNext == null` 우선 검사, `_setState != null`, `LambdaTranslator.LogWarning` 및 누락 state 3 경고) |
+| `Features/AttendancePopup.cs` | 118 | 출석 창 생략 (`moveNext == null` 우선 검사, `_setState != null`, `LambdaTranslator.LogWarning` 및 누락 state 3 경고) |
 | `Features/Unlock.cs` | 110 | 전곡·DLC·아이템 보유(`GetItems`/`IsOwned`)·숨김 곡(`FindHideTracks`)·스팀(`ContentsCheckerForSteam.IsContentOwned`) 해금 오버라이드 (8개 훅) |
 | `Managers/HwaStamp.cs` | 102 | 폴더 변경 감지 지문(파일 이름·크기·수정 시각, 루트·하위 폴더 I/O 예외 격리). `CustomTrackManager`·`CustomNoteSkin` 공용 |
 | `Managers/ModLog.cs` | 95 | 작업 스레드 로그 버퍼 (`DebugLog=0` 시 메인 로거 생략, `RunCaptured` 예외 보존) |
