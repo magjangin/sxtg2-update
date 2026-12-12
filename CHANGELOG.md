@@ -2,6 +2,17 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.11.42] - 2026-12-12
+
+> 92차 감사 — 스캔 순간 잠겨 있던 차트·곡 정보가 기본값(BPM 150, 폴더 이름)으로 굳던 문제. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 574건, `bodycheck`, `sigcheck`). 상세는 [REVIEW_2026-12-12.md](docs/03-development/REVIEW_2026-12-12.md) 92장.
+
+### 고침 (`Managers/HwaScan.cs`, `Managers/CustomTrackManager.cs`, `Loaders/`)
+- 차트 편집기나 백신이 파일을 잠근 순간에 CUSTOM 탭에 들어가면 그 곡이 기본 BPM·폴더 이름으로 표시되고, 파일을 다시 저장하거나 게임을 다시 켤 때까지 그대로이던 문제를 고쳤습니다. 이제 지난번에 읽은 값을 보여 주고 다음에 탭에 들어갈 때 다시 읽습니다.
+- 파일 읽기가 잠깐 막히면 20·40ms 뒤 두 번 더 시도합니다(차트·곡 정보·자켓·오프라인 세이브 공통).
+
+### 테스트
+- 실제로 파일을 잠근 채 스캔하는 검사 2건을 추가했습니다.
+
 ## [2.11.41] - 2026-12-12
 
 > 91차 감사 — `info.txt` 난이도에 읽을 수 없는 값이 섞이면 뒤 난이도가 앞자리로 밀리던 문제. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 572건, `bodycheck`, `sigcheck`). 상세는 [REVIEW_2026-12-12.md](docs/03-development/REVIEW_2026-12-12.md) 91장.
