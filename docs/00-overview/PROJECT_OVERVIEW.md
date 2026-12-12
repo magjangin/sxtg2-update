@@ -19,7 +19,7 @@ Mono 시절 모드 `sxtg2`가 하던 일을 IL2CPP로 다시 만든 것이 출�
 | Steam Build | `26945073` (`Release 1 (1028)`, 2026-11-27. 이전: `26455233`, `26218612`) |
 | 엔진 | Unity `2022.3.50f1`, IL2CPP x64, 메타데이터 v31 |
 | 모드 로더 | MelonLoader 0.7.3 (.NET 6) |
-| 모드 버전 | 2.11.39 (`mod/Core.cs`의 `MelonInfo`, `mod/SixtarGateMod.csproj`의 `<Version>`) |
+| 모드 버전 | 2.11.40 (`mod/Core.cs`의 `MelonInfo`, `mod/SixtarGateMod.csproj`의 `<Version>`) |
 
 ## sxtg2와 다른 점
 

@@ -2,6 +2,17 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.11.40] - 2026-12-12
+
+> 90차 감사 — CP949로 저장한 BMS의 한국어 제목이 일본어 한자·반각 가타카나로 깨지던 경우를 바로잡음. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 558건, `bodycheck`, `sigcheck`). 상세는 [REVIEW_2026-12-12.md](docs/03-development/REVIEW_2026-12-12.md) 90장.
+
+### 고침 (`Loaders/TextDecoder.cs`)
+- 곡 정보 파일 없이 BMS `#TITLE`/`#ARTIST`를 쓰는 곡에서, UTF-8이 아닌 한국어 제목 일부(`사랑했지만`, `고래사냥`, `낭만고양이` 등)가 `ｻ邯鉎ﾟﾁｸ`처럼 깨져 보이던 문제를 고쳤습니다. v2.6.3의 규칙은 반각 가타카나만 나온 경우만 걸러, 드문 한자가 섞이면 그대로 통과했습니다. 한국 곡 제목 28개 기준 깨짐 5개 → 0개.
+- 일본어 제목은 그대로 Shift-JIS로 읽습니다(2수준 한자만 있는 제목·반각 가타카나 제목 포함).
+
+### 테스트
+- `TextDecoderTests`에 한국어 제목 5건, 일본어 제목 4건을 추가했습니다.
+
 ## [2.11.39] - 2026-12-12
 
 > 89차 감사 — `SteamManifest.Field`를 중첩 깊이를 세는 KeyValues 토큰 스캐너로 교체(하위 블록의 같은 이름 키 무시). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 549건, `bodycheck`, `sigcheck`). 상세는 [REVIEW_2026-12-12.md](docs/03-development/REVIEW_2026-12-12.md) 89장.

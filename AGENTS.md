@@ -44,7 +44,7 @@
   dotnet build mod/SixtarGateMod.csproj
   ```
   - 빌드 후 `$(GameDir)\Mods\`가 있으면 `SixtarGateMod.dll`을 자동 복사함(게임 실행 중 잠겨 있으면 경고만 출력). 복사 생략 시 `-p:SkipDeploy=true`.
-- **순수 모듈 단위 테스트 (게임 DLL 불필요, 24개 테스트 파일 549건, GitHub Actions CI `ubuntu-latest` .NET 8 Release 연동, CI는 이어서 `tools/bodycheck`·`dumpdiff`(+ `--self-test`: 업데이트 점검 [2b] 새 서버·Steam 의존 멤버 거르기)·`lambdascan` 빌드도 실행, MelonLoader와 같은 **세계화 고정 모드**(`InvariantGlobalization`)로 실행 — 게임 안에서 `CultureInfo.Current*`는 늘 고정 문화권(v2.7.8)):**
+- **순수 모듈 단위 테스트 (게임 DLL 불필요, 24개 테스트 파일 558건, GitHub Actions CI `ubuntu-latest` .NET 8 Release 연동, CI는 이어서 `tools/bodycheck`·`dumpdiff`(+ `--self-test`: 업데이트 점검 [2b] 새 서버·Steam 의존 멤버 거르기)·`lambdascan` 빌드도 실행, MelonLoader와 같은 **세계화 고정 모드**(`InvariantGlobalization`)로 실행 — 게임 안에서 `CultureInfo.Current*`는 늘 고정 문화권(v2.7.8)):**
   ```powershell
   dotnet test tests/SixtarGateMod.Tests/SixtarGateMod.Tests.csproj
   ```
