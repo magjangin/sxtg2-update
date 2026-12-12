@@ -179,6 +179,16 @@ public class ModConfigParserTests
     public void StripInlineComment_RemovesTrailingComment(string value, string expected)
         => Assert.Equal(expected, ModConfigParser.StripInlineComment(value));
 
+    [Theory]
+    [InlineData(null, -1)]
+    [InlineData("", -1)]
+    [InlineData("#", -1)]
+    [InlineData("1 # c", 1)]
+    [InlineData("a // b", 1)]
+    [InlineData("a/b", -1)]
+    public void InlineCommentStart_HandlesNullAndEdges(string? value, int expected)
+        => Assert.Equal(expected, ModConfigParser.InlineCommentStart(value)); // null은 -1(v2.11.38, 전엔 NullReferenceException)
+
     [Fact]
     public void ParseLines_InlineCommentDoesNotBreakValues()
     {
