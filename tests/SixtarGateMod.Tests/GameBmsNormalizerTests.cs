@@ -243,6 +243,25 @@ public class GameBmsNormalizerTests
         }
     }
 
+    /// <summary>깨진 차트를 넣어도 예외 없이, 게임 모형이 거부하지 않는 차트가 나와야 한다.</summary>
+    [Fact]
+    public void BrokenCharts_NeverThrow_AndStayReadable()
+    {
+        var rnd = new Random(20261212);
+        string[] pieces = { "#", "BPM", "bpm", "01", "00", "0A", "ZZ", " ", "\t", ":", "#BPM", "#BPM01", "150", "-5", "0", "1e3", "NaN", "0.75", "999", "001", "02", "03", "08",
+            "11", "16", "51", "59", "\r\n", "\n", "\n", "#00102:", "#00111:", "#99951:", "#00108:", "#00103:", "#99902:1000", "가", "１", "*" };
+        for (int i = 0; i < 4000; i++)
+        {
+            var sb = new StringBuilder();
+            for (int n = rnd.Next(60); n >= 0; n--) sb.Append(pieces[rnd.Next(pieces.Length)]);
+            string chart = sb.ToString();
+            string result = GameBmsNormalizer.Normalize(chart, out var fixes);
+            if (chart.Length == 0) continue;
+            var ex = Record.Exception(() => GameModel.Parse(result));
+            Assert.True(ex == null, $"{ex?.GetType().Name}: {ex?.Message}\n고침: {fixes}\n입력: {chart}\n결과: {result}");
+        }
+    }
+
     [Fact]
     public void Headers_AndNonChartLines_AreKept()
     {

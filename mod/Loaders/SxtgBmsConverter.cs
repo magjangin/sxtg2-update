@@ -219,9 +219,13 @@ public static class SxtgBmsConverter
         return true;
     }
 
-    public static string Convert(string content, out int convertedNotes)
+    public static string Convert(string content, out int convertedNotes) => Convert(content, out convertedNotes, out _);
+
+    /// <param name="orphans">짝이 없어 뺀 롱노트·OPEN 표시: "마디(채널)" 목록(차트 만드는 사람에게 알리는 용도, v2.11.49).</param>
+    public static string Convert(string content, out int convertedNotes, out List<string> orphans)
     {
         convertedNotes = 0;
+        orphans = new List<string>();
         if (string.IsNullOrEmpty(content)) return content ?? "";
         var output = new StringBuilder(content.Length);
         // (measure, channel) -> list of (index, length) marker positions
@@ -287,6 +291,7 @@ public static class SxtgBmsConverter
                         open = true;
                         startEv = (ev.Measure, ev.Index, ev.Length);
                     }
+                    else orphans.Add(Orphan(ev.Measure, targetCh, "시작"));
                 }
                 else if (open)
                 {
@@ -295,7 +300,9 @@ public static class SxtgBmsConverter
                     AddMarker(groups, ev.Measure, targetCh, ev.Index, ev.Length);
                     convertedNotes += 2;
                 }
+                else orphans.Add(Orphan(ev.Measure, targetCh, "끝"));
             }
+            if (open) orphans.Add(Orphan(startEv.Measure, targetCh, "시작"));
         }
 
         char[]? slotBuf = null;
@@ -330,6 +337,15 @@ public static class SxtgBmsConverter
         }
 
         return output.ToString();
+    }
+
+    private static string Orphan(int measure, int targetChannel, string what)
+    {
+        // 사용자가 편집기에서 찾을 수 있게 변환 전 sxtg2 채널로 적는다(OPEN은 여러 채널이 한 줄로 모여 이름만)
+        string channel = "OPEN";
+        foreach (var (source, target) in ChannelMap)
+            if (target + 40 == targetChannel) channel = "채널 " + source.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        return $"{measure}마디 {channel} {what}";
     }
 
     private static void AddMarker(
