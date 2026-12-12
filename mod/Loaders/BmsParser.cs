@@ -13,7 +13,7 @@ namespace SixtarGateMod.Loaders;
 /// </summary>
 public static class BmsParser
 {
-    public sealed record ParseResult(float BaseBpm, float MaxTime, string Title = "", string Artist = "");
+    public sealed record ParseResult(float BaseBpm, float MaxTime, string Title = "", string Artist = "", bool HasNotes = false);
 
     private const float DefaultBpm = 150f;
     private const char Replacement = (char)0xFFFD; // undecodable byte marker
@@ -269,7 +269,9 @@ public static class BmsParser
                 if (float.IsFinite(t) && t > maxTime) maxTime = t;
             }
         }
-        return new ParseResult(baseBpm, maxTime, title, artist);
+        bool hasNotes = false;
+        foreach (var lane in notesByLane) hasNotes |= lane is { Count: > 0 };
+        return new ParseResult(baseBpm, maxTime, title, artist, hasNotes);
     }
 
     private static Func<int, double, float> BuildTimeMapper(
