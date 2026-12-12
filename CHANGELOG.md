@@ -2,6 +2,14 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.11.36] - 2026-12-12
+
+> 86차 감사 — `LambdaTranslator` 번역 사전 읽기 정규식에 1초 제한·정적 캐시 적용. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 540건, `bodycheck`, `sigcheck`).
+
+### 업데이트 내성 · 성능 (`Managers/LambdaTranslator.cs`)
+- 번역 사전(`SixtarGateMod.LambdaMap.json`) 항목 정규식 `EntryRx`와 빌드 지문 정규식에 1초 매칭 제한을 걸었습니다(필드 정규식 `FieldRegex`와 같은 값). 깨지거나 비정상적으로 큰 사전 파일에서 매칭이 길어지면 `RegexMatchTimeoutException` → 기존 호출부 처리대로 빈 사전에서 재번역합니다. 전에는 제한이 없어 그동안 부팅이 멈출 수 있었습니다.
+- 빌드 지문 정규식을 정적 `Regex` 하나로 만들어, 정적 `Regex.Match` 캐시(15개)에 기대 패턴을 다시 해석하지 않게 했습니다.
+
 ## [2.11.35] - 2026-12-12
 
 > 85차 감사 — `AtomicFile` 쓰기 인자 검사를 임시 파일 생성 전으로 당김. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 540건, `bodycheck`, `sigcheck`).
