@@ -255,6 +255,18 @@ public class SourceHygieneTests
         Assert.Matches($@"\[""{build}""\]\s*=\s*\(\s*[\d_]+\s*,\s*""[0-9A-F]{{8}}""\s*\)", guard);
     }
 
+    // v2.11.45: CI 동시성 그룹이 브랜치 단위면 연달아 머지할 때 main의 중간 커밋 검사가 취소돼 어느 릴리즈에서 깨졌는지 알 수 없다.
+    [Fact]
+    public void CiDoesNotCancelMainCommits()
+    {
+        string ci = File.ReadAllText(Path.Combine(RepoRoot(), ".github", "workflows", "ci.yml"));
+        var group = Regex.Match(ci, @"(?m)^\s+group:\s*(?<v>.+)$");
+        var cancel = Regex.Match(ci, @"(?m)^\s+cancel-in-progress:\s*(?<v>.+)$");
+        Assert.True(group.Success && cancel.Success, "ci.yml의 concurrency 설정을 찾지 못함");
+        Assert.Contains("github.sha", group.Groups["v"].Value);
+        Assert.Contains("pull_request", cancel.Groups["v"].Value);
+    }
+
     [Fact]
     public void VersionIsTheSameInCsprojAndMelonInfo()
     {
