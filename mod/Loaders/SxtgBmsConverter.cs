@@ -210,13 +210,22 @@ public static class SxtgBmsConverter
         if (span.Length < 7 || span[0] != '#' || span[6] != ':') return false;
         for (int i = 1; i <= 5; i++)
             if (span[i] < '0' || span[i] > '9') return false;
-        var rawData = span.Slice(7);
-        for (int i = 0; i < rawData.Length; i++)
-            if (char.IsWhiteSpace(rawData[i])) return false;
         measure = (span[1] - '0') * 100 + (span[2] - '0') * 10 + (span[3] - '0');
         channel = (span[4] - '0') * 10 + (span[5] - '0');
-        data = rawData;
+        data = DataPart(span);
         return true;
+    }
+
+    /// <summary>
+    /// 데이터 줄(<c>#mmmcc:값</c>)의 값 부분: 콜론 뒤 빈칸을 건너뛰고 다음 빈칸에서 끝낸다(끝 빈칸·뒤에 적은 메모 제외). 변환·곡 길이 계산·게임용 정리가
+    /// 같은 값을 봐야 해서 한 곳에 둔다(v2.11.51). 전에는 변환기가 빈칸이 낀 줄을 노트 줄로 보지 않아, 그 줄만 변환되지 않은 레인으로 게임에 넘어갔다.
+    /// </summary>
+    internal static ReadOnlySpan<char> DataPart(ReadOnlySpan<char> line)
+    {
+        var data = line.Slice(7).Trim();
+        for (int i = 0; i < data.Length; i++)
+            if (char.IsWhiteSpace(data[i])) return data.Slice(0, i);
+        return data;
     }
 
     public static string Convert(string content, out int convertedNotes) => Convert(content, out convertedNotes, out _);
