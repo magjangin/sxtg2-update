@@ -13,6 +13,8 @@ public class CustomAlbumInfo
     public List<int> Difficulties { get; set; } = new() { 1, 4, 7, 10 };
     /// <summary>곡 정보나 차트 파일이 있는데 못 읽음(잠김 등). 이 앨범은 재사용 기록에 넣지 않고 다음 확인 때 다시 읽는다(v2.11.42).</summary>
     public bool ReadFailed { get; set; }
+    /// <summary>차트에서 노트를 하나라도 읽었는가(진단 로그용, v2.11.46).</summary>
+    public bool HasNotes { get; set; }
 
     // Set at scan time only for files that exist. The Has* checks run inside per-frame / per-row hooks
     // (BackgroundUIProcessor.IsVideoPlayable, jacket callbacks), so they must not touch the disk.

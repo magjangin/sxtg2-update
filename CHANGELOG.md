@@ -2,6 +2,17 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.11.46] - 2026-12-12
+
+> 96차 감사 — 노트·음원이 없는 곡과 차트 없는 폴더를 로그로 알림. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 578건, `bodycheck`, `sigcheck`, 실제 커스텀 곡 15개 스캔에서 잘못된 경고 0건). 상세는 [REVIEW_2026-12-12.md](docs/03-development/REVIEW_2026-12-12.md) 96장.
+
+### 개선 (`Managers/HwaScan.cs`)
+- 곡 폴더를 새로 읽을 때 흔한 실수를 `Latest.log`에 한 줄로 알립니다: 노트를 찾지 못한 차트, 음원 없음(`.flac`·`.m4a` 등 쓸 수 없는 파일 이름 포함), `.mp4`가 아닌 영상.
+- 차트가 없어 목록에서 빠진 폴더 이름을 알립니다. 예전에는 아무 안내가 없었습니다.
+
+### 테스트
+- `HwaScanTests.Scan_ReportsCommonMistakesOnce`를 추가했습니다.
+
 ## [2.11.45] - 2026-12-12
 
 > 95차 감사 — 연달아 머지할 때 main 커밋의 CI 검사가 취소되던 문제. 모드 동작 변화 없음. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 577건, `bodycheck`, `sigcheck`). 상세는 [REVIEW_2026-12-12.md](docs/03-development/REVIEW_2026-12-12.md) 95장.
