@@ -2,6 +2,17 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.11.45] - 2026-12-12
+
+> 95차 감사 — 연달아 머지할 때 main 커밋의 CI 검사가 취소되던 문제. 모드 동작 변화 없음. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 577건, `bodycheck`, `sigcheck`). 상세는 [REVIEW_2026-12-12.md](docs/03-development/REVIEW_2026-12-12.md) 95장.
+
+### 개발 환경 (`.github/workflows/ci.yml`)
+- main은 커밋마다 검사를 끝까지 돌립니다(PR만 이전 검사 취소). `v2.11.20`~`v2.11.33` 중 13개 커밋이 검사 결과 없이 `cancelled`로 남아 있었습니다.
+- Node.js 20 지원 종료 경고가 뜨던 액션을 `checkout@v7`·`setup-dotnet@v6`·`cache@v6`으로 올렸습니다.
+
+### 테스트
+- 동시성 설정이 되돌아가지 않게 막는 `CiDoesNotCancelMainCommits`를 추가했습니다.
+
 ## [2.11.44] - 2026-12-12
 
 > 94차 감사 — 압축을 풀며 폴더가 한 번 더 생긴 곡(`hwa\곡\곡\`)과 묶음 폴더(`hwa\모음\곡들\`)를 인식. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 576건, `bodycheck`, `sigcheck`). 상세는 [REVIEW_2026-12-12.md](docs/03-development/REVIEW_2026-12-12.md) 94장.
