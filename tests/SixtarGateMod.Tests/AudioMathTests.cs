@@ -23,6 +23,18 @@ public class AudioMathTests
         Assert.Equal(expectedPreview, isPreview);
     }
 
+    [Fact]
+    public void TryParseAudioName_NonPreviewCustomName_ReturnsSameInstance()
+    {
+        // 접두사 없는 커스텀 이름은 새 문자열을 만들지 않고 입력을 그대로 돌려준다(v2.11.37)
+        string input = "CUSTOM_" + "same";
+        Assert.True(AudioMath.TryParseAudioName(input, out string trackId, out bool isPreview));
+        Assert.Same(input, trackId);
+        Assert.False(isPreview);
+        Assert.False(AudioMath.TryParseAudioName("preview_", out trackId, out _));
+        Assert.Equal("", trackId);
+    }
+
     // v2.10.7: VBR MP3 본곡은 FMOD ACCURATETIME으로 열어 곡 길이·재개 위치를 정확히(프리뷰·비MPEG는 열기 비용 없이).
     [Theory]
     [InlineData(@"C:\hwa\song\bgm.mp3", false, true)]

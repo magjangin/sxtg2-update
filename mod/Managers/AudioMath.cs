@@ -22,15 +22,17 @@ public static class AudioMath
         if (string.IsNullOrEmpty(audioName))
             return false;
 
-        string candidate = audioName;
-        bool hasPreview = candidate.StartsWith(PreviewPrefix, StringComparison.OrdinalIgnoreCase);
+        // v2.11.37: 판정은 스팬으로 하고, 커스텀 곡일 때만 문자열을 만든다. 이 함수는 SoundModuleForFMOD.Play 훅에서 공식 곡
+        // 본곡·프리뷰 재생마다 불리는데, 전에는 "preview_..." 이름마다 Substring으로 새 문자열을 만든 뒤 버렸다.
+        ReadOnlySpan<char> name = audioName.AsSpan();
+        bool hasPreview = name.StartsWith(PreviewPrefix.AsSpan(), StringComparison.OrdinalIgnoreCase);
         if (hasPreview)
-            candidate = candidate.Substring(PreviewPrefix.Length);
+            name = name.Slice(PreviewPrefix.Length);
 
-        if (!HwaScan.IsCustomTrackId(candidate))
+        if (!HwaScan.IsCustomTrackId(name))
             return false;
 
-        trackId = candidate;
+        trackId = hasPreview ? name.ToString() : audioName;
         isPreview = hasPreview;
         return true;
     }
