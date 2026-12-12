@@ -191,6 +191,41 @@ public sealed class HwaScanTests : IDisposable
         Assert.Equal(HwaStamp.Compute(_root), result.Stamp);
     }
 
+    // v2.11.44: 압축을 풀면 자주 생기는 hwa\곡\곡\, 여러 곡을 묶은 hwa\모음\곡들\도 한 단계까지 읽는다.
+    [Fact]
+    public void Scan_LooksOneLevelInsideFoldersWithoutChart()
+    {
+        void Song(string relative, int bpm)
+        {
+            string dir = Path.Combine(_root, relative);
+            Directory.CreateDirectory(dir);
+            File.WriteAllText(Path.Combine(dir, "chart.bms"), $"#BPM {bpm}\n#00111:01\n");
+        }
+        Song(Path.Combine("Twice", "Twice"), 101);
+        Song(Path.Combine("Pack", "b"), 103);
+        Song(Path.Combine("Pack", "a"), 102);
+        Song("Plain", 104);
+        Song(Path.Combine("Plain", "backup"), 999);              // 차트가 있는 폴더의 안쪽은 보지 않음
+        Song(Path.Combine("Pack", "deep", "deeper"), 998);       // 두 단계 안쪽은 보지 않음
+        Song(Path.Combine("__MACOSX", "Twice"), 997);            // 압축 부속 폴더
+        File.WriteAllText(Path.Combine(_root, "Pack", "readme.txt"), "모음");
+
+        var first = HwaScan.Scan(_root, null)!;
+
+        Assert.Equal(new[] { 102f, 103f, 104f, 101f }, first.Albums.Select(a => a.Bpm));
+        Assert.Equal(new[] { "CUSTOM_A", "CUSTOM_B", "CUSTOM_PLAIN", "CUSTOM_TWICE" }, first.Albums.Select(a => a.TrackId));
+        Assert.Equal(HwaStamp.Compute(_root), first.Stamp);
+        Assert.Equal(4, HwaScan.Scan(_root, first.Cache)!.Reused);
+
+        // 안쪽 곡을 고치거나 더해도 변경으로 잡힌다.
+        Song(Path.Combine("Pack", "c"), 105);
+        Assert.NotEqual(first.Stamp, HwaStamp.Compute(_root));
+        var second = HwaScan.Scan(_root, first.Cache)!;
+        Assert.Equal(5, second.Albums.Count);
+        Assert.Equal(4, second.Reused);
+        Assert.Equal(HwaStamp.Compute(_root), second.Stamp);
+    }
+
     // v2.11.43: macOS에서 USB로 옮긴 폴더의 "._" 파일은 확장자가 같고 이름 순으로 맨 앞이라 진짜 파일 대신 골라졌다.
     [Fact]
     public void Scan_IgnoresAppleDoubleFiles()
