@@ -2,6 +2,17 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.11.50] - 2026-12-12
+
+> 출석 진단 오경보 수정. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit, `bodycheck`, `sigcheck`), **실기 미확인**. 상세는 [REVIEW_2026-12-12.md](docs/03-development/REVIEW_2026-12-12.md) 후속 장.
+
+### 수정 (`Features/AttendancePopup.cs`)
+- `BlockSave=1`이면 `OfflineBypass`가 출석표 요청(`BackEndRequestService.GetAttendanceEventTable`)에 null을 돌려주고, 게임 출석 코루틴(`<WaitUpdateCheck>d__6.MoveNext`, `0x53EC40`)은 state 2에서 출석표가 없으면 팝업 없이 끝납니다(역어셈블 확인). v2.6.0부터 이 정상 종료를 `… state 3을 거치지 않고 종료 … 게임 업데이트로 상태 머신 번호가 바뀌었을 수 있음` 경고로 게임을 켤 때마다 찍었습니다. 이제 출석표가 없으면 일반 메시지로 남기고, 출석표를 받고도 state 3을 거치지 않았을 때만 경고합니다.
+
+### 문서
+- `OFFLINE_AND_UNLOCK.md` 3장 코루틴 상태도를 역어셈블 결과대로 정정(state 2의 출석표 없음 종료 경로), `BlockSave=1` 동작 설명 추가.
+- `docs/handover/dead-ends.md`에 "진단 경고를 원인 확인 없이 게임 업데이트로 단정" 항목 추가, `REVIEW_2026-12-12.md` 후속 장, `CURRENT_STATUS.md` 91번.
+
 ## [2.11.49] - 2026-12-12
 
 > 99차 감사(15회 연속 감사의 마지막) — 짝 없는 롱노트 안내와 차트 정리 단계의 안전망. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 615건, `bodycheck`, `sigcheck`), 인게임 확인 전. 상세와 총괄은 [REVIEW_2026-12-12.md](docs/03-development/REVIEW_2026-12-12.md) 99장.
