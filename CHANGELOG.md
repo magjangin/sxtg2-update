@@ -2,6 +2,15 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.11.35] - 2026-12-12
+
+> 85차 감사 — `AtomicFile` 쓰기 인자 검사를 임시 파일 생성 전으로 당김. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 540건, `bodycheck`, `sigcheck`).
+
+### 안정성 (`Managers/AtomicFile.cs`, `tests/SixtarGateMod.Tests/AtomicFileTests.cs`)
+- `WriteAllText`/`WriteAllLines`/`WriteAllBytes`가 경로가 null·빈 문자열·공백이면 임시 파일을 만들기 전에 `ArgumentNullException`/`ArgumentException`을 냅니다. 전에는 임시 파일 이름이 `.{pid}.{guid}.tmp`가 되어 현재 폴더(게임 폴더)에 잠깐 쓰였다가 교체 단계 예외로 지워졌습니다.
+- 바이트·문자열 내용이 null이면 빈 임시 파일을 만든 뒤 `NullReferenceException`이 나던 것을 인자 예외로 바꿨습니다.
+- `AtomicFileTests.Write_InvalidArgumentsThrowBeforeAnyTempFile`을 추가했습니다.
+
 ## [2.11.34] - 2026-12-10
 
 > 84차 감사 — `HwaStamp` null 요소·디렉터리·폴더명 가드 보강. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 539건, `bodycheck`, `sigcheck`).

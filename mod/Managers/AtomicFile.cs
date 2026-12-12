@@ -21,7 +21,10 @@ internal static class AtomicFile
     internal const int MoveAttempts = 4;
 
     public static void WriteAllText(string path, string content, bool durable = false)
-        => WriteAtomic(path, Utf8NoBom.GetBytes(content), durable);
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        WriteAtomic(path, Utf8NoBom.GetBytes(content), durable);
+    }
 
     public static void WriteAllLines(string path, IEnumerable<string> lines, bool durable = false)
     {
@@ -68,6 +71,10 @@ internal static class AtomicFile
 
     private static void WriteAtomic(string path, byte[] data, bool durable)
     {
+        // v2.11.35: 인자 검사를 임시 파일 만들기 전에. 전에는 경로가 null·빈 문자열이면 임시 파일 이름이 ".{pid}.{guid}.tmp"가 되어
+        // 현재 폴더(게임 폴더)에 쓰였다가 교체 단계 예외로 지워졌고, 바이트가 null이면 빈 임시 파일을 만든 뒤 NullReferenceException이 났다.
+        ValidatePath(path);
+        ArgumentNullException.ThrowIfNull(data);
         EnsureParent(path);
         string tmp = $"{path}.{Environment.ProcessId}.{Guid.NewGuid():N}.tmp";
         try
@@ -134,6 +141,13 @@ internal static class AtomicFile
     {
         try { if (File.Exists(tmp)) File.Delete(tmp); }
         catch (Exception) { /* 정리 실패는 무시하고 원래 예외를 전파 */ }
+    }
+
+    /// <summary>쓰기 대상 경로 검사: null은 <see cref="ArgumentNullException"/>, 빈 문자열·공백만은 <see cref="ArgumentException"/>.</summary>
+    internal static void ValidatePath(string? path)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        if (string.IsNullOrWhiteSpace(path)) throw new ArgumentException("파일 경로가 비어 있습니다.", nameof(path));
     }
 
     private static void EnsureParent(string path)
