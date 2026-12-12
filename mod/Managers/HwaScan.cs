@@ -128,8 +128,11 @@ public static class HwaScan
         FileInfo[] infos = GetSortedFiles(dir);
         long stamp = HwaStamp.FoldFiles(infos);
 
-        string[] files = new string[infos.Length];
-        for (int i = 0; i < infos.Length; i++) files[i] = infos[i].FullName;
+        // 지문은 위에서 모든 파일로 계산했다(HwaStamp.Compute와 같아야 함). 고르는 목록에서만 부속 파일을 뺀다.
+        var usable = new List<string>(infos.Length);
+        foreach (var f in infos)
+            if (!IsAppleDouble(f.Name)) usable.Add(f.FullName);
+        string[] files = usable.ToArray();
         string? bmsFile = FindFirstByExtension(files, BmsExtensions);
         if (string.IsNullOrEmpty(bmsFile))
             return new SlotResult(stamp, null, null, false, null);
@@ -261,6 +264,13 @@ public static class HwaScan
             return Array.Empty<FileInfo>();
         }
     }
+
+    /// <summary>
+    /// macOS가 exFAT USB·네트워크 폴더에 복사할 때 파일마다 만드는 부속 파일(<c>._이름</c>). 확장자는 원본과 같고 이름 순으로는 맨 앞이라,
+    /// <c>._chart.bms</c>가 진짜 차트 대신 골라졌다(내용은 텍스트가 아니라 노트 0개·BPM 150인 곡이 됨, v2.11.43).
+    /// </summary>
+    public static bool IsAppleDouble(string? fileName)
+        => fileName != null && fileName.StartsWith("._", StringComparison.Ordinal);
 
     public static string? FindNamedFile(string[] files, string baseName, string[] extensions)
     {
