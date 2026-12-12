@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Text;
 using SixtarGateMod.Managers;
 using Xunit;
@@ -188,6 +189,28 @@ public sealed class HwaScanTests : IDisposable
         for (int i = 0; i < 12; i++)
             Assert.Equal($"CUSTOM_TRACK_{i:D2}", result.Albums[i].TrackId);
         Assert.Equal(HwaStamp.Compute(_root), result.Stamp);
+    }
+
+    // v2.11.43: macOS에서 USB로 옮긴 폴더의 "._" 파일은 확장자가 같고 이름 순으로 맨 앞이라 진짜 파일 대신 골라졌다.
+    [Fact]
+    public void Scan_IgnoresAppleDoubleFiles()
+    {
+        string dir = Path.Combine(_root, "Mac Song");
+        Directory.CreateDirectory(dir);
+        foreach (var name in new[] { "chart.bms", "song.ogg", "movie.mp4", "cover.png", "readme.txt" })
+        {
+            File.WriteAllBytes(Path.Combine(dir, "._" + name), new byte[] { 0, 5, 0x16, 7, 0, 2, 0, 0 });
+            File.WriteAllText(Path.Combine(dir, name), name == "chart.bms" ? "#BPM 175\n#00111:01\n" : "title: Mac Title");
+        }
+
+        var result = HwaScan.Scan(_root, null)!;
+
+        var album = Assert.Single(result.Albums);
+        Assert.Equal(175f, album.Bpm);
+        Assert.Equal("Mac Title", album.Title);
+        Assert.Equal(new[] { "chart.bms", "song.ogg", "movie.mp4", "cover.png" },
+            new[] { album.BmsPath, album.BgmPath, album.BgaPath, album.JacketPath }.Select(Path.GetFileName));
+        Assert.Equal(HwaStamp.Compute(_root), result.Stamp); // 지문에는 그대로 들어가 변경 확인과 같은 값
     }
 
     // v2.11.42: 스캔 순간 잠겨 있던 파일은 기본값으로 캐시되면 안 된다. 파일을 다시 저장하지 않는 한 지문이 같아 계속 남았다.
