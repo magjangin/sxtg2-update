@@ -997,7 +997,14 @@ public static class LambdaTranslator
             $"(RVA={rvaHex}, how={how}, 후보 {candidateCount}개{(targetFieldOffset > 0 ? $", FieldOffset=0x{targetFieldOffset:X}" : "")})");
     }
 
-    private static readonly Regex EntryRx = new("\"(?<key>(?:[^\"\\\\]|\\\\.)+)\"\\s*:\\s*\\{(?<body>[^{}]*)\\}", RegexOptions.Compiled);
+    // v2.11.36: 사전 파일 정규식에도 1초 제한(필드 정규식 FieldRegex와 같음). 전에는 제한이 없어, 깨진·거대한 사전 파일에서
+    // 매칭이 오래 걸리면 부팅이 그만큼 멈출 수 있었다. 제한을 넘으면 RegexMatchTimeoutException → 호출부가 빈 사전으로 재번역한다.
+    private static readonly TimeSpan CacheRegexTimeout = TimeSpan.FromSeconds(1);
+    private static readonly Regex EntryRx = new("\"(?<key>(?:[^\"\\\\]|\\\\.)+)\"\\s*:\\s*\\{(?<body>[^{}]*)\\}",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, CacheRegexTimeout);
+    // 지문 정규식은 부팅마다 한 번이지만 정적 Regex.Match 캐시(15개)에 기대지 않고 한 번만 만든다.
+    private static readonly Regex FingerprintRx = new("\"buildFingerprint\"\\s*:\\s*\"(?<v>(?:[^\"\\\\]|\\\\.)*)\"",
+        RegexOptions.CultureInvariant, CacheRegexTimeout);
 
     private static void LoadCache()
     {
@@ -1008,7 +1015,7 @@ public static class LambdaTranslator
         // 공유 읽기·재시도(v2.10.4): 백신·색인이 잠깐 열어 둔 사전 때문에 전체 재번역으로 넘어가지 않게
         string? json = AtomicFile.ReadAllTextShared(_cacheFilePath);
         if (json == null) return;
-        var fpMatch = Regex.Match(json, "\"buildFingerprint\"\\s*:\\s*\"(?<v>(?:[^\"\\\\]|\\\\.)*)\"");
+        var fpMatch = FingerprintRx.Match(json);
         if (fpMatch.Success)
             _cachedBuildFingerprint = Unescape(fpMatch.Groups["v"].Value);
 
