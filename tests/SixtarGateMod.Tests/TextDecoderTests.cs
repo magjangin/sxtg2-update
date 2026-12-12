@@ -61,6 +61,35 @@ public class TextDecoderTests
         Assert.NotEqual("shift_jis", enc);
     }
 
+    // v2.11.40: 둘째 바이트가 0xE0 이상인 음절이 있으면 Shift-JIS로 풀 때 드문 한자가 섞여("ｻ邯鉎ﾟﾁｸ") 반각 가타카나 규칙을 빠져나갔다.
+    [Theory]
+    [InlineData("#TITLE 사랑했지만\n#00111:01\n")]
+    [InlineData("#TITLE 고래사냥\n#ARTIST 송창식\n")]
+    [InlineData("#TITLE 낭만고양이\n")]
+    [InlineData("#TITLE 깊은 밤을 날아서\n")]
+    [InlineData("#TITLE 물고기자리\n")]
+    public void Decode_Cp949BmsWithRareKanjiInShiftJis_IsReadAsHangul(string original)
+    {
+        byte[] cp949 = Encoding.GetEncoding(949).GetBytes(original);
+
+        Assert.Equal(original, TextDecoder.Decode(cp949, TextDecoder.BmsFallback, out string enc));
+        Assert.NotEqual("shift_jis", enc);
+    }
+
+    // 0x81~0x9F가 없어 보류되는 진짜 일본어(2수준 한자만, 반각 가타카나만)도 한글로 풀리지 않으면 Shift-JIS 그대로.
+    [Theory]
+    [InlineData("#TITLE 鵺\n")]
+    [InlineData("#TITLE ｱｲﾄﾞﾙ\n")]
+    [InlineData("#TITLE 冥\n")]
+    [InlineData("#TITLE 卑弥呼\n#ARTIST 蒼穹\n")]
+    public void Decode_JapaneseTitles_StayShiftJis(string original)
+    {
+        byte[] sjis = Encoding.GetEncoding(932).GetBytes(original);
+
+        Assert.Equal(original, TextDecoder.Decode(sjis, TextDecoder.BmsFallback, out string enc));
+        Assert.Equal("shift_jis", enc);
+    }
+
     [Fact]
     public void Decode_GenuineHalfWidthKatakana_StaysShiftJis()
     {

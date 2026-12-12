@@ -14,6 +14,8 @@ namespace SixtarGateMod.Loaders;
 /// CP949 한글 중 바이트가 모두 0xA1~0xDF인 짧은 글(예: "봄날")은 Shift-JIS로도 오류 없이 풀려 반각 가타카나("ｺｽｳｯ")가 된다.
 /// 그래서 결과에 반각 가타카나만 있고 전각 가나·한자가 하나도 없으면 그 결과는 보류하고, 뒤 후보 중 한글이 대부분인 결과가
 /// 나오면 그것을 쓴다(없으면 보류한 결과 그대로). v2.6.3.
+/// v2.11.40: 한글의 둘째 바이트가 0xE0 이상이면 다음 글자와 묶여 드문 한자가 되어("사랑했지만" → "ｻ邯鉎ﾟﾁｸ") 위 규칙을 빠져나갔다.
+/// Shift-JIS 결과는 바이트로도 확인해, 0x81~0x9F가 하나도 없으면(<see cref="HasShiftJisLeadByte"/>) 똑같이 보류한다.
 /// </para>
 /// </summary>
 public static class TextDecoder
@@ -122,7 +124,7 @@ public static class TextDecoder
                     CachedEncodings[codePage] = enc;
                 }
                 string text = enc.GetString(bytes);
-                if (heldText == null && IsHalfWidthKanaOnly(text))
+                if (heldText == null && (IsHalfWidthKanaOnly(text) || (codePage == 932 && !HasShiftJisLeadByte(bytes))))
                 {
                     heldText = text; // CP949 한글을 Shift-JIS로 잘못 푼 것일 수 있음: 뒤 후보를 더 본다
                     heldName = enc.WebName;
@@ -146,6 +148,17 @@ public static class TextDecoder
 
         encodingName = "utf-8 (lossy)";
         return Encoding.UTF8.GetString(bytes);
+    }
+
+    /// <summary>
+    /// 0x81~0x9F 바이트가 하나라도 있는지. Shift-JIS의 히라가나·가타카나·문장 부호·1수준 한자는 모두 이 범위의 첫 바이트를 쓰므로
+    /// 진짜 일본어 글에는 거의 항상 있고, KS X 1001 한글(두 바이트 모두 0xA1~0xFE)에는 없다.
+    /// </summary>
+    internal static bool HasShiftJisLeadByte(ReadOnlySpan<byte> bytes)
+    {
+        foreach (byte b in bytes)
+            if (b >= 0x81 && b <= 0x9F) return true;
+        return false;
     }
 
     /// <summary>반각 가타카나(U+FF61~FF9F)가 있고 전각 가나·한자는 하나도 없음 = 짧은 CP949 한글을 Shift-JIS로 푼 모양.</summary>
