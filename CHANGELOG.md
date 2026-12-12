@@ -2,6 +2,22 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.11.49] - 2026-12-12
+
+> 99차 감사(15회 연속 감사의 마지막) — 짝 없는 롱노트 안내와 차트 정리 단계의 안전망. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 615건, `bodycheck`, `sigcheck`), 인게임 확인 전. 상세와 총괄은 [REVIEW_2026-12-12.md](docs/03-development/REVIEW_2026-12-12.md) 99장.
+
+### 추가 (`Loaders/SxtgBmsConverter.cs`, `Managers/CustomTrackManager.cs`)
+- 시작이나 끝만 찍힌 롱노트·OPEN은 게임에 나오지 않습니다. 곡을 시작할 때 `짝 없는 롱노트 표시 N개를 뺌: 12마디 채널 13 시작, …`처럼 위치를 `Latest.log`에 알려 줍니다.
+
+### 고침 (`Managers/CustomTrackManager.cs`)
+- v2.11.47에서 넣은 차트 정리 단계에서 오류가 나면 정리하지 않은 원래 차트로 진행합니다. 새 단계 때문에 잘 되던 곡이 1노트가 되는 일을 막습니다.
+
+### 문서
+- 인수인계 문서(`AGENTS.md`, `docs/handover/`)에 이번 15회 감사의 설계 원칙과 실패한 접근을 정리하고, 감사 기록에 총괄과 남은 실기 확인 항목을 적었습니다.
+
+### 테스트
+- 짝 없는 롱노트 보고 1건, 무작위로 깨뜨린 차트 4,000개 시험 1건.
+
 ## [2.11.48] - 2026-12-12
 
 > 98차 감사 — 실수로 섞인 채널 하나 때문에 sxtg2 차트 전체의 레인이 어긋나던 문제. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 613건, `bodycheck`, `sigcheck`, 실제 BMS 230개 대조), 인게임 확인 전. 상세는 [REVIEW_2026-12-12.md](docs/03-development/REVIEW_2026-12-12.md) 98장.
