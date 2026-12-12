@@ -47,8 +47,27 @@ public class TrackInfoParserTests
         });
 
         Assert.Equal("RealComposer", info.Artist);
-        Assert.Equal(new[] { 4, 11 }, info.Difficulties);
+        Assert.Equal(new[] { 0, 0, 4, 11 }, info.Difficulties); // 0 = 틀 곡 값, 자리는 유지(v2.11.41)
     }
+
+    // 난이도는 COMET/NOVA/SUPERNOVA/QUASAR 자리 순서라, 못 읽는 자리를 버리면 뒤 난이도가 앞으로 밀린다(v2.11.41).
+    [Theory]
+    [InlineData("3, 6, 9+, 12", "3,6,9,12")]
+    [InlineData("Lv.3 / Lv.6 / Lv.9 / Lv.12", "3,6,9,12")]
+    [InlineData("Comet 3 / Nova 6 / SuperNova 9 / Quasar 12", "3,6,9,12")]
+    [InlineData("Comet 3 Nova 6 SuperNova 9 Quasar 12", "3,6,9,12")]
+    [InlineData("COMET - 3, NOVA - 6", "3,6")]
+    [InlineData("-, -, -, 12", "0,0,0,12")]
+    [InlineData("- - 9 12", "0,0,9,12")]
+    [InlineData("없음, 6, ?, 12", "0,6,0,12")]
+    [InlineData("3 6 9 12", "3,6,9,12")]
+    [InlineData("3,, 6, 9, 12,", "3,6,9,12")]
+    [InlineData("10.5, 11", "10,11")]
+    [InlineData("99999999999, 4", "0,4")]
+    [InlineData("-, -", "")]
+    [InlineData("미정", "")]
+    public void ParseLevels_KeepsDifficultyPositions(string value, string expected)
+        => Assert.Equal(expected, string.Join(",", TrackInfoParser.ParseLevels(value)));
 
     [Fact]
     public void ParseLines_SupportsKoreanComposerAndCombinedCreditKeys()
