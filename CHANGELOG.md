@@ -2,6 +2,16 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.11.43] - 2026-12-12
+
+> 93차 감사 — Mac에서 옮긴 곡 폴더의 `._` 파일이 진짜 차트 대신 골라지던 문제. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 575건, `bodycheck`, `sigcheck`). 상세는 [REVIEW_2026-12-12.md](docs/03-development/REVIEW_2026-12-12.md) 93장.
+
+### 고침 (`Managers/HwaScan.cs`, `Features/CustomNoteSkin.cs`)
+- macOS가 USB·네트워크 폴더에 만드는 `._chart.bms` 같은 부속 파일이 이름 순으로 맨 앞이라 차트·자켓·음원·영상으로 골라지고, 그 곡이 노트 없이 BPM 150으로 나오던 문제를 고쳤습니다. `CustomNotes\`의 `._*.png`도 무시합니다.
+
+### 테스트
+- `HwaScanTests.Scan_IgnoresAppleDoubleFiles`를 추가했습니다.
+
 ## [2.11.42] - 2026-12-12
 
 > 92차 감사 — 스캔 순간 잠겨 있던 차트·곡 정보가 기본값(BPM 150, 폴더 이름)으로 굳던 문제. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 574건, `bodycheck`, `sigcheck`). 상세는 [REVIEW_2026-12-12.md](docs/03-development/REVIEW_2026-12-12.md) 92장.
