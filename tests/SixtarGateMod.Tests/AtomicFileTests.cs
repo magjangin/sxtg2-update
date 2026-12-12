@@ -93,6 +93,24 @@ public class AtomicFileTests : IDisposable
     }
 
     [Fact]
+    public void Write_InvalidArgumentsThrowBeforeAnyTempFile()
+    {
+        // 경로가 비면 임시 파일이 현재 폴더에 생기던 것(v2.11.34 이전)을 막고, 인자 예외를 먼저 낸다
+        Directory.CreateDirectory(_dir);
+        string cwd = Directory.GetCurrentDirectory();
+        int before = Directory.GetFiles(cwd, "*.tmp").Length;
+        Assert.Throws<ArgumentNullException>(() => AtomicFile.WriteAllText(null!, "x"));
+        Assert.Throws<ArgumentException>(() => AtomicFile.WriteAllText("", "x"));
+        Assert.Throws<ArgumentException>(() => AtomicFile.WriteAllBytes("  ", new byte[] { 1 }));
+        Assert.Equal(before, Directory.GetFiles(cwd, "*.tmp").Length);
+
+        string path = Path.Combine(_dir, "null-data.bin");
+        Assert.Throws<ArgumentNullException>(() => AtomicFile.WriteAllBytes(path, null!));
+        Assert.Throws<ArgumentNullException>(() => AtomicFile.WriteAllText(path, null!));
+        Assert.Empty(Directory.GetFiles(_dir));
+    }
+
+    [Fact]
     public void Write_PermanentFailureThrowsAndLeavesNoTempFile()
     {
         // 대상 경로가 폴더면 몇 번을 다시 해도 실패한다: 예외를 그대로 내고 임시 파일은 지운다
