@@ -178,6 +178,7 @@ public static class CustomTrackManager
         return true;
     }
 
+    private const int MaxListedOrphans = 8;
     private const int MaxReadRetries = 5;
     private static int _readRetries;
 
@@ -210,12 +211,23 @@ public static class CustomTrackManager
             Core.DebugLog($"{LOG_PREFIX} '{Path.GetFileName(path)}'는 3자리 값(#WAV001) 차트라 2자리 값으로 변환해 읽음");
         if (SxtgBmsConverter.IsSxtgFormat(content))
         {
-            content = SxtgBmsConverter.Convert(content, out int notes);
+            content = SxtgBmsConverter.Convert(content, out int notes, out var orphans);
+            if (orphans.Count > 0)
+                ModLog.Warning($"{LOG_PREFIX} '{Path.GetFileName(path)}' 짝 없는 롱노트 표시 {orphans.Count}개를 뺌: " +
+                    string.Join(", ", orphans.GetRange(0, Math.Min(MaxListedOrphans, orphans.Count))) + (orphans.Count > MaxListedOrphans ? " …" : ""));
             Core.DebugLog($"{LOG_PREFIX} sxtg2 차트 '{Path.GetFileName(path)}'를 게임 BMS 형식으로 변환 (마커 {notes}개)");
         }
-        content = GameBmsNormalizer.Normalize(content, out string? fixes);
-        if (fixes != null)
-            ModLog.Msg($"{LOG_PREFIX} '{Path.GetFileName(path)}'를 게임이 읽을 수 있게 고쳐 씀(원본 파일은 그대로): {fixes}");
+        try
+        {
+            content = GameBmsNormalizer.Normalize(content, out string? fixes);
+            if (fixes != null)
+                ModLog.Msg($"{LOG_PREFIX} '{Path.GetFileName(path)}'를 게임이 읽을 수 있게 고쳐 씀(원본 파일은 그대로): {fixes}");
+        }
+        catch (Exception ex)
+        {
+            // 정리 단계의 오류로 원래 잘 되던 차트까지 1노트가 되면 안 된다: 정리 전 내용을 그대로 넘긴다(v2.11.49)
+            ModLog.Warning($"{LOG_PREFIX} '{Path.GetFileName(path)}' 정리 실패(정리 없이 진행): {ex.Message}");
+        }
         (_chartPath, _chartWrite, _chartLength, _chart) = (path, write, len, content);
         return content;
     }

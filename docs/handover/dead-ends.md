@@ -39,4 +39,6 @@
 - **게임 메서드 안 Postfix/매 프레임 Prefix를 격리 없이 두기:** 업데이트로 IL2CPP 속성 접근이 깨지면 예외가 게임 메서드로 새어 씬 초기화가 끊기거나 프레임마다 `Player.log`가 넘침 → `try` + `Core.WarnOnce`(v2.6.1·v2.6.6·v2.7.0).
 - **`CultureInfo.CurrentUICulture`/`CurrentCulture`로 OS 언어·지역 판정 (v2.6.2~v2.7.6):** MelonLoader .NET 런타임은 `System.Globalization.Invariant=true`(`MelonLoader\net6\MelonLoader.runtimeconfig.json`)라 문화권이 늘 고정 문화권(이름 `""`, ANSI 1252)이다. 그래서 Steam 미실행 시 언어는 늘 `"english"`였다 → Windows API(`GetUserDefaultUILanguage`, `GetACP`)로 직접 읽기(v2.7.3 `TextDecoder`, v2.7.7 언어). 단위 테스트 러너는 고정 모드가 아니라 테스트로는 잡히지 않는다.
 - **기타:** `pe_slice` 네임스페이스 필수(`SixtarGate.BMSConverter`), `Cpp2IL`은 `< NUL` 리디렉션 필수, `AllTracks` 직접 주입 금지, 게임 실행 중 `Mods\SixtarGateMod.dll` 잠금.
-
+- **문서의 "변박 반영"을 게임 동작으로 믿기 (2026-12-12 이전):** 채널 `02`는 모드의 곡 길이 계산에만 반영됐고, 게임 변환기는 `02`를 아예 몰라 `KeyNotFoundException`으로 차트를 거부했다(곡 전체 1노트). BGM `01`도 같다. 실제로 쓰던 곡들이 두 채널을 안 써서 드러나지 않았다 → `GameBmsNormalizer`(v2.11.47).
+- **채널 19·5x 줄이 있으면 무조건 게임 형식으로 판정 (v2.3.5~v2.11.47):** 편집기에 남은 빈 줄(`#00119:00`) 하나로 sxtg2 차트 전체의 레인이 어긋났다 → 값이 있는지와 채널 16 사용 여부를 함께 본다(v2.11.48).
+- **main 커밋에도 CI `cancel-in-progress` 적용 (v2.11.45 이전):** 연속 푸시에서 앞 커밋의 검사가 취소돼 검증되지 않은 릴리즈가 생겼다 → main은 커밋마다 별도 그룹, PR만 취소(v2.11.45).
