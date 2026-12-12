@@ -5,6 +5,45 @@ namespace SixtarGateMod.Tests;
 
 public class SxtgBmsConverterTests
 {
+    // v2.11.48: BMSC에서 7번 키(19)나 롱노트 채널(5x)에 실수로 찍은 줄 하나 때문에 sxtg2 차트 전체를 게임 형식으로 읽던 경우
+    [Theory]
+    [InlineData("#00119:00000000")] // 값이 전부 00
+    [InlineData("#00119:0100")]
+    [InlineData("#00151:0001")]
+    [InlineData("#00950:01")]
+    public void StrayNativeChannel_DoesNotFlipSxtgChart(string stray)
+    {
+        const string Clean = "#BPM 120\n#00116:01\n#00111:0200\n#00112:0001\n#00211:0300\n";
+        string chart = Clean + stray + "\n";
+
+        Assert.True(SxtgBmsConverter.IsSxtgFormat(chart));
+        Assert.Equal(SxtgBmsConverter.Convert(Clean, out int expected).TrimEnd(), SxtgBmsConverter.Convert(chart, out int notes).TrimEnd());
+        Assert.Equal(expected, notes);
+        Assert.Equal(BmsParser.Parse(Clean.AsSpan()), BmsParser.Parse(chart.AsSpan()));
+    }
+
+    // 게임 형식(19·5x에 값이 있고 16이 없음)과 일반 7키 BMS(16과 19가 함께, 값은 키음 번호)의 판정은 그대로
+    [Theory]
+    [InlineData("#BPM 120\n#00111:01\n#00119:01\n")]
+    [InlineData("#BPM 120\n#00111:02\n#00152:0101\n")]
+    [InlineData("#BPM 120\n#00116:1A\n#00111:2B\n#00119:3C\n")]
+    public void NativeAndOrdinaryBms_StayNative(string chart)
+    {
+        Assert.True(SxtgBmsConverter.IsNativeChart(chart));
+        Assert.False(SxtgBmsConverter.IsSxtgFormat(chart));
+    }
+
+    [Fact]
+    public void StrayNativeChannel_IsIgnoredInThreeCharCharts()
+    {
+        const string Clean = "#BPM 120\n#WAV001 a\n#00116:001\n#00111:002000\n#00211:003000\n";
+        string chart = Clean + "#00919:001\n";
+        Assert.Equal(BmsParser.Parse(Clean.AsSpan()), BmsParser.Parse(chart.AsSpan()));
+        string normalized = SxtgBmsConverter.NormalizeValueWidth(chart, out bool changed);
+        Assert.True(changed);
+        Assert.True(SxtgBmsConverter.IsSxtgFormat(normalized));
+    }
+
     [Fact]
     public void IsSxtgFormat_DetectsChannel16()
     {
@@ -166,8 +205,9 @@ public class SxtgBmsConverterTests
     [Fact]
     public void IsSxtgFormat_ReturnsFalseWhenNativeChannelsCoexist()
     {
-        string bms = "#BPM 160\n#00116:0100\n#00251:0100\n";
-        Assert.False(SxtgBmsConverter.IsSxtgFormat(bms));
+        // 채널 16이 없거나, 있어도 값이 sxtg2의 01~05가 아니면 게임 형식 쪽(16과 01~05만 쓰는 차트는 StrayNativeChannel_… 참고, v2.11.48)
+        Assert.False(SxtgBmsConverter.IsSxtgFormat("#BPM 160\n#00111:0200\n#00251:0100\n"));
+        Assert.False(SxtgBmsConverter.IsSxtgFormat("#BPM 160\n#00116:0700\n#00251:0100\n"));
     }
 
     [Fact]
