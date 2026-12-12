@@ -38,7 +38,7 @@
 - 오프라인에서 플레이 직후 멈추면 `Player.log`의 `UnitySessionModule`/`get_IsConnect` NRE를 보세요([OFFLINE_AND_UNLOCK.md](../02-systems/OFFLINE_AND_UNLOCK.md)).
 
 ### 노트가 이상하다 / 하나도 없다
-- sxtg2 형식인지 게임 형식인지 자동 판별합니다([BMS_CONVERSION.md](../02-systems/BMS_CONVERSION.md)). 채널 16이나 값 02/03/04/05가 있고 19, 5x 채널이 없으면 sxtg2로 봅니다.
+- sxtg2 형식인지 게임 형식인지 자동 판별합니다([BMS_CONVERSION.md](../02-systems/BMS_CONVERSION.md)). 채널 16이나 값 02/03/04/05가 있고 19, 5x 채널에 값이 없으면 sxtg2로 봅니다. 채널 16을 쓰는 sxtg2 차트에 실수로 찍힌 19·5x 줄은 무시합니다(v2.11.48).
 - 노트가 **하나만** 나오면 게임이 차트를 거부해 1노트로 대체한 것입니다(`[CustomChart] 게임 BMS 해석기가 차트를 거부함`). v2.11.47부터는 BGM·BGA 줄, 변박(채널 02), 탭으로 띄운 `#BPM` 등을 자동으로 정리하므로 모드를 최신으로 올려 보세요.
 - `[CustomTrackManager] '…' 확인 필요: 'x.bms'에서 노트를 찾지 못함`이 있으면 차트가 지원하지 않는 채널만 씁니다(v2.11.46).
 - `DebugLog=1`로 켜면 변환한 마커 수가 나옵니다.
