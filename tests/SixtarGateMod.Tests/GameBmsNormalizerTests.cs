@@ -1,0 +1,254 @@
+using System.Globalization;
+using System.Text;
+using System.Text.RegularExpressions;
+using SixtarGateMod.Loaders;
+using Xunit;
+
+namespace SixtarGateMod.Tests;
+
+public class GameBmsNormalizerTests
+{
+    /// <summary>
+    /// 게임 BMSConverter를 역어셈블해 확인한 규칙 그대로의 모형(GameBmsNormalizer 설명의 1~5). 게임이 던지는 곳에서 똑같이 던진다.
+    /// 노트는 (초, 채널), 롱노트는 시작·끝 짝의 초.
+    /// </summary>
+    private sealed class GameModel
+    {
+        private static readonly HashSet<int> Lanes = new() { 11, 12, 18, 19, 14, 13, 15, 51, 52, 58, 59, 54, 53, 55, 56 };
+        public readonly List<(double Time, int Channel)> Notes = new();
+        public readonly List<(double Start, double End, int Channel)> Longs = new();
+        public float BaseBpm;
+
+        public static GameModel Parse(string content)
+        {
+            var m = new GameModel();
+            var lines = content.Replace("\r", "").Split('\n').Where(l => l.Length > 2).ToList();
+            string? Property(string key) => lines.FirstOrDefault(l => l.StartsWith("#" + key, StringComparison.Ordinal))?.Split(' ')[1];
+            m.BaseBpm = float.Parse(Property("BPM")!, NumberStyles.Number, CultureInfo.InvariantCulture);
+
+            var parsed = new List<(int Measure, int Channel, string Data)>();
+            foreach (var l in lines)
+            {
+                var r = Regex.Match(l, @"^#(\d{3})(\d{2}):(.*)");
+                if (!r.Success) continue;
+                int ms = int.Parse(r.Groups[1].Value), ch = int.Parse(r.Groups[2].Value);
+                if (!parsed.Any(p => p.Measure == ms && p.Channel == ch)) parsed.Add((ms, ch, r.Groups[3].Value)); // 첫 줄만 읽힘
+            }
+
+            var blocks = new List<(double Length, float Bpm)>();
+            double prev = 0;
+            float bpm = m.BaseBpm;
+            foreach (var (ms, ch, data) in parsed.Where(p => p.Channel is 3 or 8))
+                for (int i = 0; i < data.Length - 1; i += 2)
+                {
+                    string token = data.Substring(i, 2);
+                    if (token == "00") continue;
+                    double pos = ms + (double)(i / 2) / (data.Length / 2);
+                    Assert.True(pos >= prev, "변속이 시간순이 아니면 게임 블록 길이가 음수가 된다");
+                    blocks.Add((pos - prev, bpm));
+                    prev = pos;
+                    bpm = ch == 3 ? int.Parse(token, NumberStyles.HexNumber, CultureInfo.InvariantCulture)
+                        : float.Parse(Property("BPM" + token)!, NumberStyles.Number, CultureInfo.InvariantCulture);
+                }
+            double Time(double pos)
+            {
+                double t = 0, at = 0;
+                foreach (var (length, b) in blocks)
+                {
+                    if (pos <= at + length) return t + (pos - at) * 240.0 / b;
+                    t += length * 240.0 / b;
+                    at += length;
+                }
+                return t + (pos - at) * 240.0 / bpm;
+            }
+
+            var open = new Dictionary<int, double>();
+            foreach (var (ms, ch, data) in parsed.Where(p => p.Channel is not (3 or 8)))
+                for (int i = 0; i < data.Length - 1; i += 2)
+                {
+                    if (data.Substring(i, 2) is "00" or "0A" or "04") continue;
+                    if (!Lanes.Contains(ch)) throw new KeyNotFoundException($"채널 {ch}");
+                    double t = Time(ms + (double)(i / 2) / (data.Length / 2));
+                    if (ch < 50) m.Notes.Add((t, ch));
+                    else if (open.Remove(ch, out double start)) m.Longs.Add((start, t, ch));
+                    else open[ch] = t;
+                }
+            m.Notes.Sort();
+            m.Longs.Sort();
+            return m;
+        }
+    }
+
+    private static GameModel Fixed(string chart, out string? fixes) => GameModel.Parse(GameBmsNormalizer.Normalize(chart, out fixes));
+
+    private static void Near(double expected, double actual) => Assert.InRange(actual, expected - 0.0005, expected + 0.0005);
+
+    [Theory]
+    [InlineData("#TITLE a\r\n#BPM 150\r\n#WAV01 a.wav\r\n#00111:0100\r\n#00151:0001\r\n#00251:0100\r\n")]
+    [InlineData("#BPM 150\n#BPM01 180.5\n#00108:0001\n#00203:78\n#00211:01\n#00101:0A\n#00104:04\n#00102:1\n")]
+    [InlineData("")]
+    public void ReadableChart_IsReturnedUnchanged(string chart)
+    {
+        string result = GameBmsNormalizer.Normalize(chart, out var fixes);
+        Assert.Null(fixes);
+        Assert.Same(chart, result);
+    }
+
+    // BGM·BGA·2P 줄 하나 때문에 게임이 예외를 던지고 곡 전체가 1노트가 되던 경우
+    [Theory]
+    [InlineData("#00001:01", "01")]
+    [InlineData("#00004:01", "04")]
+    [InlineData("#00107:02", "07")]
+    [InlineData("#00116:0001", "16")]
+    [InlineData("#00121:0100", "21")]
+    public void UnknownChannels_AreDropped(string extra, string channel)
+    {
+        string chart = $"#BPM 120\n{extra}\n#00111:01000100\n#00259:01\n#00359:01\n";
+        Assert.Throws<KeyNotFoundException>(() => GameModel.Parse(chart));
+
+        var m = Fixed(chart, out var fixes);
+
+        Assert.Contains("게임이 모르는 채널 제외: " + channel, fixes);
+        Assert.Equal(new[] { (2.0, 11), (3.0, 11) }, m.Notes);
+        Assert.Equal(new[] { (4.0, 6.0, 59) }, m.Longs);
+    }
+
+    [Fact]
+    public void MeasureLength_KeepsRealTimes()
+    {
+        // 1마디가 3/4: 2마디 첫 노트는 (1 + 0.75)×2초 = 3.5초. 게임은 02를 몰라 예외를 던졌다.
+        string chart = "#BPM 120\n#00102:0.75\n#00111:000001\n#00211:01\n#00252:01\n#00302:0.5\n#00352:0001\n#00411:01\n";
+        Assert.Throws<KeyNotFoundException>(() => GameModel.Parse(chart));
+
+        var m = Fixed(chart, out var fixes);
+
+        Assert.Contains("마디 길이(채널 02) 2곳", fixes);
+        Assert.DoesNotContain("모르는 채널", fixes);
+        Assert.Equal(3, m.Notes.Count);
+        Near(3.0, m.Notes[0].Time);
+        Near(3.5, m.Notes[1].Time);
+        Near(6.5, m.Notes[2].Time);
+        var hold = Assert.Single(m.Longs);
+        Near(3.5, hold.Start);
+        Near(6.0, hold.End);
+    }
+
+    [Fact]
+    public void DuplicateLines_AreMerged()
+    {
+        string chart = "#BPM 120\n#00111:0100\n#00111:0001\n#00112:00\n#00112:01\n";
+        Assert.Single(GameModel.Parse(chart).Notes); // 게임은 첫 줄만 읽어 3개 중 2개가 사라졌다
+
+        var m = Fixed(chart, out var fixes);
+
+        Assert.Contains("같은 마디·채널 줄 합침", fixes);
+        Assert.Equal(new[] { (2.0, 11), (2.0, 12), (3.0, 11) }, m.Notes);
+    }
+
+    [Fact]
+    public void LongNotesOutOfFileOrder_ArePairedInTime()
+    {
+        string chart = "#BPM 120\n#00351:01\n#00451:01\n#00151:01\n#00251:01\n";
+        var m = Fixed(chart, out var fixes);
+        Assert.Contains("롱노트 줄 순서", fixes);
+        Assert.Equal(new[] { (2.0, 4.0, 51), (6.0, 8.0, 51) }, m.Longs);
+    }
+
+    [Theory]
+    [InlineData("#BPM01 200\n#BPM 120\n#00111:01\n", 120f)]  // 게임은 첫 "#BPM…" 줄인 200을 기본 BPM으로 썼다
+    [InlineData("#BPM\t120\n#00111:01\n", 120f)]
+    [InlineData("#BPM  120\n#00111:01\n", 120f)]
+    [InlineData("#bpm 120\n#00111:01\n", 120f)]
+    [InlineData("#00111:01\n", 150f)]
+    public void BaseBpmHeader_IsMadeReadable(string chart, float bpm)
+    {
+        var m = Fixed(chart, out var fixes);
+        Assert.Contains("#BPM", fixes);
+        Assert.Equal(bpm, m.BaseBpm);
+        Near(240.0 / bpm, Assert.Single(m.Notes).Time);
+    }
+
+    [Theory]
+    [InlineData("#BPM 120\n#BPMaa 240\n#00108:AA\n#00211:01\n")]           // 대소문자가 다른 정의
+    [InlineData("#BPM 120\n#BPM01 60\n#BPM01 240\n#00108:01\n#00211:01\n")] // 두 번 정의: 나중 값
+    [InlineData("#BPM 120\n#BPM01 60\n#00103:00F0\n#00108:0100\n#00211:01\n", 2.0 + 2.0 + 0.5)] // 03이 08보다 앞줄이지만 뒤 시각
+    [InlineData("#BPM 120\n#BPM01 240\n#00108:01ZZ\n#00211:01\n")]         // 정의 없는 값은 무시
+    [InlineData("#BPM 120\n#00103:F0\n#00103:00\n#00211:01\n#00001:01\n")] // 변속이 있는 차트를 다른 이유로 다시 쓸 때
+    public void BpmChanges_AreReadInTimeOrder(string chart, double expected = 2.0 + 1.0)
+    {
+        var m = Fixed(chart, out var fixes);
+        Assert.NotNull(fixes);
+        Near(expected, Assert.Single(m.Notes).Time);
+    }
+
+    /// <summary>마디 길이·변속·BGM·중복 줄을 섞은 무작위 차트: 게임 모형이 읽은 시각이 BMS 정의대로 따로 계산한 시각과 같아야 한다.</summary>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    [InlineData(5)]
+    public void RandomCharts_KeepEveryNoteTime(int seed)
+    {
+        var rnd = new Random(seed);
+        double[] lengths = { 1, 0.75, 0.5, 1.25, 0.875, 1.5, 0.6875, 2 };
+        int[] divisions = { 1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 48 };
+        for (int round = 0; round < 40; round++)
+        {
+            var sb = new StringBuilder("#TITLE r\n#BPM 137.5\n#BPM01 90\n#BPM02 211.25\n#BPM03 60.5\n");
+            float[] defs = { 90f, 211.25f, 60.5f };
+            double pos = 0;
+            var changes = new List<(double Pos, float Bpm)> { (0, 137.5f) };
+            var notes = new List<(double Pos, int Channel)>();
+            for (int ms = 0; ms < 20; ms++)
+            {
+                double length = lengths[rnd.Next(lengths.Length)];
+                if (length != 1) sb.Append($"#{ms:D3}02:{length.ToString(CultureInfo.InvariantCulture)}\n");
+                sb.Append($"#{ms:D3}01:0100\n");
+                if (rnd.Next(3) == 0)
+                {
+                    int n = divisions[rnd.Next(divisions.Length)], at = rnd.Next(n), key = rnd.Next(3);
+                    sb.Append($"#{ms:D3}08:").Append(string.Concat(Enumerable.Range(0, n).Select(i => i == at ? $"0{key + 1}" : "00"))).Append('\n');
+                    changes.Add((pos + length * at / n, defs[key]));
+                }
+                foreach (int ch in new[] { 11, 12, 18, 19, 11 })
+                {
+                    int n = divisions[rnd.Next(divisions.Length)];
+                    var hit = Enumerable.Range(0, n).Where(_ => rnd.Next(4) == 0).ToHashSet();
+                    sb.Append($"#{ms:D3}{ch:D2}:").Append(string.Concat(Enumerable.Range(0, n).Select(i => hit.Contains(i) ? "01" : "00"))).Append('\n');
+                    notes.AddRange(hit.Select(i => (pos + length * i / n, ch)));
+                }
+                pos += length;
+            }
+            double Time(double p)
+            {
+                double t = 0;
+                for (int i = 0; i < changes.Count && changes[i].Pos < p; i++)
+                    t += (Math.Min(p, i + 1 < changes.Count ? changes[i + 1].Pos : p) - changes[i].Pos) * 240.0 / changes[i].Bpm;
+                return t;
+            }
+            var expected = notes.Select(n => (Ms: (long)Math.Round(Time(n.Pos) * 1000), n.Channel)).Distinct().OrderBy(x => x).ToList();
+
+            string fixedChart = GameBmsNormalizer.Normalize(sb.ToString(), out _);
+            var actual = GameModel.Parse(fixedChart).Notes.OrderBy(n => n).ToList();
+
+            Assert.Equal(expected.Count, actual.Count);
+            foreach (var perLane in expected.GroupBy(e => e.Channel))
+                foreach (var (e, a) in perLane.Zip(actual.Where(a => a.Channel == perLane.Key)))
+                    Assert.InRange(a.Time * 1000, e.Ms - 1.0, e.Ms + 1.0);
+            // 이미 고친 차트는 다시 고치지 않고, 곡 길이 계산도 원본과 같다
+            Assert.Same(fixedChart, GameBmsNormalizer.Normalize(fixedChart, out var again));
+            Assert.Null(again);
+            Assert.Equal(BmsParser.Parse(sb.ToString().AsSpan()).MaxTime, BmsParser.Parse(fixedChart.AsSpan()).MaxTime, 2);
+        }
+    }
+
+    [Fact]
+    public void Headers_AndNonChartLines_AreKept()
+    {
+        string chart = "#TITLE 제목\n*---- HEADER\n#BPM 120\n#WAV01 a.ogg\n#00001:01\n#00111:01\n";
+        string result = GameBmsNormalizer.Normalize(chart, out _);
+        Assert.Contains("#TITLE 제목\n*---- HEADER\n#WAV01 a.ogg\n#BPM 120\n", result);
+        Assert.DoesNotContain("#00001:", result);
+    }
+}

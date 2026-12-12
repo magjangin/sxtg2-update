@@ -213,6 +213,9 @@ public static class CustomTrackManager
             content = SxtgBmsConverter.Convert(content, out int notes);
             Core.DebugLog($"{LOG_PREFIX} sxtg2 차트 '{Path.GetFileName(path)}'를 게임 BMS 형식으로 변환 (마커 {notes}개)");
         }
+        content = GameBmsNormalizer.Normalize(content, out string? fixes);
+        if (fixes != null)
+            ModLog.Msg($"{LOG_PREFIX} '{Path.GetFileName(path)}'를 게임이 읽을 수 있게 고쳐 씀(원본 파일은 그대로): {fixes}");
         (_chartPath, _chartWrite, _chartLength, _chart) = (path, write, len, content);
         return content;
     }
