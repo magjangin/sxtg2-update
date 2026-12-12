@@ -120,7 +120,9 @@ public class BmsParserTests
             "#BPM 240", // 1.0s per measure
             "#00119:0100",
             "#00251:0001", // 2.5s
-            "#00311:0A00", // 3.0s
+            "#00311:1A00", // 3.0s
+            "#00411:0A04", // 게임이 무시하는 값(CreateMarkers 0x7ED030): 길이에 넣지 않음
+            "#00516:01",   // 게임 형식에 없는 채널
         });
 
         Assert.Equal(3.0f, result.MaxTime, 3);

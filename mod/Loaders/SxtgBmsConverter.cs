@@ -143,10 +143,42 @@ public static class SxtgBmsConverter
         return raw;
     }
 
+    /// <summary>
+    /// 게임 형식 차트인가: 게임 형식에만 있는 채널(19, 50~59)에 값이 있다. 단 채널 16에도 값이 있고 레인 값이 모두 01~05면 sxtg2 차트에
+    /// 실수로 섞인 줄로 본다(v2.11.48). 채널 16은 게임 형식에 아예 없어(<c>KeyNotFoundException</c>) 둘이 함께 있는 게임 형식 차트는 없다.
+    /// 전에는 19·5x 줄이 하나만 있어도, 값이 전부 00이어도 차트 전체를 게임 형식으로 읽어 레인이 모두 어긋났다.
+    /// <see cref="BmsParser"/>(곡 길이)와 <see cref="IsSxtgFormat"/>(변환)이 함께 쓴다.
+    /// </summary>
+    internal static bool IsNativeChart(ReadOnlySpan<char> content, int width = 2)
+    {
+        bool nativeMarker = false, scratch = false, onlySxtgValues = true;
+        while (!content.IsEmpty)
+        {
+            int nl = content.IndexOf('\n');
+            var line = (nl < 0 ? content : content.Slice(0, nl)).Trim();
+            content = nl < 0 ? default : content.Slice(nl + 1);
+            if (!TryParseDataSpan(line, out int ch, out var data, out _)) continue;
+            bool native = IsNativeOnlyChannel(ch);
+            if (!native && !ChannelMap.ContainsKey(ch)) continue;
+            for (int i = 0; i + width <= data.Length; i += width)
+            {
+                if (width == 3 && data[i] != '0') continue; // sxtg2가 무시하는 값
+                char hi = data[i + width - 2], lo = data[i + width - 1];
+                if (hi == '0' && lo == '0') continue;
+                if (native) { nativeMarker = true; break; }
+                scratch |= ch == 16;
+                onlySxtgValues &= hi == '0' && lo is >= '1' and <= '5';
+            }
+        }
+        return nativeMarker && !(scratch && onlySxtgValues);
+    }
+
+    private static bool IsNativeOnlyChannel(int ch) => ch == 19 || ch is >= 50 and <= 59;
+
     /// <summary>True when the chart uses the sxtg2 encoding rather than the game's own channel layout.</summary>
     public static bool IsSxtgFormat(string content)
     {
-        if (string.IsNullOrEmpty(content)) return false;
+        if (string.IsNullOrEmpty(content) || IsNativeChart(content)) return false;
         bool usesSxtgOnly = false;
         int pos = 0;
         while (true)
@@ -155,8 +187,6 @@ public static class SxtgBmsConverter
             var span = raw.Trim();
             if (TryParseDataSpan(span, out int ch, out var data, out _))
             {
-                if (ch == 19 || (ch >= 50 && ch <= 59))
-                    return false; // game-native channels present
                 if (ch == 16) usesSxtgOnly = true;
                 if (ChannelMap.ContainsKey(ch))
                 {
@@ -204,10 +234,11 @@ public static class SxtgBmsConverter
         while (true)
         {
             var raw = NextLineSpan(content, ref pos, out bool hasMore);
-            if (!TryParseDataSpan(raw.Trim(), out int ch, out var data, out int measure)
-                || !ChannelMap.TryGetValue(ch, out int shortCh))
+            bool isData = TryParseDataSpan(raw.Trim(), out int ch, out var data, out int measure);
+            if (!isData || !ChannelMap.TryGetValue(ch, out int shortCh))
             {
-                output.Append(raw).Append('\n');
+                // 실수로 섞인 게임 형식 채널(19, 5x)은 sxtg2가 읽지 않는 줄이다. 그대로 두면 게임이 엉뚱한 레인의 노트로 읽는다(v2.11.48).
+                if (!isData || !IsNativeOnlyChannel(ch)) output.Append(raw).Append('\n');
             }
             else
             {
