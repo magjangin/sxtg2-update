@@ -36,6 +36,8 @@ public static class HwaScan
         public int Reused { get; internal set; }
         /// <summary>곡 정보나 차트를 못 읽은(잠김 등) 곡 수. 0이 아니면 지문이 같아도 다시 스캔해야 한다(v2.11.42).</summary>
         public int ReadFailures { get; internal set; }
+        /// <summary>차트가 없어 곡으로 넣지 못한 폴더 이름(안쪽에서 곡을 찾은 묶음 폴더는 제외, v2.11.46).</summary>
+        public List<string> FoldersWithoutChart { get; } = new();
     }
 
     /// <summary>
@@ -78,14 +80,21 @@ public static class HwaScan
             var slot = slots[di];
             totalStamp = di == 0 ? HwaStamp.Begin(slot.Stamp, subDirs.Length) : HwaStamp.AddFolder(totalStamp, albumFolders[di].Name, slot.Stamp);
             AddAlbum(albumFolders[di].FullName, slot);
-            if (slot.Inner == null) continue;
-            foreach (var (dir, inner) in slot.Inner)
-            {
-                totalStamp = HwaStamp.AddFolder(totalStamp, HwaStamp.InnerKey(albumFolders[di], dir), inner.Stamp);
-                AddAlbum(dir.FullName, inner);
-            }
+            bool hasSong = di == 0 || slot.Album != null || slot.ErrorMessage != null;
+            if (slot.Inner != null)
+                foreach (var (dir, inner) in slot.Inner)
+                {
+                    totalStamp = HwaStamp.AddFolder(totalStamp, HwaStamp.InnerKey(albumFolders[di], dir), inner.Stamp);
+                    AddAlbum(dir.FullName, inner);
+                    hasSong |= inner.Album != null || inner.ErrorMessage != null;
+                }
+            if (!hasSong) result.FoldersWithoutChart.Add(albumFolders[di].Name);
         }
         result.Stamp = totalStamp;
+        if (result.FoldersWithoutChart.Count > 0)
+            ModLog.Warning($"{LogPrefix} 차트(.bms/.bme/.bml)가 없어 건너뛴 폴더 {result.FoldersWithoutChart.Count}개: " +
+                string.Join(", ", result.FoldersWithoutChart.GetRange(0, Math.Min(MaxListedFolders, result.FoldersWithoutChart.Count))) +
+                (result.FoldersWithoutChart.Count > MaxListedFolders ? " …" : ""));
         return result;
 
         void AddAlbum(string folder, SlotResult slot)
@@ -104,6 +113,11 @@ public static class HwaScan
             {
                 album.TrackId = baseId; // 충돌 번호는 아래에서 이번 스캔 순서로 다시 붙인다
                 result.Reused++;
+            }
+            else if (slot.Problem != null)
+            {
+                // 새로 읽은 곡만: 재사용한 곡은 처음 읽을 때 이미 알렸다
+                ModLog.Warning($"{LogPrefix} '{Path.GetFileName(folder)}' 확인 필요: {slot.Problem}");
             }
             // 못 읽은 곡을 재사용 기록에 넣으면 파일이 풀려도 지문이 그대로라, 기본값(BPM 150·폴더 이름)이 파일을 다시 저장할 때까지 남는다.
             // 지난번에 읽은 기록은 남겨 둔다(지문이 달라 재사용되지는 않고, 연달아 못 읽어도 지난 값을 계속 보여 주는 데 쓴다).
@@ -132,7 +146,9 @@ public static class HwaScan
 
     // 안쪽 폴더 결과를 품으므로 구조체가 아니라 클래스(자기 자신을 담은 제네릭 필드가 있는 구조체는 런타임마다 형식 로드가 까다롭다).
     private sealed record SlotResult(long Stamp, CustomAlbumInfo? Album, string? BaseId, bool Reused, string? ErrorMessage,
-        List<(DirectoryInfo Dir, SlotResult Slot)>? Inner = null);
+        List<(DirectoryInfo Dir, SlotResult Slot)>? Inner = null, string? Problem = null);
+
+    private const int MaxListedFolders = 10;
 
     private static SlotResult ReadFolderSlot(DirectoryInfo dir, IReadOnlyDictionary<string, CacheEntry>? previous, bool lookInside)
     {
@@ -165,13 +181,35 @@ public static class HwaScan
             // 저장 중이라 못 읽은 곡은 지난번에 읽은 값을 그대로 보여 준다(미디어 파일은 이번 목록 기준).
             if (album.ReadFailed && previous != null && previous.TryGetValue(dir.FullName, out var old))
                 KeepPreviousText(album, old.Album);
-            return new SlotResult(stamp, album, album.TrackId, false, null);
+            return new SlotResult(stamp, album, album.TrackId, false, null, Problem: FindProblem(album, files));
         }
         catch (Exception ex)
         {
             return new SlotResult(stamp, null, null, false, ex.Message);
         }
     }
+
+    /// <summary>
+    /// 플레이해 보기 전에는 알 수 없던 흔한 실수를 한 줄로(v2.11.46): 노트가 하나도 안 읽히는 차트, 음원 없음, 지원하지 않는 형식의 음원·영상만 있음.
+    /// 문제가 없으면 null. 차트를 못 읽은(잠김 등) 곡은 해석기가 이미 오류를 남기므로 노트 여부를 말하지 않는다.
+    /// </summary>
+    internal static string? FindProblem(CustomAlbumInfo album, string[] files)
+    {
+        var problems = new List<string>(2);
+        if (!album.HasNotes && !album.ReadFailed)
+            problems.Add($"'{Path.GetFileName(album.BmsPath)}'에서 노트를 찾지 못함(지원 채널: sxtg2 11~16·18, 게임 형식 11~15·18·19와 51~59)");
+        if (album.BgmPath == null)
+            problems.Add("음원 없음(.ogg/.mp3/.wav" + UnsupportedNote(files, OtherAudioExtensions) + ")");
+        if (album.BgaPath == null && UnsupportedNote(files, OtherVideoExtensions) is { Length: > 0 } video)
+            problems.Add("영상은 .mp4만 지원" + video);
+        return problems.Count == 0 ? null : string.Join(", ", problems);
+    }
+
+    private static readonly string[] OtherAudioExtensions = { ".flac", ".m4a", ".aac", ".wma", ".opus" };
+    private static readonly string[] OtherVideoExtensions = { ".webm", ".avi", ".mkv", ".wmv", ".mpg", ".mpeg", ".mov", ".m4v", ".flv" };
+
+    private static string UnsupportedNote(string[] files, string[] extensions)
+        => FindFirstByExtension(files, extensions) is { } other ? $", '{Path.GetFileName(other)}'은 쓸 수 없음" : "";
 
     private static void KeepPreviousText(CustomAlbumInfo album, CustomAlbumInfo old)
     {
@@ -230,6 +268,7 @@ public static class HwaScan
         album.ReadFailed = info.ReadFailed || chartReadFailed;
         if (bmsResult != null)
         {
+            album.HasNotes = bmsResult.HasNotes;
             if (bmsResult.BaseBpm > 0)
                 album.Bpm = bmsResult.BaseBpm;
             if (bmsResult.MaxTime > 0)
