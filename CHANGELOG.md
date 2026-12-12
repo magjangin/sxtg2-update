@@ -2,6 +2,15 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.11.37] - 2026-12-12
+
+> 87차 감사 — `AudioMath.TryParseAudioName` 무할당 판정(스팬)과 `HwaScan.IsCustomTrackId` 스팬 오버로드 추가. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 541건, `bodycheck`, `sigcheck`).
+
+### 성능 (`Managers/AudioMath.cs`, `Managers/HwaScan.cs`, `tests/SixtarGateMod.Tests/AudioMathTests.cs`, `tests/SixtarGateMod.Tests/HwaScanTests.cs`)
+- `SoundModuleForFMOD.Play` 훅이 공식 곡 본곡·프리뷰를 재생할 때마다 부르는 `AudioMath.TryParseAudioName`이 `preview_` 접두사를 `Substring`으로 떼어 새 문자열을 만든 뒤 버리던 것을 `ReadOnlySpan<char>` 판정으로 바꿨습니다. 커스텀 곡일 때만 곡 ID 문자열을 만들고, 접두사 없는 이름은 입력 문자열을 그대로 씁니다.
+- `HwaScan.IsCustomTrackId(ReadOnlySpan<char>)`를 추가했습니다(문자열판과 같은 판정, 커스텀 곡 ID 판정은 여전히 `HwaScan` 한 곳).
+- `AudioMathTests.TryParseAudioName_NonPreviewCustomName_ReturnsSameInstance`를 추가하고, `HwaScanTests.IsCustomTrackId_SharedPrefixCheck`가 스팬판도 같은 결과인지 확인합니다.
+
 ## [2.11.36] - 2026-12-12
 
 > 86차 감사 — `LambdaTranslator` 번역 사전 읽기 정규식에 1초 제한·정적 캐시 적용. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 540건, `bodycheck`, `sigcheck`).
