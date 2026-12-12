@@ -5,6 +5,20 @@ namespace SixtarGateMod.Tests;
 
 public class SxtgBmsConverterTests
 {
+    [Fact]
+    public void Convert_ReportsOrphanLongNotes()
+    {
+        // 16: 짝 맞음 / 11: 시작이 두 번 / 12: 끝만 / 13: 시작만 / 18: OPEN 시작만
+        string chart = "#BPM 120\n#00116:0203\n#00111:0202\n#00211:03\n#00312:03\n#00413:02\n#00518:04\n";
+        string converted = SxtgBmsConverter.Convert(chart, out int notes, out var orphans);
+
+        Assert.Equal(4, notes);
+        Assert.Equal(new[] { "1마디 채널 11 시작", "3마디 채널 12 끝", "4마디 채널 13 시작", "5마디 OPEN 시작" }, orphans.OrderBy(o => o));
+        Assert.Equal(converted, SxtgBmsConverter.Convert(chart, out _));
+        SxtgBmsConverter.Convert("#BPM 120\n#00116:0203\n", out _, out var none);
+        Assert.Empty(none);
+    }
+
     // v2.11.48: BMSC에서 7번 키(19)나 롱노트 채널(5x)에 실수로 찍은 줄 하나 때문에 sxtg2 차트 전체를 게임 형식으로 읽던 경우
     [Theory]
     [InlineData("#00119:00000000")] // 값이 전부 00
