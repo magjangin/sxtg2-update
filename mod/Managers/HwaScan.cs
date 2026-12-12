@@ -152,6 +152,13 @@ public static class HwaScan
     public static bool IsCustomTrackId(string? trackId)
         => !string.IsNullOrEmpty(trackId) && trackId.StartsWith(TrackIdPrefix, StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>
+    /// <see cref="IsCustomTrackId(string?)"/>의 스팬판(v2.11.37). 음원 이름에서 <c>preview_</c>를 떼기 전에 부분 문자열을 만들지 않고
+    /// 판정한다(<see cref="AudioMath.TryParseAudioName"/>: 공식 곡 재생·프리뷰마다 할당이 생기던 것).
+    /// </summary>
+    public static bool IsCustomTrackId(ReadOnlySpan<char> trackId)
+        => trackId.StartsWith(TrackIdPrefix.AsSpan(), StringComparison.OrdinalIgnoreCase);
+
     /// <summary>폴더 이름으로 만든 곡 ID(<c>CUSTOM_</c> + 대문자, 공백은 <c>_</c>). 게임 저장 기록(즐겨찾기 등)의 키라 바꾸지 않는다.</summary>
     public static string TrackIdFor(string? folderName) => TrackIdPrefix + (folderName ?? "").ToUpperInvariant().Replace(" ", "_");
 

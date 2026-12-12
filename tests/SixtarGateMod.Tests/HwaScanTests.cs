@@ -40,6 +40,7 @@ public sealed class HwaScanTests : IDisposable
     public void IsCustomTrackId_SharedPrefixCheck(string? id, bool expected)
     {
         Assert.Equal(expected, HwaScan.IsCustomTrackId(id));
+        Assert.Equal(expected, HwaScan.IsCustomTrackId(id.AsSpan())); // 스팬판도 같은 판정(v2.11.37)
     }
 
     [Theory]
