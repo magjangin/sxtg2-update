@@ -2,6 +2,17 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.11.48] - 2026-12-12
+
+> 98차 감사 — 실수로 섞인 채널 하나 때문에 sxtg2 차트 전체의 레인이 어긋나던 문제. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 613건, `bodycheck`, `sigcheck`, 실제 BMS 230개 대조), 인게임 확인 전. 상세는 [REVIEW_2026-12-12.md](docs/03-development/REVIEW_2026-12-12.md) 98장.
+
+### 고침 (`Loaders/SxtgBmsConverter.cs`, `Loaders/BmsParser.cs`)
+- sxtg2 차트에 게임 형식 채널(19, 5x) 줄이 하나라도 있으면, 값이 비어 있어도 차트 전체를 게임 형식으로 읽어 레인이 모두 어긋나던 문제를 고쳤습니다. 채널 16을 쓰고 값이 01~05뿐인 차트는 sxtg2로 보고 섞인 줄만 무시합니다.
+- 게임 형식 차트의 곡 길이 계산이 게임이 무시하는 값(`0A`, `04`)과 게임에 없는 채널 16까지 세어, 실제 마지막 노트보다 길어지던 문제를 고쳤습니다.
+
+### 테스트
+- 판별 검사 8건을 추가하고, 옛 판별 규칙을 고정하던 검사 1건의 입력을 새 근거에 맞춰 바꿨습니다.
+
 ## [2.11.47] - 2026-12-12
 
 > 97차 감사 — BGM 줄이나 변박이 있는 차트가 통째로 1노트 차트로 바뀌던 문제. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 605건, `bodycheck`, `sigcheck`, 실제 BMS 230개 대조), 인게임 확인 전. 상세는 [REVIEW_2026-12-12.md](docs/03-development/REVIEW_2026-12-12.md) 97장.

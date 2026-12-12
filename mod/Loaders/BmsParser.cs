@@ -104,6 +104,7 @@ public static class BmsParser
             pos += nl + 1;
         }
         if (baseBpm <= 0f) baseBpm = DefaultBpm;
+        isNativeChart = isNativeChart && SxtgBmsConverter.IsNativeChart(content, width);
 
         // 레인 0..6: sxtg2 16/11/12/13/14/15/18, 레인 7: OPEN, 레인 8: 게임 네이티브 전용 채널(19, 51~59).
         // 각 항목은 (마디, 마디 내 비율, 등장 순번, 타입): 타입 1 일반/마커, 2/4 롱 시작, 3/5 롱 끝.
@@ -182,8 +183,9 @@ public static class BmsParser
             }
 
             int chLane = LaneIndexOf(ch);
-            bool isNativeOnlyCh = IsNativeNoteChannel(ch);
-            if (chLane < 0 && !isNativeOnlyCh)
+            bool isNativeOnlyCh = isNativeChart && IsNativeNoteChannel(ch);
+            // 게임 형식에는 채널 16이 없다(GameBmsNormalizer가 빼는 줄): 곡 길이에도 넣지 않는다(v2.11.48)
+            if ((chLane < 0 && !isNativeOnlyCh) || (isNativeChart && chLane == 0))
             {
                 if (!hasMore) break;
                 continue;
@@ -199,6 +201,8 @@ public static class BmsParser
                     o++;
                 }
                 if (data[o] == '0' && data[o + 1] == '0') continue;
+                // 게임 변환기는 0A와 04도 무시한다(CreateMarkers 0x7ED030): 곡 길이에 넣지 않는다(v2.11.48)
+                if (isNativeChart && data[o] == '0' && (data[o + 1] == 'A' || data[o + 1] == '4')) continue;
 
                 if (isNativeOnlyCh)
                 {
@@ -222,7 +226,7 @@ public static class BmsParser
                 }
                 else if (chLane >= 0)
                 {
-                    // 게임 네이티브 BMS의 11..18 일반 WAV 키(예: 0A, ZZ): 일반 노트로 MaxTime에 포함
+                    // 게임 네이티브 BMS의 11..18 일반 WAV 키(예: 1A, ZZ): 일반 노트로 MaxTime에 포함
                     laneIdx = chLane;
                     type = 1;
                 }
