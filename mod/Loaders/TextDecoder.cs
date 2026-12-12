@@ -40,6 +40,21 @@ public static class TextDecoder
     /// </summary>
     public static byte[] ReadAllBytesShared(string path)
     {
+        // 편집기가 저장하는 순간이나 백신 검사처럼 잠깐 독점으로 열린 파일은 조금 기다렸다 다시 읽는다(v2.11.42).
+        for (int attempt = 1; ; attempt++)
+        {
+            try { return ReadAllBytesOnce(path); }
+            catch (Exception ex) when (attempt < ReadAttempts && Managers.AtomicFile.IsTransient(ex))
+            {
+                System.Threading.Thread.Sleep(20 * attempt);
+            }
+        }
+    }
+
+    private const int ReadAttempts = 3;
+
+    private static byte[] ReadAllBytesOnce(string path)
+    {
         using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
         long length = fs.Length;
         if (length <= 0 || length > int.MaxValue)
