@@ -123,6 +123,21 @@ public class TextDecoderTests
         => Assert.Equal(expected, TextDecoder.IsMostlyHangul(text));
 
     [Fact]
+    public void ReadAllBytesShared_WaitsForBriefExclusiveLock()
+    {
+        string temp = Path.Combine(Path.GetTempPath(), $"sxtg_lock_{Guid.NewGuid():N}.bms");
+        File.WriteAllBytes(temp, new byte[] { 7, 8, 9 });
+        try
+        {
+            using (new FileStream(temp, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+                Assert.ThrowsAny<IOException>(() => TextDecoder.ReadAllBytesShared(temp)); // 계속 잠겨 있으면 예외 그대로
+            Assert.Equal(new byte[] { 7, 8, 9 }, TextDecoder.ReadAllBytesShared(temp));
+            Assert.Throws<FileNotFoundException>(() => TextDecoder.ReadAllBytesShared(temp + ".none"));
+        }
+        finally { File.Delete(temp); }
+    }
+
+    [Fact]
     public void ReadAllBytesShared_ReadsWhileAnotherHandleWrites()
     {
         string temp = Path.Combine(Path.GetTempPath(), $"sxtg_bytes_{Guid.NewGuid():N}.bms");

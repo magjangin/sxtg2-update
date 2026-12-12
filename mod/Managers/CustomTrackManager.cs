@@ -164,11 +164,22 @@ public static class CustomTrackManager
         _reusedLastScan = result.Reused;
         _lastHwaStamp = result.Stamp;
         _folderCache = result.Cache;
+        // 잠겨 있어 못 읽은 곡이 있으면 지문이 같아도 다음 확인 때 다시 스캔한다(나머지 곡은 재사용이라 싸다). 계속 못 읽는
+        // 파일(권한 없음 등) 때문에 탭에 들어갈 때마다 목록을 다시 만들지 않게 연달아 5번까지만(v2.11.42).
+        if (result.ReadFailures == 0) _readRetries = 0;
+        else if (_readRetries < MaxReadRetries)
+        {
+            _readRetries++;
+            _lastHwaStamp = ~result.Stamp;
+        }
         if (!Directory.Exists(HwaFolderPath)) return true;
         ModLog.Msg($"{LOG_PREFIX} 검색 완료: 커스텀 곡 {result.Albums.Count}곡 발견 ({sw.Elapsed.TotalMilliseconds:F0}ms" +
                    (result.Reused > 0 ? $", {result.Reused}곡은 바뀌지 않아 재사용)" : ")"));
         return true;
     }
+
+    private const int MaxReadRetries = 5;
+    private static int _readRetries;
 
     private static string? _chartPath, _chart;
     private static DateTime _chartWrite;

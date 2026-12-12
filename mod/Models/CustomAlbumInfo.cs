@@ -11,6 +11,8 @@ public class CustomAlbumInfo
     public float Bpm { get; set; } = 150f;
     public float Duration { get; set; } = 120f;
     public List<int> Difficulties { get; set; } = new() { 1, 4, 7, 10 };
+    /// <summary>곡 정보나 차트 파일이 있는데 못 읽음(잠김 등). 이 앨범은 재사용 기록에 넣지 않고 다음 확인 때 다시 읽는다(v2.11.42).</summary>
+    public bool ReadFailed { get; set; }
 
     // Set at scan time only for files that exist. The Has* checks run inside per-frame / per-row hooks
     // (BackgroundUIProcessor.IsVideoPlayable, jacket callbacks), so they must not touch the disk.
