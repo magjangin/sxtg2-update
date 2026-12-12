@@ -285,7 +285,8 @@ public static class CustomTrackManager
         var lunarArr = new Il2CppStringArray(levelCount);
         for (int i = 0; i < levelCount; i++)
         {
-            string level = difficulties != null && i < difficulties.Count ? difficulties[i].ToString("D2", System.Globalization.CultureInfo.InvariantCulture)
+            // 0은 "그 자리를 읽지 못함"(TrackInfoParser.ParseLevels): 틀 값을 쓴다
+            string level = difficulties != null && i < difficulties.Count && difficulties[i] > 0 ? difficulties[i].ToString("D2", System.Globalization.CultureInfo.InvariantCulture)
                 : templateLevels != null && i < templateLevels.Length ? templateLevels[i]
                 : "10";
             solarArr[i] = level;
