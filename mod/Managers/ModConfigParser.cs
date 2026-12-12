@@ -37,9 +37,10 @@ public static class ModConfigParser
         return cut < 0 ? value : value.Substring(0, cut).TrimEnd();
     }
 
-    /// <summary>값 안의 줄 끝 주석 시작 위치(공백 바로 뒤의 <c>#</c>·<c>//</c>), 없으면 -1.</summary>
-    public static int InlineCommentStart(string value)
+    /// <summary>값 안의 줄 끝 주석 시작 위치(공백 바로 뒤의 <c>#</c>·<c>//</c>), 없으면 -1. null·빈 문자열도 -1(v2.11.38).</summary>
+    public static int InlineCommentStart(string? value)
     {
+        if (string.IsNullOrEmpty(value)) return -1;
         for (int i = 1; i < value.Length; i++)
         {
             if (!char.IsWhiteSpace(value[i - 1])) continue;

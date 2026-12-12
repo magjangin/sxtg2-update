@@ -2,6 +2,18 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.11.38] - 2026-12-12
+
+> 88차 감사 — `ModConfigParser.InlineCommentStart` null 가드와 15회 연속 감사 기록 문서(`REVIEW_2026-12-12.md`) 신설. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 547건, `bodycheck`, `sigcheck`). 상세는 [REVIEW_2026-12-12.md](docs/03-development/REVIEW_2026-12-12.md) 88장.
+
+### 안정성 (`Managers/ModConfigParser.cs`, `tests/SixtarGateMod.Tests/ModConfigParserTests.cs`)
+- 공개 API `InlineCommentStart`가 null에서 `NullReferenceException`을 내던 것을 -1로 돌려주게 했습니다(호출자 `StripInlineComment`는 이미 null을 걸러 실제 경로 영향은 없음).
+- `ModConfigParserTests.InlineCommentStart_HandlesNullAndEdges`(`[InlineData]` 6건)를 추가했습니다.
+
+### 문서
+- `docs/03-development/REVIEW_2026-12-12.md` 신설: 85~99차 회차 공통 절차(브랜치 → `docs_sync --bump` → `release.ps1` 드라이런 → `--no-ff` 머지·푸시 → `-Publish`), 후보 탐색 방법(리플렉션 엣지 입력 탐색), 회차별 장.
+- `docs/README.md` 리뷰 목록에 추가, 51~84차는 CHANGELOG에만 있다는 점을 명시. `CURRENT_STATUS.md`의 오프라인 검증 범위 문구(`v2.4.4~v2.11.0`)를 현재 버전까지로 바로잡고 최근 변경 90번 추가.
+
 ## [2.11.37] - 2026-12-12
 
 > 87차 감사 — `AudioMath.TryParseAudioName` 무할당 판정(스팬)과 `HwaScan.IsCustomTrackId` 스팬 오버로드 추가. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 541건, `bodycheck`, `sigcheck`).
