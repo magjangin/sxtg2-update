@@ -18,8 +18,12 @@ public static class BmsParser
     private const float DefaultBpm = 150f;
     private const char Replacement = (char)0xFFFD; // undecodable byte marker
 
-    public static ParseResult? ParseBmsFile(string filePath)
+    public static ParseResult? ParseBmsFile(string filePath) => ParseBmsFile(filePath, out _);
+
+    /// <param name="readFailed">파일이 잠겨 있는 등 나중에 다시 읽으면 될 수 있는 실패면 true(v2.11.42).</param>
+    public static ParseResult? ParseBmsFile(string filePath, out bool readFailed)
     {
+        readFailed = false;
         if (string.IsNullOrWhiteSpace(filePath)) return null;
         try
         {
@@ -27,6 +31,7 @@ public static class BmsParser
         }
         catch (Exception ex)
         {
+            readFailed = Managers.AtomicFile.IsTransient(ex);
             Managers.ModLog.Error($"[BmsParser] BMS 파일 해석 실패 '{filePath}': {ex.Message}");
             return null;
         }

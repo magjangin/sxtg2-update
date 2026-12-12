@@ -81,6 +81,8 @@ public static class TrackInfoParser
         public string Title { get; set; } = "";
         public string Artist { get; set; } = "";
         public List<int> Difficulties { get; set; } = new();
+        /// <summary>파일이 있는데 잠겨 있는 등으로 못 읽음(나중에 다시 읽으면 될 수 있음, v2.11.42).</summary>
+        public bool ReadFailed { get; set; }
     }
 
     public static TrackInfo ParseTrackInfo(string albumFolder, string chartName)
@@ -97,7 +99,7 @@ public static class TrackInfoParser
         catch (Exception ex)
         {
             Managers.ModLog.Error($"[TrackInfoParser] '{albumFolder}'의 곡 정보 해석 오류: {ex.Message}");
-            return new TrackInfo();
+            return new TrackInfo { ReadFailed = Managers.AtomicFile.IsTransient(ex) };
         }
     }
 

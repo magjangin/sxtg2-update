@@ -190,6 +190,43 @@ public sealed class HwaScanTests : IDisposable
         Assert.Equal(HwaStamp.Compute(_root), result.Stamp);
     }
 
+    // v2.11.42: 스캔 순간 잠겨 있던 파일은 기본값으로 캐시되면 안 된다. 파일을 다시 저장하지 않는 한 지문이 같아 계속 남았다.
+    [Fact]
+    public void Scan_LockedFiles_AreNotCached_AndKeepPreviousValues()
+    {
+        string dir = Path.Combine(_root, "Song");
+        Directory.CreateDirectory(dir);
+        string bms = Path.Combine(dir, "a.bms"), info = Path.Combine(dir, "info.txt");
+        File.WriteAllText(bms, "#BPM 180\n#00111:01\n");
+        File.WriteAllText(info, "title: Real\nartist: Someone\nlevel: 2,5,8,11");
+
+        // 1) 처음부터 잠겨 있음: 기본값으로 보여 주되 재사용 기록에는 넣지 않는다.
+        HwaScan.Result locked;
+        using (new FileStream(bms, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        using (new FileStream(info, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            locked = HwaScan.Scan(_root, null)!;
+        Assert.Equal(1, locked.ReadFailures);
+        Assert.Single(locked.Albums);
+        Assert.Empty(locked.Cache);
+
+        // 2) 풀린 뒤 같은 지문으로 다시 스캔하면 제대로 읽힌다.
+        var ok = HwaScan.Scan(_root, locked.Cache)!;
+        Assert.Equal(locked.Stamp, ok.Stamp);
+        Assert.Equal(0, ok.ReadFailures);
+        Assert.Equal("Real", ok.Albums[0].Title);
+        Assert.Equal(180f, ok.Albums[0].Bpm);
+
+        // 3) 읽은 적이 있는 곡이 저장 중이면 지난 값을 유지한다.
+        File.WriteAllText(bms, "#BPM 200\n#00111:01\n#00211:01\n");
+        HwaScan.Result saving;
+        using (new FileStream(bms, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            saving = HwaScan.Scan(_root, HwaScan.Scan(_root, ok.Cache)!.Cache)!; // 연달아 두 번 못 읽어도
+        Assert.Equal(1, saving.ReadFailures);
+        Assert.Equal("Real", saving.Albums[0].Title);
+        Assert.Equal(180f, saving.Albums[0].Bpm);
+        Assert.Equal(200f, HwaScan.Scan(_root, saving.Cache)!.Albums[0].Bpm);
+    }
+
     [Fact]
     public void ScanAndFindHelpers_HandleNullOrEmptySafely()
     {

@@ -34,6 +34,8 @@ public static class HwaScan
         public long Stamp { get; internal set; }
         /// <summary>지문이 같아 다시 읽지 않은 곡 수.</summary>
         public int Reused { get; internal set; }
+        /// <summary>곡 정보나 차트를 못 읽은(잠김 등) 곡 수. 0이 아니면 지문이 같아도 다시 스캔해야 한다(v2.11.42).</summary>
+        public int ReadFailures { get; internal set; }
     }
 
     /// <summary>
@@ -91,7 +93,14 @@ public static class HwaScan
                 album.TrackId = baseId; // 충돌 번호는 아래에서 이번 스캔 순서로 다시 붙인다
                 result.Reused++;
             }
-            result.Cache[folder] = new CacheEntry(slot.Stamp, baseId, album);
+            // 못 읽은 곡을 재사용 기록에 넣으면 파일이 풀려도 지문이 그대로라, 기본값(BPM 150·폴더 이름)이 파일을 다시 저장할 때까지 남는다.
+            // 지난번에 읽은 기록은 남겨 둔다(지문이 달라 재사용되지는 않고, 연달아 못 읽어도 지난 값을 계속 보여 주는 데 쓴다).
+            if (!album.ReadFailed) result.Cache[folder] = new CacheEntry(slot.Stamp, baseId, album);
+            else
+            {
+                result.ReadFailures++;
+                if (previous != null && previous.TryGetValue(folder, out var old)) result.Cache[folder] = old;
+            }
             // "A B" and "A_B" folders map to the same ID; keep both by numbering the later one.
             if (result.ById.ContainsKey(album.TrackId))
             {
@@ -132,12 +141,24 @@ public static class HwaScan
 
             var album = BuildAlbumInfo(dir.FullName, bmsFile!, files);
             album.JacketStamp = StampOf(infos, album.JacketPath);
+            // 저장 중이라 못 읽은 곡은 지난번에 읽은 값을 그대로 보여 준다(미디어 파일은 이번 목록 기준).
+            if (album.ReadFailed && previous != null && previous.TryGetValue(dir.FullName, out var old))
+                KeepPreviousText(album, old.Album);
             return new SlotResult(stamp, album, album.TrackId, false, null);
         }
         catch (Exception ex)
         {
             return new SlotResult(stamp, null, null, false, ex.Message);
         }
+    }
+
+    private static void KeepPreviousText(CustomAlbumInfo album, CustomAlbumInfo old)
+    {
+        album.Title = old.Title;
+        album.Artist = old.Artist;
+        album.Bpm = old.Bpm;
+        album.Duration = old.Duration;
+        album.Difficulties = new List<int>(old.Difficulties);
     }
 
     private const string LogPrefix = "[CustomTrackManager]";
@@ -184,7 +205,8 @@ public static class HwaScan
             album.Difficulties = new List<int>(info.Difficulties);
 
         // 2. Parse BMS headers for BPM & Duration (and fallback Title/Artist)
-        var bmsResult = BmsParser.ParseBmsFile(bmsFile);
+        var bmsResult = BmsParser.ParseBmsFile(bmsFile, out bool chartReadFailed);
+        album.ReadFailed = info.ReadFailed || chartReadFailed;
         if (bmsResult != null)
         {
             if (bmsResult.BaseBpm > 0)
