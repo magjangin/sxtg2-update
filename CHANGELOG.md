@@ -2,6 +2,20 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.11.41] - 2026-12-12
+
+> 91차 감사 — `info.txt` 난이도에 읽을 수 없는 값이 섞이면 뒤 난이도가 앞자리로 밀리던 문제. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 572건, `bodycheck`, `sigcheck`). 상세는 [REVIEW_2026-12-12.md](docs/03-development/REVIEW_2026-12-12.md) 91장.
+
+### 고침 (`Loaders/TrackInfoParser.cs`, `Managers/CustomTrackManager.cs`)
+- `난이도: 3, 6, 9+, 12`처럼 숫자에 글자가 붙은 값이 있으면 그 값을 버려 QUASAR 12가 SUPERNOVA 자리로 밀리던 문제를 고쳤습니다. 이제 `9+`, `Lv.9`, `Comet 3 / Nova 6`을 모두 숫자로 읽습니다.
+- `-`, `0`, `없음`처럼 비워 둔 자리는 순서를 유지한 채 틀 곡 값을 씁니다(예: `-, -, 9, 12`).
+
+### 문서
+- `INSTALL_AND_LAYOUT.md`·`TROUBLESHOOTING.md`·`CUSTOM_TRACKS.md`의 난이도 설명을 바뀐 규칙에 맞췄습니다.
+
+### 테스트
+- `TrackInfoParserTests.ParseLevels_KeepsDifficultyPositions` 14건을 추가했습니다.
+
 ## [2.11.40] - 2026-12-12
 
 > 90차 감사 — CP949로 저장한 BMS의 한국어 제목이 일본어 한자·반각 가타카나로 깨지던 경우를 바로잡음. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 558건, `bodycheck`, `sigcheck`). 상세는 [REVIEW_2026-12-12.md](docs/03-development/REVIEW_2026-12-12.md) 90장.

@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Text;
 using System.Text.RegularExpressions;
 
 namespace SixtarGateMod.Loaders;
@@ -12,7 +11,8 @@ namespace SixtarGateMod.Loaders;
 /// Keys (lower-cased, substring match unless noted):
 ///   title    곡 제목/title/曲名/歌名/标题/標題/タイトル, exact 제목/曲目
 ///   artist   아티스트/artist/composer/艺术家/藝術家/曲师/曲師/작곡/作曲/作者/アーティスト
-///   level    난이도/difficulty/level/难度/難度/等级/等級/難易度/レベル ("1, 4, 7, 10"; ，、/; and full-width digits accepted)
+///   level    난이도/difficulty/level/难度/難度/等级/等級/難易度/レベル ("1, 4, 7, 10"; ，、/; and full-width digits accepted;
+///            a slot without a readable number stays as 0 = use the template track's level)
 /// Keys for other things (subtitle 副标题/부제, charter 谱面作者/채보/chart, lyricist 作词/작사/lyric) are ignored.
 /// Files that are not UTF-8 are decoded with <see cref="TextDecoder.InfoFallback"/>.
 /// </summary>
@@ -42,7 +42,8 @@ public static class TrackInfoParser
     private static readonly string[] TitleExactKeys = { "제목", "曲目" };
     private static readonly string[] ArtistKeys = { "아티스트", "artist", "composer", "작곡", "艺术家", "藝術家", "曲师", "曲師", "作曲", "作者", "アーティスト" };
     private static readonly string[] LevelKeys = { "난이도", "difficulty", "level", "难度", "難度", "等级", "等級", "難易度", "レベル" };
-    private static readonly char[] LevelSeparators = { ',', ' ', '\t', '，', '、', '/', '／', ';', '；', '　' };
+    private static readonly char[] LevelPositionSeparators = { ',', '，', '、', '/', '／', ';', '；' };
+    private static readonly char[] LevelSpaces = { ' ', '\t', '　' };
 
     /// <summary>
     /// Normalizes metadata text from external BMS charts or user info.txt:
@@ -174,28 +175,68 @@ public static class TrackInfoParser
         }
     }
 
-    private static List<int> ParseLevels(string value)
+    /// <summary>
+    /// 난이도 값을 자리 순서(COMET, NOVA, SUPERNOVA, QUASAR)대로 읽는다. 읽을 수 없는 자리는 0(= 틀 곡 값 사용)으로 남겨
+    /// 뒤 난이도가 앞으로 밀리지 않게 한다(v2.11.41). 전에는 정수가 아닌 조각을 버려 "3, 6, 9+, 12"가 3/6/12가 됐다.
+    /// 숫자 앞뒤에 붙은 글자("Lv.9", "9+", "Comet 3 / Nova 6")는 무시한다. 쓸 수 있는 값이 하나도 없으면 빈 목록.
+    /// </summary>
+    internal static List<int> ParseLevels(string value)
     {
-        bool hasFullWidth = false;
-        foreach (char c in value)
-        {
-            if (c >= '０' && c <= '９') { hasFullWidth = true; break; }
-        }
-        string normalized = value;
-        if (hasFullWidth)
-        {
-            var sb = new StringBuilder(value.Length);
-            foreach (char c in value)
-                sb.Append(c >= '０' && c <= '９' ? (char)('0' + (c - '０')) : c);
-            normalized = sb.ToString();
-        }
         var result = new List<int>();
-        foreach (string p in normalized.Split(LevelSeparators, StringSplitOptions.RemoveEmptyEntries))
+        if (string.IsNullOrWhiteSpace(value)) return result;
+        if (value.IndexOfAny(LevelPositionSeparators) >= 0)
         {
-            if (int.TryParse(p, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int d) && d > 0)
-                result.Add(d);
+            foreach (string part in value.Split(LevelPositionSeparators))
+            {
+                if (string.IsNullOrWhiteSpace(part)) continue; // 겹친 구분자·줄 끝 쉼표
+                int before = result.Count;
+                foreach (string token in part.Split(LevelSpaces, StringSplitOptions.RemoveEmptyEntries))
+                    if (TryReadLevel(token, out int d)) result.Add(d);
+                if (result.Count == before) result.Add(0); // "-", "없음", "?"
+            }
         }
+        else
+        {
+            string[] tokens = value.Split(LevelSpaces, StringSplitOptions.RemoveEmptyEntries);
+            bool hasWord = false; // "Comet 3 Nova 6"처럼 이름을 적은 줄의 기호는 자리표시가 아니다
+            foreach (string token in tokens)
+                hasWord |= !TryReadLevel(token, out _) && ContainsLetter(token);
+            foreach (string token in tokens)
+            {
+                if (TryReadLevel(token, out int d)) result.Add(d);
+                else if (!hasWord) result.Add(0);
+            }
+        }
+        if (!result.Exists(static d => d > 0)) result.Clear();
         return result;
+    }
+
+    /// <summary>조각 안의 첫 숫자(전각 포함). 음수·범위 밖은 0. 숫자가 없으면 false.</summary>
+    private static bool TryReadLevel(string token, out int level)
+    {
+        level = 0;
+        int i = 0;
+        while (i < token.Length && DigitOf(token[i]) < 0) i++;
+        if (i == token.Length) return false;
+        if (i == 1 && (token[0] == '-' || token[0] == '－' || token[0] == '−')) return true;
+        long value = 0;
+        for (; i < token.Length && DigitOf(token[i]) is >= 0 and var digit; i++)
+        {
+            value = value * 10 + digit;
+            if (value > int.MaxValue) return true;
+        }
+        level = (int)value;
+        return true;
+    }
+
+    private static int DigitOf(char c)
+        => c >= '0' && c <= '9' ? c - '0' : c >= '０' && c <= '９' ? c - '０' : -1;
+
+    private static bool ContainsLetter(string token)
+    {
+        foreach (char c in token)
+            if (char.IsLetter(c)) return true;
+        return false;
     }
 
     private static string? FindTrackInfoFile(string albumFolder, string chartName, string[]? preloadedFiles)
