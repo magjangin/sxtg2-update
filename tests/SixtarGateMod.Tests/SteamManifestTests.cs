@@ -30,6 +30,30 @@ public class SteamManifestTests
     }
 
     [Fact]
+    public void Field_IgnoresSameNamedKeysInsideNestedBlocks()
+    {
+        // v2.11.39: 하위 블록(UserConfig 등)이 최상위 키보다 앞에 와도 최상위 값만 읽는다(전에는 문서 첫 일치)
+        string acf = "\"AppState\"\n{\n\t\"UserConfig\"\n\t{\n\t\t\"buildid\"\t\t\"11111111\"\n\t\t\"StateFlags\"\t\t\"6\"\n\t}\n" +
+            "\t\"StateFlags\"\t\t\"4\"\n\t\"buildid\"\t\t\"26945073\"\n\t\"TargetBuildID\"\t\t\"26945073\"\n}\n";
+        Assert.Equal("26945073", SteamManifest.BuildId(acf));
+        Assert.Null(SteamManifest.PendingBuild(acf));
+        // 최상위에 없고 하위 블록에만 있으면 없는 것
+        Assert.Null(SteamManifest.Field("\"AppState\" { \"InstalledDepots\" { \"1\" { \"manifest\" \"9\" } } }", "manifest"));
+        // 값이 키로 오인되지 않는다: 값 "buildid" 다음 토큰은 새 키
+        Assert.Equal("7", SteamManifest.Field("\"name\" \"buildid\" \"buildid\" \"7\"", "buildid"));
+    }
+
+    [Fact]
+    public void Field_HandlesEscapesCommentsAndBrokenText()
+    {
+        Assert.Equal("C:\\Steam\\a\"b", SteamManifest.Field("\"AppState\" { \"LauncherPath\" \"C:\\\\Steam\\\\a\\\"b\" }", "LauncherPath"));
+        Assert.Equal("5", SteamManifest.Field("// \"buildid\" \"1\"\n\"buildid\" \"5\"", "buildid"));
+        Assert.Null(SteamManifest.Field("\"buildid\" \"123", "buildid")); // 닫히지 않은 따옴표
+        Assert.Null(SteamManifest.Field("\"AppState\" {", "buildid"));
+        Assert.Null(SteamManifest.Field("x", ""));
+    }
+
+    [Fact]
     public void PendingBuild_NullWhenUpToDate()
         => Assert.Null(SteamManifest.PendingBuild(Installed));
 
