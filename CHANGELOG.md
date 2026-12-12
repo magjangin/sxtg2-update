@@ -2,6 +2,17 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.11.44] - 2026-12-12
+
+> 94차 감사 — 압축을 풀며 폴더가 한 번 더 생긴 곡(`hwa\곡\곡\`)과 묶음 폴더(`hwa\모음\곡들\`)를 인식. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 576건, `bodycheck`, `sigcheck`). 상세는 [REVIEW_2026-12-12.md](docs/03-development/REVIEW_2026-12-12.md) 94장.
+
+### 개선 (`Managers/HwaScan.cs`, `Managers/HwaStamp.cs`)
+- 차트가 없는 폴더는 안쪽 폴더를 한 단계 더 봅니다. 예전에는 `hwa\곡\곡\chart.bms`처럼 풀린 곡이 아무 안내 없이 목록에서 빠졌습니다.
+- 차트가 있는 폴더의 안쪽(백업 폴더 등)과 두 단계 안쪽은 보지 않습니다. 안쪽 곡을 추가·수정해도 탭에 다시 들어가면 반영됩니다.
+
+### 테스트
+- `HwaScanTests.Scan_LooksOneLevelInsideFoldersWithoutChart`를 추가했습니다(곡 순서·ID·지문 일치·재사용·변경 감지).
+
 ## [2.11.43] - 2026-12-12
 
 > 93차 감사 — Mac에서 옮긴 곡 폴더의 `._` 파일이 진짜 차트 대신 골라지던 문제. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 575건, `bodycheck`, `sigcheck`). 상세는 [REVIEW_2026-12-12.md](docs/03-development/REVIEW_2026-12-12.md) 93장.
