@@ -191,6 +191,39 @@ public sealed class HwaScanTests : IDisposable
         Assert.Equal(HwaStamp.Compute(_root), result.Stamp);
     }
 
+    // v2.11.46: 플레이해 보기 전에는 알 수 없던 실수(노트 없음·음원 없음·지원하지 않는 형식·차트 없는 폴더)를 로그로 알린다.
+    [Fact]
+    public void Scan_ReportsCommonMistakesOnce()
+    {
+        string tag = Guid.NewGuid().ToString("N");
+        void Song(string name, string chart, params string[] files)
+        {
+            string dir = Path.Combine(_root, $"{name}-{tag}");
+            Directory.CreateDirectory(dir);
+            if (chart.Length > 0) File.WriteAllText(Path.Combine(dir, "a.bms"), chart);
+            foreach (var f in files) File.WriteAllText(Path.Combine(dir, f), "x");
+        }
+        Song("ok", "#BPM 150\n#00111:01\n", "music.ogg", "video.mp4");
+        Song("empty", "#BPM 150\n#00131:01\n", "music.ogg");            // 지원하지 않는 채널만
+        Song("flac", "#BPM 150\n#00111:01\n", "music.flac", "bg.webm"); // 쓸 수 없는 형식만
+        Song("nochart", "", "music.ogg");
+        string[] Mine() => ModLog.RecordedWarnings.Where(w => w.Contains(tag)).ToArray();
+
+        var first = HwaScan.Scan(_root, null)!;
+
+        Assert.Equal(new[] { $"nochart-{tag}" }, first.FoldersWithoutChart);
+        var log = Mine();
+        Assert.Equal(3, log.Length);
+        Assert.DoesNotContain(log, w => w.Contains($"ok-{tag}"));
+        Assert.Contains(log, w => w.Contains($"'empty-{tag}'") && w.Contains("노트를 찾지 못함") && !w.Contains("음원"));
+        Assert.Contains(log, w => w.Contains($"'flac-{tag}'") && w.Contains("'music.flac'") && w.Contains("'bg.webm'") && !w.Contains("노트를"));
+        Assert.Contains(log, w => w.Contains("건너뛴 폴더 1개") && w.Contains($"nochart-{tag}"));
+
+        // 바뀌지 않아 재사용한 곡은 다시 알리지 않는다(차트 없는 폴더 안내만).
+        HwaScan.Scan(_root, first.Cache);
+        Assert.Equal(4, Mine().Length);
+    }
+
     // v2.11.44: 압축을 풀면 자주 생기는 hwa\곡\곡\, 여러 곡을 묶은 hwa\모음\곡들\도 한 단계까지 읽는다.
     [Fact]
     public void Scan_LooksOneLevelInsideFoldersWithoutChart()
