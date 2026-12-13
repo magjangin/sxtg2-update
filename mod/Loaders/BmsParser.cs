@@ -285,7 +285,31 @@ public static class BmsParser
         List<(int Measure, double Frac, int Seq, float Bpm)>? bpmEvents)
     {
         baseBpm = Math.Max(0.1f, baseBpm);
-        if (measureScales == null && (bpmEvents == null || bpmEvents.Count == 0))
+
+        bool hasCustomScale = false;
+        if (measureScales != null)
+        {
+            foreach (double s in measureScales.Values)
+            {
+                if (Math.Abs(s - 1.0) > 1e-9) { hasCustomScale = true; break; }
+            }
+        }
+
+        bool hasEffectiveBpmChange = false;
+        if (bpmEvents != null)
+        {
+            for (int i = 0; i < bpmEvents.Count; i++)
+            {
+                if (Math.Abs(Math.Max(0.1f, bpmEvents[i].Bpm) - baseBpm) > 1e-6f)
+                {
+                    hasEffectiveBpmChange = true;
+                    break;
+                }
+            }
+        }
+
+        // 비변속·비변박 곡은 기존 고정 공식((마디 + 비율) * 240 / baseBpm) 직접 사용
+        if (!hasCustomScale && !hasEffectiveBpmChange)
             return (m, f) => (float)((m + f) * 240.0 / baseBpm);
 
         bpmEvents?.Sort(static (a, b) =>
