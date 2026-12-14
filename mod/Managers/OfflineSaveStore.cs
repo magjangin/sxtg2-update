@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 
 namespace SixtarGateMod.Managers;
@@ -105,14 +106,71 @@ internal static class OfflineSaveStore
     /// 메인 스레드에서 임시 파일 쓰기 + 디스크 플러시 + 교체가 일어났다. 옛 위치에만 같은 내용이 있으면 새 위치로 옮겨 쓴다.
     /// </para>
     /// </summary>
-    public static bool Write(string root, string? filename, byte[] data)
+    public static bool Write(string root, string? filename, byte[] data) => Write(root, filename, data, DateTime.Now);
+
+    internal static bool Write(string root, string? filename, byte[] data, DateTime now)
     {
         if (string.IsNullOrWhiteSpace(root) || data == null) return false;
         string? path = ResolvePath(root, filename);
         if (path == null) return false;
         if (HasSameContent(path, data)) return true;
+        BackupBeforeOverwrite(root, path, now);
         AtomicFile.WriteAllBytes(path, data, durable: true); // 세이브는 다시 만들 수 없어 디스크까지 플러시
         return true;
+    }
+
+    /// <summary>날짜별 백업 폴더를 몇 개까지 남기는지(오래된 것부터 지움).</summary>
+    public const int BackupDays = 7;
+
+    /// <summary>
+    /// 백업 위치: 저장 폴더 옆 <c>{저장 폴더}.backup\yyyy-MM-dd\</c>. 저장 폴더 안에 두면 게임 파일 이름과 겹칠 수 있어 옆에 둔다.
+    /// </summary>
+    public static string BackupRoot(string root) => root.TrimEnd('\\', '/') + ".backup";
+
+    /// <summary>
+    /// 덮어쓰기 전 하루 한 번 이전 내용을 남긴다(v2.11.59). 원자적 교체는 쓰는 도중 끊겨도 파일이 깨지지 않게 할 뿐,
+    /// 게임이 잘못된 값(초기화된 기록 등)을 정상적으로 써 버리면 이전 세이브는 사라졌다. Steam Cloud가 없는 오프라인에서는
+    /// 되돌릴 곳이 없다. 파일마다 그날 첫 변경 직전 상태만 남기므로(같은 날 두 번째부터는 건너뜀) 하루에 잘못 덮여도
+    /// 그날 아침 상태로 되돌릴 수 있고, 반복 저장 비용은 하루 한 번 작은 파일 복사뿐이다. 백업 실패는 저장을 막지 않는다.
+    /// </summary>
+    internal static void BackupBeforeOverwrite(string root, string path, DateTime now)
+    {
+        try
+        {
+            if (!File.Exists(path)) return;
+            string backupRoot = BackupRoot(root);
+            string dayDir = Path.Combine(backupRoot, now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+            string dest = Path.Combine(dayDir, Path.GetFileName(path));
+            if (File.Exists(dest)) return;
+            byte[] previous = Loaders.TextDecoder.ReadAllBytesShared(path);
+            if (previous.Length == 0) return;
+            Directory.CreateDirectory(dayDir);
+            AtomicFile.WriteAllBytes(dest, previous);
+            PruneBackups(backupRoot, BackupDays);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // 백업은 최선 노력: 디스크·권한 문제로 실패해도 세이브 쓰기는 그대로 한다.
+        }
+    }
+
+    /// <summary>이름이 <c>yyyy-MM-dd</c>인 폴더만 최신 <paramref name="keep"/>개를 남기고 지운다(다른 폴더·파일은 건드리지 않음).</summary>
+    internal static void PruneBackups(string backupRoot, int keep)
+    {
+        if (!Directory.Exists(backupRoot)) return;
+        var days = new List<string>();
+        foreach (string dir in Directory.GetDirectories(backupRoot))
+        {
+            string name = Path.GetFileName(dir);
+            if (DateTime.TryParseExact(name, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _)) days.Add(dir);
+        }
+        if (days.Count <= keep) return;
+        days.Sort(StringComparer.Ordinal); // yyyy-MM-dd는 문자열 순서 = 날짜 순서
+        for (int i = 0; i < days.Count - Math.Max(keep, 0); i++)
+        {
+            try { Directory.Delete(days[i], recursive: true); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        }
     }
 
     /// <summary>파일이 있고 내용이 <paramref name="data"/>와 바이트 단위로 같은지. 없거나 못 읽으면 false(= 써야 함).</summary>
