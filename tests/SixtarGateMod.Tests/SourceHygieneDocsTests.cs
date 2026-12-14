@@ -51,6 +51,36 @@ public partial class SourceHygieneTests
         Assert.Matches($@"(?m)^## \[{Regex.Escape(v1)}\]", changelog);
     }
 
+    // v2.11.62: 어느 문서에서도 링크되지 않은 문서는 다음 세션이 찾지 못한다(PROGRESS.md가 그랬음). 진입점(AGENTS.md·CLAUDE.md·
+    // README.md·CHANGELOG.md)을 뺀 모든 .md는 다른 .md 하나 이상에서 상대 링크로 가리켜야 한다.
+    [Fact]
+    public void EveryMarkdownDocIsLinkedFromAnotherDoc()
+    {
+        string root = RepoRoot();
+        string[] skipDirs = { ".git", "il2cpp_dump", "cpp2il_out", "src_dummy", "slices", "logs", "input", "dist", "bin", "obj", ".reatool", ".github", ".claude" };
+        string[] entryPoints = { "AGENTS.md", "CLAUDE.md", "README.md", "CHANGELOG.md" };
+        var linkRx = new Regex(@"\]\(([^)\s#]+)(?:#[^)]*)?\)", RegexOptions.Compiled);
+        var docs = Directory.EnumerateFiles(root, "*.md", SearchOption.AllDirectories)
+            .Where(p => !Path.GetRelativePath(root, p).Replace('\\', '/').Split('/').Any(s => skipDirs.Contains(s, StringComparer.OrdinalIgnoreCase)))
+            .Select(Path.GetFullPath)
+            .ToList();
+        var linked = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (string doc in docs)
+            foreach (Match m in linkRx.Matches(File.ReadAllText(doc)))
+            {
+                string target = Uri.UnescapeDataString(m.Groups[1].Value);
+                if (target.Contains("://") || target.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase)) continue;
+                string full = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(doc)!, target));
+                if (!string.Equals(full, doc, StringComparison.OrdinalIgnoreCase)) linked.Add(full);
+            }
+        var orphans = docs
+            .Where(d => !entryPoints.Contains(Path.GetFileName(d), StringComparer.OrdinalIgnoreCase) && !linked.Contains(d))
+            .Select(d => Path.GetRelativePath(root, d).Replace('\\', '/'))
+            .OrderBy(d => d, StringComparer.Ordinal)
+            .ToList();
+        Assert.True(orphans.Count == 0, "어느 문서에서도 링크되지 않은 문서(docs/README.md 색인에 추가할 것): " + string.Join(", ", orphans));
+    }
+
     [Fact]
     public void AllRelativeMarkdownLinksResolve()
     {
