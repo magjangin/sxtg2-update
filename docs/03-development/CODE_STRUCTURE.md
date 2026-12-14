@@ -1,6 +1,6 @@
 # 코드 구조
 
-`mod/` 57개 파일, 15,117줄 (2026-12-13 v2.11.51 갱신). 순수 모듈 단위 테스트는 `tests/SixtarGateMod.Tests/`(26개 테스트 파일, 628건; 테스트 스텁 `TestStubs.cs` 포함 `.cs` 27개)에 있습니다. 모듈 관계는 [ARCHITECTURE.md](../00-overview/ARCHITECTURE.md), 훅 목록은 [HOOK_TABLE.md](../02-systems/HOOK_TABLE.md).
+`mod/` 57개 파일, 15,117줄 (2026-12-14 v2.11.52 갱신). 순수 모듈 단위 테스트는 `tests/SixtarGateMod.Tests/`(26개 테스트 파일, 633건; 테스트 스텁 `TestStubs.cs` 포함 `.cs` 27개)에 있습니다. 모듈 관계는 [ARCHITECTURE.md](../00-overview/ARCHITECTURE.md), 훅 목록은 [HOOK_TABLE.md](../02-systems/HOOK_TABLE.md).
 
 | 파일 | 줄 | 역할 |
 | --- | ---: | --- |
@@ -62,14 +62,14 @@
 | `Managers/ScoreMath.cs` | 51 | `MaxScore` 범위 맞춤(`< 1` 기본값 정규화, `double` 오버로드) 및 int 포화 점수 환산 |
 | `Models/CustomAlbumInfo.cs` | 38 | 앨범 정보 |
 
-## 순수 모듈 테스트 (`tests/SixtarGateMod.Tests/`, 628건)
+## 순수 모듈 테스트 (`tests/SixtarGateMod.Tests/`, 633건)
 
 | 파일 | 건수 | 대상 |
 | --- | ---: | --- |
 | `LambdaNamesTests.cs` | 48 | `LambdaNames` 람다 번호·Interop/Roslyn 접두사·클로저/상태머신 형식 판정, 코루틴 접두사 4형식(`M_d__` 포함)·정확한 이름만, JSON 이스케이프 왕복·`\u003C`·잘린 `\u` |
 | `PatchSignatureCheckTests.cs` | 27 | `PatchSignatureCheck` 정상 통과·인자/값/구조체/포인터 변경·위치 인자(`__0`)·`__instance`/`__result`(`CompareResult`, 열거형 반환을 같은 크기 정수로)·정확 `FieldInfo`+`___0`·인덱서·`PickOverload`·`PickChangedSignature`·`SameNameMethods` |
 | `PngDecoderTests.cs` | 32 | `PngDecoder` 필터 1·2·3·4·팔레트+tRNS(길이 가드)·16비트(0/2/4/6, `bpp` 8바이트 Sub)·1/2/4비트 회색조·팔레트·규격 밖 깊이 조합 거부·박스 축소(가로/세로)·null 입력·`IHDR`/`PLTE`/`MaxPixels`/손상 zlib |
-| `BmsParserTests.cs` | 21 | `BmsParser` BPM·`#BPM0xx`·0/극소·위치 0 BPM·변속·변박(상한 1000)·네이티브 `03`/`05` WAV 키·3자리 차트 2자리 BPM·롱노트·`Span` |
+| `BmsParserTests.cs` | 26 | `BmsParser` BPM·`#BPM0xx`·0/극소·위치 0 BPM·변속·변박(상한 1000)·네이티브 `03`/`05` WAV 키·3자리 차트 2자리 BPM·롱노트·`Span` |
 | `GameBmsNormalizerTests.cs` | 41 | `GameBmsNormalizer`. 역어셈블로 확인한 게임 변환기 규칙의 모형(`GameModel`)으로 다시 읽어 노트 시각을 대조(무작위 차트 포함) |
 | `SxtgBmsConverterTests.cs` | 29 | `SxtgBmsConverter` 포맷 판별·채널 매핑(17 제외)·빈 줄 제거·`#BPM0xx`/채널 `03` 3자리 정규화·시간순 02/03·04/05 짝 검증·`MaxResolution`/`Lcm` |
 | `ModConfigParserTests.cs` | 35 | `ModConfigParser` 불리언/정수/실수 경고·색상 정규화·단일 줄 적용·v7~v14 대소문자 무시 마이그레이션·챌린지 별칭 초기화·줄 끝 주석(`#`/`//`, 색 `#` 보존, 초기화 시 메모 유지) |

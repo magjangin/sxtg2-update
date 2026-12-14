@@ -2,6 +2,20 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.11.52] - 2026-12-14
+
+> 101차 감사 — 미릴리즈 커밋 2개(큰 파일 분할, `BmsParser` 고정 BPM 빠른 경로) 감사·릴리즈와 빠른 경로 회귀 시험. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit, `bodycheck`, `sigcheck` 통과 133). 상세는 [REVIEW_2026-12-14.md](docs/03-development/REVIEW_2026-12-14.md) 101장.
+
+### 바뀐 것 (v2.11.51 뒤 main 커밋, 이번에 처음 릴리즈)
+- 600줄 넘는 파일을 `partial`로 나눴습니다(`Core.PlayPatches.cs`, `OfflineBypass.Legacy/RankingAndSession/Steam.cs`, `LambdaTranslator.CacheAndReflection/NativeScan.cs`, `PatchResilience.Accessors.cs`). 동작 변경 없음 — `sigcheck` 결과가 분할 전과 같습니다.
+- `BmsParser`: 실제 시각을 바꾸지 않는 변속(기준 BPM과 같은 값)·배율 1.0 마디만 있는 차트는 구간 표 대신 고정 공식 `(마디 + 비율) × 240 / BPM`으로 시각을 계산합니다.
+
+### 테스트 (`tests/SixtarGateMod.Tests/BmsParserTests.cs`)
+- `Parse_NoEffectiveTempoChange_MatchesConstantFormula`(4건)·`Parse_RealTempoChangeAfterNeutralOnes_StillUsesSegments` 추가: 빠른 경로가 구간 표 경로와 같은 시각을 내고, 진짜 변속이 하나라도 있으면 빠른 경로로 가지 않는지 확인합니다.
+
+### 문서
+- `docs/03-development/REVIEW_2026-12-14.md` 신설(101~115차), `docs/README.md` 목록 추가.
+
 ## [2.11.51] - 2026-12-13
 
 > 100차 감사 — 빈칸·들여쓰기가 있는 차트의 박자가 밀리던 문제와 먼 변속의 시각 오류. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 628건, `bodycheck`, `sigcheck`, 실제 BMS 1,008개 대조), **실기 미확인**. 상세는 [REVIEW_2026-12-12.md](docs/03-development/REVIEW_2026-12-12.md) 100장.
