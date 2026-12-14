@@ -7,6 +7,34 @@ namespace SixtarGateMod.Tests;
 public class ModConfigParserTests
 {
     [Fact]
+    public void UnknownKeys_ReportsTyposWithClosestTemplateKey()
+    {
+        const string template = "# 주석\nConfigVersion=6\nAutoPlay=0\nAllPerfect=0\nHidden=0\nFadeIn=0\nFadeOut=0\n";
+        var parsed = ModConfigParser.ParseLines(new[] { "autoplay=1", "AutoPaly=1", "Hiden=30", "FadeOt=1", "Volume=3", "Hid=1" });
+        var unknown = ModConfigParser.UnknownKeys(parsed, template);
+        Assert.Equal(new (string, string?)[]
+        {
+            ("AutoPaly", "AutoPlay"), // 글자 바뀜(편집 거리 2)
+            ("FadeOt", "FadeOut"),
+            ("Hid", null),            // 짧은 키는 거리 1까지만: Hidden은 3이라 제안 없음
+            ("Hiden", "Hidden"),
+            ("Volume", null),
+        }, unknown);
+        Assert.Empty(ModConfigParser.UnknownKeys(ModConfigParser.ParseLines(new[] { "AUTOPLAY=1", "configversion=6" }), template)); // 대소문자 무시
+        Assert.Empty(ModConfigParser.UnknownKeys(null, template));
+        Assert.Empty(ModConfigParser.UnknownKeys(parsed, null));
+    }
+
+    [Theory]
+    [InlineData("AutoPlay", "autoplay", 2, 0)]
+    [InlineData("AutoPaly", "AutoPlay", 2, 2)]
+    [InlineData("Hiden", "Hidden", 2, 1)]
+    [InlineData("Volume", "AutoPlay", 2, 3)] // 한도 2를 넘으면 한도 + 1
+    [InlineData("", "abc", 5, 3)]
+    public void EditDistanceIgnoreCase_RespectsLimit(string a, string b, int limit, int expected)
+        => Assert.Equal(expected, ModConfigParser.EditDistanceIgnoreCase(a, b, limit));
+
+    [Fact]
     public void ParseLines_IgnoresCommentsAndParsesCaseInsensitiveKeys()
     {
         var map = ModConfigParser.ParseLines(new[]
