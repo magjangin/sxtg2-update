@@ -2,6 +2,14 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.11.66] - 2026-12-14
+
+> 115차 감사 — 101~115차(v2.11.52~v2.11.66) 총괄. 모드 DLL 동작 변경 없음. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 657건, `bodycheck`, `sigcheck`). 상세는 [REVIEW_2026-12-14.md](docs/03-development/REVIEW_2026-12-14.md) 115장.
+
+### 문서
+- `REVIEW_2026-12-14.md` 115장: 회차별 요약 표, 수치(xUnit 633 → 657건, 새 테스트 파일 3개·위생 검사 3개), 실기에서 확인할 것 목록.
+- `CURRENT_STATUS.md` 92번 항목.
+
 ## [2.11.65] - 2026-12-14
 
 > 114차 감사 — 인수인계 문서 현행화(dead-ends 4건, AGENTS.md 로그·세이브 백업 안내). 모드 DLL 동작 변경 없음. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit, `bodycheck`, `sigcheck`). 상세는 [REVIEW_2026-12-14.md](docs/03-development/REVIEW_2026-12-14.md) 114장.
