@@ -2,6 +2,17 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.11.57] - 2026-12-14
+
+> 106차 감사 — 텍스트 파일(BMS·`info.txt`·`config.txt`) 32MB 크기 상한. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit, `bodycheck`, `sigcheck`), **실기 미확인**. 상세는 [REVIEW_2026-12-14.md](docs/03-development/REVIEW_2026-12-14.md) 106장.
+
+### 개선 (`Loaders/TextDecoder.cs`)
+- 확장자만 `.bms`인 큰 파일(이름을 잘못 붙인 음원·영상)을 통째로 읽어 문자열로 풀던 것을, 32MB(`MaxTextBytes`)를 넘으면 읽지 않고 `파일이 너무 큽니다(…)` 오류로 바꿨습니다. 일시적 실패로 치지 않아 재시도·재스캔 대기를 하지 않습니다. 자켓·노트 스킨 PNG와 오프라인 세이브를 읽는 바이트 읽기는 상한이 없습니다.
+
+### 테스트·문서
+- `TextDecoderTests.ReadAllText_RefusesFilesOverTheCap_NotTransient`(딱 상한은 읽음, 1바이트 넘으면 거부, 일시적 실패 아님, 바이트 읽기는 상한 없음).
+- `TROUBLESHOOTING.md` "곡이 목록에 안 나온다"에 오류 문구와 뜻.
+
 ## [2.11.56] - 2026-12-14
 
 > 105차 감사 — 파일 파서 퍼즈 점검(예외 0건)과 상시 회귀 테스트. 모드 DLL 동작 변경 없음. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit, `bodycheck`, `sigcheck`). 상세는 [REVIEW_2026-12-14.md](docs/03-development/REVIEW_2026-12-14.md) 105장.

@@ -30,20 +30,31 @@ public static class TextDecoder
     private static readonly UTF32Encoding Utf32Be = new(true, false);
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<int, Encoding> CachedEncodings = new();
 
+    /// <summary>
+    /// 텍스트 파일(BMS·info.txt·config.txt) 크기 상한(v2.11.57). 실제 차트는 수 MB를 넘지 않는다. 확장자만 .bms인 큰 파일(잘못 이름 붙인
+    /// 음원·영상)을 통째로 읽어 문자열로 풀면 곡 스캔이 메모리를 수백 MB씩 쓰고 멈춘 듯 느려진다. 넘으면 읽지 않고
+    /// <see cref="InvalidDataException"/>(일시적 실패가 아님 → 재시도·재스캔 대기 없음).
+    /// </summary>
+    public const long MaxTextBytes = 32L * 1024 * 1024;
+
     public static string ReadAllText(string path, int[] fallbackCodePages)
-    {
-        return Decode(ReadAllBytesShared(path), fallbackCodePages, out _);
-    }
+        => ReadAllText(path, fallbackCodePages, MaxTextBytes);
+
+    internal static string ReadAllText(string path, int[] fallbackCodePages, long maxBytes)
+        => Decode(ReadAllBytesShared(path, maxBytes), fallbackCodePages, out _);
 
     /// <summary>
     /// 다른 프로그램(차트 편집기·메모장)이 열어 둔 파일도 읽는다. 크기만큼 한 번에 잡아 읽어 MemoryStream 경유 이중 복사를 없앴다(v2.6.3).
     /// </summary>
-    public static byte[] ReadAllBytesShared(string path)
+    public static byte[] ReadAllBytesShared(string path) => ReadAllBytesShared(path, long.MaxValue);
+
+    /// <summary><paramref name="maxBytes"/>보다 큰 파일은 읽지 않고 <see cref="InvalidDataException"/>.</summary>
+    internal static byte[] ReadAllBytesShared(string path, long maxBytes)
     {
         // 편집기가 저장하는 순간이나 백신 검사처럼 잠깐 독점으로 열린 파일은 조금 기다렸다 다시 읽는다(v2.11.42).
         for (int attempt = 1; ; attempt++)
         {
-            try { return ReadAllBytesOnce(path); }
+            try { return ReadAllBytesOnce(path, maxBytes); }
             catch (Exception ex) when (attempt < ReadAttempts && Managers.AtomicFile.IsTransient(ex))
             {
                 System.Threading.Thread.Sleep(20 * attempt);
@@ -53,15 +64,22 @@ public static class TextDecoder
 
     private const int ReadAttempts = 3;
 
-    private static byte[] ReadAllBytesOnce(string path)
+    private static byte[] ReadAllBytesOnce(string path, long maxBytes)
     {
         using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
         long length = fs.Length;
+        if (length > maxBytes) throw TooLarge(path, length, maxBytes);
         if (length <= 0 || length > int.MaxValue)
         {
-            // 길이를 모르는 특수 파일·비정상 크기: 예전처럼 끝까지 복사
+            // 길이를 모르는 특수 파일·비정상 크기: 예전처럼 끝까지 복사(상한까지만)
             using var ms = new MemoryStream();
-            fs.CopyTo(ms);
+            var chunk = new byte[81920];
+            int n;
+            while ((n = fs.Read(chunk, 0, chunk.Length)) > 0)
+            {
+                if (ms.Length + n > maxBytes) throw TooLarge(path, ms.Length + n, maxBytes);
+                ms.Write(chunk, 0, n);
+            }
             return ms.ToArray();
         }
         var buffer = new byte[length];
@@ -75,6 +93,9 @@ public static class TextDecoder
         if (read < buffer.Length) Array.Resize(ref buffer, read); // 읽는 사이 줄어든 파일
         return buffer;
     }
+
+    private static InvalidDataException TooLarge(string path, long length, long maxBytes)
+        => new($"파일이 너무 큽니다({length.ToString("N0", CultureInfo.InvariantCulture)}바이트, 텍스트 상한 {maxBytes.ToString("N0", CultureInfo.InvariantCulture)}바이트) — 차트·설정 파일이 아닌 것 같습니다: '{Path.GetFileName(path)}'");
 
     public static string Decode(byte[] bytes, int[] fallbackCodePages, out string encodingName)
     {
