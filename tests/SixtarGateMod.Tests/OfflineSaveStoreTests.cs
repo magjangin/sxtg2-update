@@ -159,6 +159,45 @@ public class OfflineSaveStoreTests : IDisposable
     }
 
     [Fact]
+    public void Write_KeepsFirstPreviousVersionPerDay_AndPrunesOldDays()
+    {
+        var day1 = new DateTime(2026, 12, 14, 9, 0, 0);
+        string backupDay1 = Path.Combine(OfflineSaveStore.BackupRoot(Primary), "2026-12-14", "PlayRecord.dat");
+
+        Assert.True(OfflineSaveStore.Write(Primary, "PlayRecord.dat", new byte[] { 1 }, day1));
+        Assert.False(File.Exists(backupDay1)); // 처음 쓰는 파일은 남길 이전 내용이 없음
+
+        Assert.True(OfflineSaveStore.Write(Primary, "PlayRecord.dat", new byte[] { 2 }, day1.AddHours(1)));
+        Assert.Equal(new byte[] { 1 }, File.ReadAllBytes(backupDay1)); // 그날 첫 변경 직전 상태
+
+        Assert.True(OfflineSaveStore.Write(Primary, "PlayRecord.dat", new byte[] { 3 }, day1.AddHours(2)));
+        Assert.Equal(new byte[] { 1 }, File.ReadAllBytes(backupDay1)); // 같은 날 두 번째 변경은 백업을 덮지 않음
+        Assert.Equal(new byte[] { 3 }, OfflineSaveStore.Read(Primary, null, "PlayRecord.dat"));
+
+        Assert.True(OfflineSaveStore.Write(Primary, "PlayRecord.dat", new byte[] { 3 }, day1.AddDays(1)));
+        Assert.False(Directory.Exists(Path.Combine(OfflineSaveStore.BackupRoot(Primary), "2026-12-15"))); // 같은 내용은 쓰지도 백업하지도 않음
+
+        // 다른 이름 폴더·파일은 그대로 두고 날짜 폴더만 최신 7개
+        string backupRoot = OfflineSaveStore.BackupRoot(Primary);
+        Directory.CreateDirectory(Path.Combine(backupRoot, "keep-me"));
+        for (int d = 1; d <= 9; d++)
+            Assert.True(OfflineSaveStore.Write(Primary, "PlayRecord.dat", new byte[] { (byte)(10 + d) }, day1.AddDays(d)));
+        var days = Directory.GetDirectories(backupRoot).Select(Path.GetFileName).Where(n => n != "keep-me").OrderBy(n => n, StringComparer.Ordinal).ToArray();
+        Assert.Equal(OfflineSaveStore.BackupDays, days.Length);
+        Assert.Equal("2026-12-17", days[0]);
+        Assert.Equal("2026-12-23", days[^1]);
+        Assert.True(Directory.Exists(Path.Combine(backupRoot, "keep-me")));
+        Assert.Equal(new byte[] { 18 }, File.ReadAllBytes(Path.Combine(backupRoot, "2026-12-23", "PlayRecord.dat")));
+    }
+
+    [Fact]
+    public void BackupRoot_IsSiblingOfSaveFolder()
+    {
+        Assert.Equal(Path.Combine("C:", "UserData", "SixtarGateMod.OfflineSave") + ".backup",
+            OfflineSaveStore.BackupRoot(Path.Combine("C:", "UserData", "SixtarGateMod.OfflineSave") + Path.DirectorySeparatorChar));
+    }
+
+    [Fact]
     public void Write_MovesIdenticalLegacyContentToPrimary()
     {
         Directory.CreateDirectory(Legacy);
