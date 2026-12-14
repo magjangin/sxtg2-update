@@ -142,7 +142,10 @@ public static class ModConfig
             // 읽기에 성공한 뒤에만 시각·길이를 기록한다. 전에는 먼저 기록해서, 편집기가 저장하는 순간 파일이 잠겨 읽기가
             // 실패하면 그 변경은 파일을 다시 저장할 때까지 반영되지 않았다(다음 확인 때 시각이 같아 건너뜀).
             string[] lines = ReadConfigLines();
-            Apply(ModConfigParser.ParseLines(lines));
+            var parsed = ModConfigParser.ParseLines(lines);
+            Apply(parsed);
+            foreach (var (key, suggestion) in ModConfigParser.UnknownKeys(parsed, DefaultTemplate))
+                Melon<Core>.Logger.Warning($"{LOG_PREFIX} 알 수 없는 설정 키 '{key}' — 무시됨" + (suggestion != null ? $" ('{suggestion}'의 오타?)" : ""));
             _lastWrite = write;
             _lastLength = len;
             Melon<Core>.Logger.Msg(string.Create(CultureInfo.InvariantCulture,
