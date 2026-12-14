@@ -2,6 +2,14 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.11.58] - 2026-12-14
+
+> 107차 감사 — 업데이트 점검 스크립트를 지금 설치로 실행 확인하고 Steam 상태 판정을 모드와 맞춤. 모드 DLL 동작 변경 없음. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit, `bodycheck`, `sigcheck`). 상세는 [REVIEW_2026-12-14.md](docs/03-development/REVIEW_2026-12-14.md) 107장.
+
+### 도구 (`tools/version_diff/check_update.ps1`)
+- 빌드 `26945073`에서 실행: 메타데이터 차이 0, `slices/` 425/425 동일, 새 서버·Steam 의존 멤버 0, sigcheck 통과 133·런타임대조필요 6, 종료 코드 0.
+- Steam 적용 대기를 `TargetBuildID`로만 보던 것을, 모드(`SteamManifest`)와 같이 `StateFlags`의 업데이트 필요·진행 중 비트와 파일 누락·손상 비트(32·128)까지 보고 경고합니다.
+
 ## [2.11.57] - 2026-12-14
 
 > 106차 감사 — 텍스트 파일(BMS·`info.txt`·`config.txt`) 32MB 크기 상한. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit, `bodycheck`, `sigcheck`), **실기 미확인**. 상세는 [REVIEW_2026-12-14.md](docs/03-development/REVIEW_2026-12-14.md) 106장.
