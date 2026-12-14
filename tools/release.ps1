@@ -22,6 +22,11 @@
 .PARAMETER GameDir
   게임 폴더. 없으면 csproj 와 같은 순서(환경변수 SIXTAR_GAME_DIR → Directory.Build.props.user → 기본 H:\ 경로)를 따릅니다.
 
+.PARAMETER Deploy
+  검증한 dist\SixtarGateMod.dll 을 게임 폴더의 Mods\ 에 넣습니다(v2.11.55). 게임이 실행 중이거나 Mods\ 가 없으면 넣지 않고 알리기만 합니다.
+  넣기 전 기존 DLL 은 dist\Mods-backup\ 에 버전 이름으로 백업합니다. -Deploy 가 없어도 Mods\ 의 DLL 버전이 이번 버전과 다르면 경고합니다
+  (릴리즈 빌드는 -p:SkipDeploy=true 라 게임 폴더를 건드리지 않아, 2026-12-12 에는 Mods\ 에 v2.11.1 이 남아 있었음).
+
 .PARAMETER SkipSigcheck
   tools\sigcheck 를 건너뜁니다. -Publish 와 함께 쓰면 릴리즈 노트에 "시그니처 대조 생략"이 적힙니다.
 
@@ -33,6 +38,7 @@
 param(
     [switch]$Publish,
     [string]$GameDir,
+    [switch]$Deploy,
     [switch]$SkipSigcheck
 )
 
@@ -255,6 +261,53 @@ Get-ChildItem -Path $dist -Filter 'notes-v*.md' -File |
         try { Remove-Item -LiteralPath $_.FullName -Force; Write-Host "  지난 노트 초안 정리: $($_.Name)" }
         catch { Write-Warning "  지난 노트 초안 정리 실패(계속 진행): $($_.Name) — $_" }
     }
+
+# ---------------------------------------------------------------- 4b. 게임 Mods 폴더 (v2.11.55)
+Step '게임 Mods 폴더 DLL 확인'
+function Resolve-GameDir {
+    # csproj 와 같은 순서: -GameDir → 환경변수 SIXTAR_GAME_DIR → mod\Directory.Build.props.user 의 <GameDir> → 기본 경로
+    if ($GameDir) { return $GameDir }
+    if ($env:SIXTAR_GAME_DIR) { return $env:SIXTAR_GAME_DIR.TrimEnd('\', '/') }
+    $userProps = Join-Path $root 'mod\Directory.Build.props.user'
+    if (Test-Path $userProps) {
+        try {
+            [xml]$px = Get-Content $userProps -Raw -Encoding UTF8
+            $gd = $px.Project.PropertyGroup | ForEach-Object { $_.GameDir } | Where-Object { $_ } | Select-Object -First 1
+            if ($gd) { return $gd.Trim().TrimEnd('\', '/') }
+        } catch { Write-Warning "Directory.Build.props.user 를 읽지 못함(기본 경로 사용): $_" }
+    }
+    return 'H:\steam\steamapps\common\Sixtar Gate STARTRAIL'
+}
+$modsDir = Join-Path (Resolve-GameDir) 'Mods'
+$modsDll = Join-Path $modsDir 'SixtarGateMod.dll'
+if (-not (Test-Path $modsDir)) {
+    Write-Host "게임 Mods 폴더 없음($modsDir): 확인·배포 생략"
+} else {
+    $installedVer = if (Test-Path $modsDll) { ((Get-Item $modsDll).VersionInfo.ProductVersion -replace '\+.*$', '') } else { $null }
+    $sameFile = (Test-Path $modsDll) -and ((Get-FileHash $modsDll -Algorithm SHA256).Hash.ToLowerInvariant() -eq $dllHash)
+    if ($sameFile) {
+        Write-Host "Mods\SixtarGateMod.dll 이 이번 빌드와 같습니다($version)."
+    } elseif ($Deploy) {
+        $running = Get-Process -Name 'Sixtar Gate STARTRAIL' -ErrorAction SilentlyContinue
+        if ($running) {
+            Write-Warning "게임이 실행 중이라 Mods 에 넣지 않았습니다(DLL 잠김). 게임을 끄고 -Deploy 로 다시 실행하세요."
+        } else {
+            if ($installedVer) {
+                $backupDir = Join-Path $dist 'Mods-backup'
+                New-Item -ItemType Directory -Force $backupDir | Out-Null
+                $backup = Join-Path $backupDir "SixtarGateMod-$installedVer.dll"
+                Copy-Item -LiteralPath $modsDll -Destination $backup -Force
+                Write-Host "기존 Mods DLL($installedVer) 백업: $backup"
+            }
+            Copy-Item -LiteralPath $distDll -Destination $modsDll -Force
+            if ((Get-FileHash $modsDll -Algorithm SHA256).Hash.ToLowerInvariant() -ne $dllHash) { throw "Mods 에 넣은 DLL 의 SHA256 이 dist 와 다릅니다: $modsDll" }
+            Write-Host "Mods 에 배포: $modsDll ($version, SHA256 일치)"
+        }
+    } else {
+        $what = if ($installedVer) { "v$installedVer" } else { '없음' }
+        Write-Warning "게임 Mods\SixtarGateMod.dll 은 $what 입니다(이번 빌드 $version). 게임에 넣으려면 -Deploy 를 붙이세요."
+    }
+}
 
 if (-not $Publish) {
     Write-Host "`n게시하지 않았습니다. 태그·릴리즈까지 하려면: .\tools\release.ps1 -Publish" -ForegroundColor Yellow

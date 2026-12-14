@@ -62,6 +62,7 @@
   ```powershell
   .\tools\release.ps1            # 드라이런: 버전 일치 확인 + Release 빌드 + 단위 테스트 + sigcheck → dist\SixtarGateMod.dll, 노트 초안
   .\tools\release.ps1 -Publish   # 실제 게시: 위 + main=origin/main·깨끗한 트리 확인 → 태그 v<버전> 푸시 → gh release create
+  .\tools\release.ps1 -Publish -Deploy   # 위 + 검증한 DLL을 게임 Mods\에 넣기(게임 꺼져 있을 때, 기존 DLL은 dist\Mods-backup\에 백업) — 릴리즈 빌드만으로는 Mods\가 안 바뀜
   ```
   버전 올리기·문서 수치는 `python -I tools/docs_sync.py --bump X.Y.Z`(낮은 버전 거부, v2.7.9), `--check --trx <결과.trx>`로 문서 테스트 건수를 실제 실행 건수와 대조(CI·`release.ps1`).
   버전 기준은 csproj `<Version>`이며 `Core.cs` `MelonInfo`·`CHANGELOG.md` `## [<버전>]`이 다르면 중단. 릴리즈 노트 = CHANGELOG 해당 항목 + 설치 안내(게임 빌드는 1절에서 읽음) + SHA256. 이미 있는 태그면 중단하므로 먼저 세 곳의 버전을 올릴 것.
