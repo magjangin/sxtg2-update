@@ -15,7 +15,7 @@ using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using SixtarGateMod.Managers;
 using SixtarGateMod.Features;
 
-[assembly: MelonInfo(typeof(SixtarGateMod.Core), "SixtarGateMod", "2.11.53", "화영왕 (Hwa-young-wang)")]
+[assembly: MelonInfo(typeof(SixtarGateMod.Core), "SixtarGateMod", "2.11.54", "화영왕 (Hwa-young-wang)")]
 [assembly: MelonGame("Lyrebird Studio", "Sixtar Gate STARTRAIL")]
 // OnInitializeMelon calls PatchAll itself; without this MelonLoader auto-patches too and every hook runs twice.
 [assembly: HarmonyDontPatchAll]
@@ -107,6 +107,7 @@ public partial class Core : MelonMod
         LoggerInstance.Msg("==========================================================");
 
         string gameRoot = MelonLoader.Utils.MelonEnvironment.GameRootDirectory;
+        RunBootStep("BootEnvironment", LogBootEnvironment);
         // 단계마다 예외를 가둔다(v2.6.8): 한 단계가 게임 업데이트·파일 권한 문제로 예외를 내도 Harmony 패치 적용까지는
         // 가야 한다. 전에는 첫 예외가 OnInitializeMelon을 끝내 패치가 하나도 붙지 않은 채(오프라인 우회 포함) 게임이 떴다.
         RunBootStep("UpdateGuard", () => UpdateGuard.Initialize(gameRoot));
@@ -129,6 +130,20 @@ public partial class Core : MelonMod
             // hwa 스캔은 Harmony 적용(2~3초)과 겹쳐 작업 스레드에서 돌았다: 결과와 로그를 여기서 받는다.
             CustomTrackManager.CompleteScan();
         }
+    }
+
+    // 실제 .NET 런타임·MelonLoader 버전·로드된 모드 DLL 시각(v2.11.54): 게임·런타임·모드 중 무엇이 바뀌었는지 로그만으로 가른다.
+    private void LogBootEnvironment()
+    {
+        string? loader = typeof(MelonMod).Assembly.GetName().Version?.ToString(3);
+        string path = typeof(Core).Assembly.Location;
+        if (string.IsNullOrEmpty(path))
+            path = System.IO.Path.Combine(MelonLoader.Utils.MelonEnvironment.ModsDirectory, "SixtarGateMod.dll");
+        var file = new System.IO.FileInfo(path);
+        bool exists = file.Exists;
+        LoggerInstance.Msg(BootEnvironment.Describe(Environment.Version.ToString(), loader, file.Name,
+            exists ? file.LastWriteTime : null, exists ? file.Length : 0));
+        if (BootEnvironment.RuntimeWarning(Environment.Version.Major) is { } warn) LoggerInstance.Warning(warn);
     }
 
     private void RunBootStep(string name, Action step)
