@@ -44,6 +44,7 @@
     <Compile Include="..\..\mod\Managers\LambdaNames.cs" Link="Managers\LambdaNames.cs" />
     <Compile Include="..\..\mod\Managers\IcfCacheFile.cs" Link="Managers\IcfCacheFile.cs" />
     <Compile Include="..\..\mod\Managers\PatchOwners.cs" Link="Managers\PatchOwners.cs" />
+    <Compile Include="..\..\mod\Managers\BootEnvironment.cs" Link="Managers\BootEnvironment.cs" />
   </ItemGroup>
 
 </Project>

@@ -2,6 +2,17 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.11.54] - 2026-12-14
+
+> 103차 감사 — 부팅 로그에 실행 환경(.NET 런타임·MelonLoader·모드 DLL 파일 시각) 한 줄, .NET 주 버전 6 아님 경고. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit, `bodycheck`, `sigcheck`), **실기 미확인**. 상세는 [REVIEW_2026-12-14.md](docs/03-development/REVIEW_2026-12-14.md) 103장.
+
+### 추가 (`Core.cs`, `Managers/BootEnvironment.cs`, `tests/SixtarGateMod.Tests/BootEnvironmentTests.cs`)
+- 부팅 첫머리에 `[Boot] 실행 환경: .NET 6.0.36, MelonLoader 0.7.3, 모드 파일 SixtarGateMod.dll (날짜 시각, 크기)`를 남깁니다. 게임 빌드(`[UpdateGuard]` 줄)와 함께 보면 게임·런타임·모드 중 무엇이 바뀌었는지 바로 가를 수 있습니다.
+- .NET 런타임 주 버전이 6이 아니면 경고합니다(MelonLoader 업데이트나 `MelonLoader.runtimeconfig.json` 변경 의심).
+
+### 문서
+- `TROUBLESHOOTING.md`에 "업데이트된 것 같다 — 무엇이 바뀌었는지 가르기" 표(게임 빌드·런타임·모드 DLL 줄별 판단, `hostfxr` 번호만 바뀐 경우 설명).
+
 ## [2.11.53] - 2026-12-14
 
 > 102차 감사 — 다른 모드가 같은 게임 메서드를 Harmony로 패치하면 부팅 끝에 경고. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 635건, `bodycheck`, `sigcheck`), **실기 미확인**. 상세는 [REVIEW_2026-12-14.md](docs/03-development/REVIEW_2026-12-14.md) 102장.
