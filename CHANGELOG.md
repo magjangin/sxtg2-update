@@ -2,6 +2,16 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.11.61] - 2026-12-14
+
+> 110차 감사 — 청소: `release.ps1 -Deploy` 백업 상한(최신 5개), 저장소 정리. 모드 DLL 동작 변경 없음. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit, `bodycheck`, `sigcheck`). 상세는 [REVIEW_2026-12-14.md](docs/03-development/REVIEW_2026-12-14.md) 110장.
+
+### 도구 (`tools/release.ps1`)
+- `-Deploy`가 배포할 때마다 `dist\Mods-backup\`에 쌓던 이전 DLL을 최신 5개만 남기고 정리합니다(게시한 버전은 GitHub 릴리즈에도 있음).
+
+### 점검
+- 남은 브랜치·stash·worktree 없음, CI는 v2.11.52~59 모두 성공, `hwa\` 변경 감지는 곡 목록 요청 때 1초에 한 번뿐임을 확인했습니다.
+
 ## [2.11.60] - 2026-12-14
 
 > 109차 감사 — 로컬 세이브를 지우기 직전에도 날짜별 백업. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit, `bodycheck`, `sigcheck`), **실기 미확인**. 상세는 [REVIEW_2026-12-14.md](docs/03-development/REVIEW_2026-12-14.md) 109장.
