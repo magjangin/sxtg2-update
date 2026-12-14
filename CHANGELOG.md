@@ -2,6 +2,17 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.11.55] - 2026-12-14
+
+> 104차 감사 — `release.ps1`이 게임 `Mods\`의 DLL 버전을 확인하고 `-Deploy`로 넣기. 모드 DLL 동작 변경 없음. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit, `bodycheck`, `sigcheck`). 상세는 [REVIEW_2026-12-14.md](docs/03-development/REVIEW_2026-12-14.md) 104장.
+
+### 도구 (`tools/release.ps1`)
+- 릴리즈 빌드는 게임 폴더를 건드리지 않아, 2026-12-12에는 v2.11.49까지 게시했는데 게임 `Mods\`에 v2.11.1이 남아 있었습니다. 이제 `Mods\SixtarGateMod.dll`이 이번 빌드와 다르면 설치된 버전과 함께 경고합니다.
+- `-Deploy`: 게임이 꺼져 있을 때만 기존 DLL을 `dist\Mods-backup\SixtarGateMod-<버전>.dll`로 백업하고 검증한 DLL을 넣은 뒤 SHA256을 대조합니다. 게임이 실행 중이면 넣지 않고 알립니다. 게임 폴더는 csproj와 같은 순서(`-GameDir` → `SIXTAR_GAME_DIR` → `Directory.Build.props.user` → 기본 경로)로 찾습니다.
+
+### 문서
+- `BUILD_AND_DEPLOY.md`·`AGENTS.md` 6절에 게임 폴더 배포가 따로라는 점과 `-Deploy` 사용법.
+
 ## [2.11.54] - 2026-12-14
 
 > 103차 감사 — 부팅 로그에 실행 환경(.NET 런타임·MelonLoader·모드 DLL 파일 시각) 한 줄, .NET 주 버전 6 아님 경고. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit, `bodycheck`, `sigcheck`), **실기 미확인**. 상세는 [REVIEW_2026-12-14.md](docs/03-development/REVIEW_2026-12-14.md) 103장.
