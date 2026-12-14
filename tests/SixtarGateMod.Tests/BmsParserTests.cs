@@ -52,6 +52,30 @@ public class BmsParserTests
         Assert.Equal(2.0f, result.MaxTime, 3);
     }
 
+    // v2.11.52: 실제 시각을 바꾸지 않는 변속(기준 BPM과 같은 값)·배율 1.0 마디만 있으면 고정 공식 빠른 경로로 가도
+    // 구간 표 경로와 같은 시각이어야 한다(3a02fda에서 추가된 경로의 회귀 시험).
+    [Theory]
+    [InlineData("#00103:F0")]            // 16진 변속(채널 03) 240 = 기준 BPM
+    [InlineData("#00108:01")]            // 확장 변속(채널 08) → #BPM01 240 = 기준 BPM
+    [InlineData("#00102:1.0")]           // 배율 1.0 마디
+    [InlineData("#00102:1")]
+    public void Parse_NoEffectiveTempoChange_MatchesConstantFormula(string neutralLine)
+    {
+        var plain = BmsParser.Parse(new[] { "#BPM 240", "#00216:0100", "#00416:0200", "#00516:0300" });
+        var withNeutral = BmsParser.Parse(new[] { "#BPM 240", "#BPM01 240", neutralLine, "#00216:0100", "#00416:0200", "#00516:0300" });
+        Assert.Equal(240f, withNeutral.BaseBpm);
+        Assert.Equal(plain.MaxTime, withNeutral.MaxTime, 4);
+        Assert.Equal(5.0f, withNeutral.MaxTime, 3); // 마디 5 시작 = 5 × 240/240
+    }
+
+    [Fact]
+    public void Parse_RealTempoChangeAfterNeutralOnes_StillUsesSegments()
+    {
+        // 같은 값 변속 뒤에 진짜 변속이 있으면 빠른 경로로 가면 안 된다: 마디 0~1은 1초씩, 마디 2부터 BPM 120(2초씩)
+        var result = BmsParser.Parse(new[] { "#BPM 240", "#00103:F0", "#00203:78", "#00416:0100" });
+        Assert.Equal(6.0f, result.MaxTime, 3); // 1 + 1 + 2 + 2
+    }
+
     [Fact]
     public void Parse_HandlesLongNotesAndIgnoresUnmatchedEnd()
     {
