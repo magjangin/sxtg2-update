@@ -298,6 +298,13 @@ if (-not (Test-Path $modsDir)) {
                 $backup = Join-Path $backupDir "SixtarGateMod-$installedVer.dll"
                 Copy-Item -LiteralPath $modsDll -Destination $backup -Force
                 Write-Host "기존 Mods DLL($installedVer) 백업: $backup"
+                # 배포할 때마다 하나씩 쌓이므로 최신 5개만 남긴다(v2.11.61). 게시한 버전은 GitHub 릴리즈에도 있다.
+                Get-ChildItem -LiteralPath $backupDir -Filter 'SixtarGateMod-*.dll' -File |
+                    Sort-Object LastWriteTimeUtc -Descending | Select-Object -Skip 5 |
+                    ForEach-Object {
+                        try { Remove-Item -LiteralPath $_.FullName -Force; Write-Host "  오래된 Mods 백업 정리: $($_.Name)" }
+                        catch { Write-Warning "  오래된 Mods 백업 정리 실패(계속 진행): $($_.Name) — $_" }
+                    }
             }
             Copy-Item -LiteralPath $distDll -Destination $modsDll -Force
             if ((Get-FileHash $modsDll -Algorithm SHA256).Hash.ToLowerInvariant() -ne $dllHash) { throw "Mods 에 넣은 DLL 의 SHA256 이 dist 와 다릅니다: $modsDll" }
