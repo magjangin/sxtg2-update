@@ -2,6 +2,17 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.11.60] - 2026-12-14
+
+> 109차 감사 — 로컬 세이브를 지우기 직전에도 날짜별 백업. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit, `bodycheck`, `sigcheck`), **실기 미확인**. 상세는 [REVIEW_2026-12-14.md](docs/03-development/REVIEW_2026-12-14.md) 109장.
+
+### 개선 (`Managers/OfflineSaveStore.cs`)
+- v2.11.59 백업은 덮어쓰기에만 걸려 게임이 세이브를 "지우고 새로 쓰기"로 초기화하면 이전 내용이 남지 않았습니다. 이제 지우기 직전에도 같은 규칙(파일마다 그날 첫 변경 직전 상태, 7일)으로 `SixtarGateMod.OfflineSave.backup\yyyy-MM-dd\`에 남깁니다.
+- 점검: Steam Cloud 리다이렉트 훅 4개가 저장소 예외를 모두 잡아 실패 값으로 게임에 돌려줌을 확인했습니다.
+
+### 테스트·문서
+- `OfflineSaveStoreTests` 1건 추가. `OFFLINE_AND_UNLOCK.md` 1-2a 갱신.
+
 ## [2.11.59] - 2026-12-14
 
 > 108차 감사 — Steam 없이 플레이할 때 쓰는 로컬 세이브에 날짜별 백업(7일). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit, `bodycheck`, `sigcheck`), **실기 미확인**. 상세는 [REVIEW_2026-12-14.md](docs/03-development/REVIEW_2026-12-14.md) 108장.

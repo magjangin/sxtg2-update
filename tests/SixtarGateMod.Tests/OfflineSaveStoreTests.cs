@@ -191,6 +191,32 @@ public class OfflineSaveStoreTests : IDisposable
     }
 
     [Fact]
+    public void Delete_BacksUpBeforeDeleting_PrimaryOrLegacy_ThenRewriteKeepsThatBackup()
+    {
+        var day = new DateTime(2026, 12, 14, 9, 0, 0);
+        string backupDir = Path.Combine(OfflineSaveStore.BackupRoot(Primary), "2026-12-14");
+
+        Assert.True(OfflineSaveStore.Write(Primary, "Flag.dat", new byte[] { 7, 7 }, day));
+        Assert.True(OfflineSaveStore.Delete(Primary, Legacy, "Flag.dat", day.AddMinutes(1)));
+        Assert.False(File.Exists(Path.Combine(Primary, "Flag.dat")));
+        Assert.Equal(new byte[] { 7, 7 }, File.ReadAllBytes(Path.Combine(backupDir, "Flag.dat")));
+
+        // 지우고 새로 쓰기(초기화): 그날 백업은 지우기 전 내용 그대로
+        Assert.True(OfflineSaveStore.Write(Primary, "Flag.dat", new byte[] { 0 }, day.AddMinutes(2)));
+        Assert.True(OfflineSaveStore.Write(Primary, "Flag.dat", new byte[] { 1 }, day.AddMinutes(3)));
+        Assert.Equal(new byte[] { 7, 7 }, File.ReadAllBytes(Path.Combine(backupDir, "Flag.dat")));
+
+        // 옛 위치에만 있는 파일도 지우기 전에 남김(백업은 새 위치 옆 폴더로)
+        Directory.CreateDirectory(Legacy);
+        File.WriteAllBytes(Path.Combine(Legacy, "Old.dat"), new byte[] { 5 });
+        Assert.True(OfflineSaveStore.Delete(Primary, Legacy, "Old.dat", day));
+        Assert.Equal(new byte[] { 5 }, File.ReadAllBytes(Path.Combine(backupDir, "Old.dat")));
+
+        Assert.False(OfflineSaveStore.Delete(Primary, Legacy, "Missing.dat", day)); // 없는 파일: 백업도 없음
+        Assert.False(File.Exists(Path.Combine(backupDir, "Missing.dat")));
+    }
+
+    [Fact]
     public void BackupRoot_IsSiblingOfSaveFolder()
     {
         Assert.Equal(Path.Combine("C:", "UserData", "SixtarGateMod.OfflineSave") + ".backup",
