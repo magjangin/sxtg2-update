@@ -186,6 +186,61 @@ public static class ModConfigParser
         return false;
     }
 
+    /// <summary>
+    /// 템플릿에 없는 키(오타 등)와 가장 가까운 템플릿 키 제안(v2.11.63). 전에는 <c>AutoPaly=1</c>처럼 키를 잘못 쓰면 경고 없이
+    /// 무시돼 기본값으로 동작했다. 제안은 대소문자 무시 편집 거리 2 이하(짧은 키는 1)인 키 중 가장 가까운 것, 없으면 null.
+    /// 결과는 키 이름 순.
+    /// </summary>
+    public static List<(string Key, string? Suggestion)> UnknownKeys(IReadOnlyDictionary<string, string>? parsed, string? template)
+    {
+        var result = new List<(string, string?)>();
+        if (parsed == null || parsed.Count == 0 || string.IsNullOrEmpty(template)) return result;
+        var known = ParseLines(template.Replace("\r", "").Split('\n'));
+        var unknown = new List<string>();
+        foreach (var key in parsed.Keys)
+            if (!known.ContainsKey(key)) unknown.Add(key);
+        unknown.Sort(StringComparer.Ordinal);
+        var knownKeys = new List<string>(known.Keys);
+        knownKeys.Sort(StringComparer.Ordinal); // 거리가 같으면 이름 순으로 앞선 키
+        foreach (var key in unknown)
+        {
+            int limit = key.Length <= 4 ? 1 : 2;
+            string? best = null;
+            int bestDist = limit + 1;
+            foreach (var k in knownKeys)
+            {
+                int d = EditDistanceIgnoreCase(key, k, limit);
+                if (d < bestDist) { best = k; bestDist = d; }
+            }
+            result.Add((key, best));
+        }
+        return result;
+    }
+
+    /// <summary>대소문자 무시 레벤슈타인 거리. <paramref name="limit"/>를 넘으면 limit + 1.</summary>
+    internal static int EditDistanceIgnoreCase(string a, string b, int limit)
+    {
+        if (Math.Abs(a.Length - b.Length) > limit) return limit + 1;
+        var prev = new int[b.Length + 1];
+        var cur = new int[b.Length + 1];
+        for (int j = 0; j <= b.Length; j++) prev[j] = j;
+        for (int i = 1; i <= a.Length; i++)
+        {
+            cur[0] = i;
+            int rowMin = cur[0];
+            char ca = char.ToUpperInvariant(a[i - 1]);
+            for (int j = 1; j <= b.Length; j++)
+            {
+                int cost = ca == char.ToUpperInvariant(b[j - 1]) ? 0 : 1;
+                cur[j] = Math.Min(Math.Min(prev[j] + 1, cur[j - 1] + 1), prev[j - 1] + cost);
+                if (cur[j] < rowMin) rowMin = cur[j];
+            }
+            if (rowMin > limit) return limit + 1;
+            (prev, cur) = (cur, prev);
+        }
+        return Math.Min(prev[b.Length], limit + 1);
+    }
+
     public static string[] BuildMigratedLines(string template, IReadOnlyDictionary<string, string> oldValues, out int kept)
     {
         kept = 0;

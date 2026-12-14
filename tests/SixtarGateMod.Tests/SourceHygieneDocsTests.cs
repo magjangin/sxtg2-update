@@ -37,6 +37,24 @@ public partial class SourceHygieneTests
         Assert.Contains("pull_request", cancel.Groups["v"].Value);
     }
 
+    // v2.11.63: 로드 때 템플릿에 없는 키를 "알 수 없는 설정 키"로 경고한다. 모드가 읽는 키를 템플릿에 빠뜨리면 정상 키가
+    // 오타 경고를 받고 마이그레이션 때 사용자의 값도 사라지므로, ModConfig.Apply가 읽는 키는 모두 DefaultTemplate에 있어야 한다.
+    [Fact]
+    public void EveryConfigKeyReadByModIsInTemplate()
+    {
+        string src = File.ReadAllText(Path.Combine(RepoRoot(), "mod", "Managers", "ModConfig.cs"));
+        var tpl = Regex.Match(src, @"DefaultTemplate\s*=\s*@""(?<t>(?:[^""]|"""")*)""", RegexOptions.Singleline);
+        Assert.True(tpl.Success, "ModConfig.DefaultTemplate을 찾지 못함(정규식이 낡음)");
+        var templateKeys = new HashSet<string>(
+            Regex.Matches(tpl.Groups["t"].Value, @"(?m)^(?<k>[A-Za-z]\w*)=").Select(m => m.Groups["k"].Value),
+            StringComparer.OrdinalIgnoreCase);
+        var readKeys = Regex.Matches(src, @"(?:\b(?:Bool|Int|Float|Double|ColorValue)\(m,\s*|\bm\.TryGetValue\()""(?<k>\w+)""")
+            .Select(m => m.Groups["k"].Value).Distinct().ToList();
+        Assert.True(readKeys.Count >= 20, $"Apply가 읽는 키를 {readKeys.Count}개만 찾음(정규식이 낡음)");
+        var missing = readKeys.Where(k => !templateKeys.Contains(k)).ToList();
+        Assert.True(missing.Count == 0, "DefaultTemplate에 없는 설정 키: " + string.Join(", ", missing));
+    }
+
     [Fact]
     public void VersionIsTheSameInCsprojAndMelonInfo()
     {

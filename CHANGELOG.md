@@ -2,6 +2,17 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.11.63] - 2026-12-14
+
+> 112차 감사 — `config.txt`의 알 수 없는 키(오타)를 경고하고 가까운 키를 제안. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit, `bodycheck`, `sigcheck`), **실기 미확인**. 상세는 [REVIEW_2026-12-14.md](docs/03-development/REVIEW_2026-12-14.md) 112장.
+
+### 추가 (`Managers/ModConfig.cs`, `Managers/ModConfigParser.cs`)
+- 키를 잘못 쓰면(`AutoPaly=1`) 경고 없이 무시돼 기본값으로 동작하던 것을, 다시 읽을 때 `알 수 없는 설정 키 'AutoPaly' — 무시됨 ('AutoPlay'의 오타?)`로 알립니다. 이 PC의 실제 `config.txt`(키 33개)는 새 경고가 없습니다.
+- 모드가 읽는 키가 모두 기본 템플릿에 있는지 `SourceHygieneTests.EveryConfigKeyReadByModIsInTemplate`로 검사합니다(빠지면 정상 키가 오타 경고를 받음).
+
+### 테스트·문서
+- `ModConfigParserTests` 6건, 위생 검사 1건 추가. `CONFIG_REFERENCE.md`에 경고 문구.
+
 ## [2.11.62] - 2026-12-14
 
 > 111차 감사 — 업데이트 내성 점검(필드 오프셋은 모두 실행 중 조회), 문서 색인 고아 검사. 모드 DLL 동작 변경 없음. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit, `bodycheck`, `sigcheck`). 상세는 [REVIEW_2026-12-14.md](docs/03-development/REVIEW_2026-12-14.md) 111장.
