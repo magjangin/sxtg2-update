@@ -51,10 +51,25 @@ if (Test-Path $acf) {
     if ($m) { Write-Host "현재 Steam 빌드: $($m.Matches[0].Groups[1].Value)" }
     # 모드의 SteamManifest.PendingBuild와 같은 판정: TargetBuildID가 buildid와 다르면 아직 적용 전인 업데이트가 있음
     $t = Select-String -Path $acf -Pattern '"TargetBuildID"\s+"(\d+)"' | Select-Object -First 1
+    $pending = $false
     if ($m -and $t) {
         $target = $t.Matches[0].Groups[1].Value
         if ($target -ne '0' -and $target -ne $m.Matches[0].Groups[1].Value) {
+            $pending = $true
             Write-Warning "Steam이 빌드 $target 업데이트를 기다리는 중입니다: 이 점검은 아직 적용 전 파일 기준입니다."
+        }
+    }
+    # StateFlags도 모드(Managers/SteamManifest.cs)와 같은 비트로 본다(v2.11.58): 업데이트 필요 2, 진행·일시 중지·내려받기·적용 중,
+    # 파일 누락·손상 32·128(다음 실행·검증 때 최신 빌드로 바뀔 수 있음).
+    $sf = Select-String -Path $acf -Pattern '"StateFlags"\s+"(\d+)"' | Select-Object -First 1
+    if ($sf) {
+        $flags = [long]$sf.Matches[0].Groups[1].Value
+        $inProgress = 256 -bor 512 -bor 1024 -bor 1048576 -bor 2097152 -bor 4194304
+        if (-not $pending -and (($flags -band 2) -ne 0 -or ($flags -band $inProgress) -ne 0)) {
+            Write-Warning "Steam StateFlags=$flags : 업데이트가 필요하거나 진행 중입니다. 이 점검은 아직 적용 전 파일 기준일 수 있습니다."
+        }
+        if (($flags -band (32 -bor 128)) -ne 0) {
+            Write-Warning "Steam StateFlags=$flags : 게임 파일이 누락·손상으로 표시돼 다음 실행·검증 때 최신 빌드로 바뀔 수 있습니다. 게임 폴더를 먼저 백업하세요."
         }
     }
 }
