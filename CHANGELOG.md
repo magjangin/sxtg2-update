@@ -2,6 +2,17 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.11.53] - 2026-12-14
+
+> 102차 감사 — 다른 모드가 같은 게임 메서드를 Harmony로 패치하면 부팅 끝에 경고. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 635건, `bodycheck`, `sigcheck`), **실기 미확인**. 상세는 [REVIEW_2026-12-14.md](docs/03-development/REVIEW_2026-12-14.md) 102장.
+
+### 추가 (`Core.cs`, `Managers/PatchOwners.cs`, `tests/SixtarGateMod.Tests/PatchOwnersTests.cs`)
+- 모든 모드 초기화가 끝난 뒤(`OnLateInitializeMelon`) 이 모드가 패치한 메서드에 다른 Harmony 소유자가 있으면 `[Harmony/Owners] 다른 모드(…)도 이 모드가 패치한 게임 메서드 N개를 패치함 — 동작이 겹칠 수 있음: …`을 한 번 남깁니다. 예: `SixtarGatePractice.dll`도 `SoundModuleForFMOD.Play`를 후킹합니다.
+- 판정·문구는 순수 모듈 `PatchOwners`(다른 소유자만, 이름 순·중복 제거, 메서드 8개까지 적고 나머지는 개수)로 두고 `PatchOwnersTests` 2건을 추가했습니다.
+
+### 문서
+- `TROUBLESHOOTING.md`에 "다른 모드와 함께 쓸 때" 절(경고 뜻, 네이티브 후킹은 못 잡는 한계).
+
 ## [2.11.52] - 2026-12-14
 
 > 101차 감사 — 미릴리즈 커밋 2개(큰 파일 분할, `BmsParser` 고정 BPM 빠른 경로) 감사·릴리즈와 빠른 경로 회귀 시험. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit, `bodycheck`, `sigcheck` 통과 133). 상세는 [REVIEW_2026-12-14.md](docs/03-development/REVIEW_2026-12-14.md) 101장.

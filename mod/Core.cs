@@ -15,7 +15,7 @@ using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using SixtarGateMod.Managers;
 using SixtarGateMod.Features;
 
-[assembly: MelonInfo(typeof(SixtarGateMod.Core), "SixtarGateMod", "2.11.52", "화영왕 (Hwa-young-wang)")]
+[assembly: MelonInfo(typeof(SixtarGateMod.Core), "SixtarGateMod", "2.11.53", "화영왕 (Hwa-young-wang)")]
 [assembly: MelonGame("Lyrebird Studio", "Sixtar Gate STARTRAIL")]
 // OnInitializeMelon calls PatchAll itself; without this MelonLoader auto-patches too and every hook runs twice.
 [assembly: HarmonyDontPatchAll]
@@ -143,6 +143,22 @@ public partial class Core : MelonMod
     // 게임 종료 중에는 FMOD를 부르지 않는다: 커스텀 곡 재생(일시정지 포함) 중 창을 닫으면 FMOD RuntimeManager가 이미
     // 정리되는 중이라 Sound.release가 coreclr 접근 위반으로 크래시했다(2026-11-27 덤프). 프로세스 종료가 핸들을 회수한다.
     public override void OnDeinitializeMelon() => CustomAudioManager.ForgetAll();
+
+    // 모든 모드의 OnInitializeMelon과 Unity 첫 Start가 끝난 뒤: 다른 모드가 같은 게임 메서드를 패치했는지 한 번 알린다(v2.11.53).
+    public override void OnLateInitializeMelon() => RunBootStep("PatchOwners", ReportForeignPatches);
+
+    private void ReportForeignPatches()
+    {
+        var patched = new List<(string?, IEnumerable<string?>?)>();
+        foreach (var m in HarmonyInstance.GetPatchedMethods())
+        {
+            if (m == null) continue;
+            var info = HarmonyLib.Harmony.GetPatchInfo(m);
+            patched.Add(($"{m.DeclaringType?.Name}.{m.Name}", info?.Owners));
+        }
+        string? line = PatchOwners.Format(PatchOwners.Foreign(patched, HarmonyInstance.Id));
+        if (line != null) LoggerInstance.Warning(line);
+    }
 
     // sxtg2 overlays (judgment bar, key viewer). IMGUI drawing is stripped from this game build
     // ("Method unstripping failed"), so they draw on a pooled uGUI canvas once per frame instead of OnGUI.
