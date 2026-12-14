@@ -2,6 +2,17 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.11.62] - 2026-12-14
+
+> 111차 감사 — 업데이트 내성 점검(필드 오프셋은 모두 실행 중 조회), 문서 색인 고아 검사. 모드 DLL 동작 변경 없음. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit, `bodycheck`, `sigcheck`). 상세는 [REVIEW_2026-12-14.md](docs/03-development/REVIEW_2026-12-14.md) 111장.
+
+### 문서·테스트
+- 어느 문서에서도 링크되지 않던 `PROGRESS.md`(초기 작업 이력)를 `docs/README.md` 색인에 넣었습니다.
+- `SourceHygieneTests.EveryMarkdownDocIsLinkedFromAnotherDoc`: 진입점(`AGENTS.md`·`CLAUDE.md`·`README.md`·`CHANGELOG.md`)을 뺀 모든 문서가 다른 문서에서 링크되는지 검사합니다(CI 포함).
+
+### 점검
+- 원시 메모리로 읽는 게임 필드 두 곳(`PauseWatch`·`NoteEffects`)은 실행 중 필드 조회로 오프셋을 구하고 범위를 벗어나면 끕니다. 고정 오프셋 의존 없음.
+
 ## [2.11.61] - 2026-12-14
 
 > 110차 감사 — 청소: `release.ps1 -Deploy` 백업 상한(최신 5개), 저장소 정리. 모드 DLL 동작 변경 없음. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit, `bodycheck`, `sigcheck`). 상세는 [REVIEW_2026-12-14.md](docs/03-development/REVIEW_2026-12-14.md) 110장.
