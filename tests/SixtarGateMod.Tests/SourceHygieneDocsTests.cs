@@ -55,6 +55,45 @@ public partial class SourceHygieneTests
         Assert.True(missing.Count == 0, "DefaultTemplate에 없는 설정 키: " + string.Join(", ", missing));
     }
 
+    // v2.11.64: 문서가 인용하는 로그 접두어가 코드와 어긋났다(DEBUGGING_GUIDE의 [OfflineGuard]는 실제로 [OfflineBypass],
+    // v2.11.63 CONFIG_REFERENCE의 [ModConfig]는 실제로 [Config]). 사용자가 Latest.log에서 그 글자로 찾으면 아무것도 안 나온다.
+    // 양방향: 사용자·시스템 문서에 백틱으로 인용한 [접두어]는 모드 코드에 있어야 하고, 코드의 접두어는 모두 DEBUGGING_GUIDE에 있어야 한다.
+    [Fact]
+    public void LogPrefixesInDocsAndCodeAgree()
+    {
+        string root = RepoRoot();
+        var code = new System.Text.StringBuilder();
+        foreach (string f in Directory.EnumerateFiles(Path.Combine(root, "mod"), "*.cs", SearchOption.AllDirectories))
+        {
+            string rel = f.Replace('\\', '/');
+            if (rel.Contains("/obj/") || rel.Contains("/bin/")) continue;
+            code.Append(File.ReadAllText(f));
+        }
+        string codeText = code.ToString();
+        // 모드가 아닌 곳의 접두어: MelonLoader·Il2CppInterop 로그, 게임 Player.log, xUnit·Harmony 속성
+        var external = new HashSet<string>(StringComparer.Ordinal) { "[SixtarGateMod]", "[Il2CppInterop]", "[WARNING]", "[ERROR]", "[BACKND]", "[Fact]", "[Theory]", "[InlineData]", "[" + "MemberData]", "[" + "ClassData]", "[HarmonyPatch]" }; // 둘은 tools/docs_sync.py가 테스트 속성으로 오인하지 않게 쪼갬
+
+        var docs = Directory.EnumerateFiles(Path.Combine(root, "docs", "01-user-guide"), "*.md")
+            .Concat(Directory.EnumerateFiles(Path.Combine(root, "docs", "02-systems"), "*.md"))
+            .Concat(new[] { Path.Combine(root, "docs", "03-development", "DEBUGGING_GUIDE.md"), Path.Combine(root, "docs", "03-development", "BUILD_AND_DEPLOY.md") });
+        var unknown = new List<string>();
+        foreach (string doc in docs)
+            foreach (Match m in Regex.Matches(File.ReadAllText(doc), @"`\[(?<p>[A-Za-z][\w/]*)\]"))
+            {
+                string prefix = "[" + m.Groups["p"].Value + "]";
+                if (!external.Contains(prefix) && !codeText.Contains("\"" + prefix, StringComparison.Ordinal))
+                    unknown.Add($"{Path.GetFileName(doc)}: {prefix}");
+            }
+        Assert.True(unknown.Count == 0, "문서가 인용했지만 모드 코드에 없는 로그 접두어: " + string.Join(", ", unknown.Distinct()));
+
+        string guide = File.ReadAllText(Path.Combine(root, "docs", "03-development", "DEBUGGING_GUIDE.md"));
+        var undocumented = Regex.Matches(codeText, @"""(?<p>\[[A-Za-z][A-Za-z/]*\])")
+            .Select(m => m.Groups["p"].Value).Distinct()
+            .Where(p => !guide.Contains("`" + p + "`", StringComparison.Ordinal))
+            .OrderBy(p => p, StringComparer.Ordinal).ToList();
+        Assert.True(undocumented.Count == 0, "DEBUGGING_GUIDE.md 접두사 표에 없는 로그 접두어: " + string.Join(", ", undocumented));
+    }
+
     [Fact]
     public void VersionIsTheSameInCsprojAndMelonInfo()
     {
