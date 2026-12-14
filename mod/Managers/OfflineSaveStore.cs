@@ -205,10 +205,18 @@ internal static class OfflineSaveStore
     /// 새 위치 파일이 나중에 지워져도 옛 위치의 지난 세이브가 보조 읽기로 되살아날 수 있었다.
     /// </para>
     /// </summary>
-    public static bool Delete(string root, string? legacyRoot, string? filename)
+    public static bool Delete(string root, string? legacyRoot, string? filename) => Delete(root, legacyRoot, filename, DateTime.Now);
+
+    /// <summary>
+    /// v2.11.60: 지우기 전에도 덮어쓰기와 같은 규칙으로 그날 백업을 남긴다(새 위치에 없으면 옛 위치 파일). 삭제는 덮어쓰기보다
+    /// 더 많이 잃는데, v2.11.59 백업은 쓰기에만 있어 "지우고 새로 쓰기"로 초기화하면 이전 세이브가 남지 않았다.
+    /// </summary>
+    internal static bool Delete(string root, string? legacyRoot, string? filename, DateTime now)
     {
         string? name = SanitizeName(filename);
         if (name == null) return false;
+        if (!string.IsNullOrWhiteSpace(root) && FindExisting(root, legacyRoot, filename) is { } existing)
+            BackupBeforeOverwrite(root, existing, now);
         bool deleted = false;
         Exception? first = null;
         deleted |= DeleteFromDir(root, name, ref first);
