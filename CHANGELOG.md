@@ -2,6 +2,13 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.11.56] - 2026-12-14
+
+> 105차 감사 — 파일 파서 퍼즈 점검(예외 0건)과 상시 회귀 테스트. 모드 DLL 동작 변경 없음. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit, `bodycheck`, `sigcheck`). 상세는 [REVIEW_2026-12-14.md](docs/03-development/REVIEW_2026-12-14.md) 105장.
+
+### 테스트 (`tests/SixtarGateMod.Tests/ParserFuzzTests.cs`)
+- 파일에서 읽는 파서 12종과 PNG 디코더에 고정 시드로 변형한 입력을 넣어 예외가 밖으로 나가지 않는지 확인합니다(텍스트 1,500개·PNG 5,000개, 약 0.2초). 점검 때 더 큰 규모(텍스트 6,000개·PNG 20,000개)에서도 예외 0건이었습니다. 실패하면 재현 입력을 메시지에 적습니다.
+
 ## [2.11.55] - 2026-12-14
 
 > 104차 감사 — `release.ps1`이 게임 `Mods\`의 DLL 버전을 확인하고 `-Deploy`로 넣기. 모드 DLL 동작 변경 없음. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit, `bodycheck`, `sigcheck`). 상세는 [REVIEW_2026-12-14.md](docs/03-development/REVIEW_2026-12-14.md) 104장.

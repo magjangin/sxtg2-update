@@ -1,6 +1,6 @@
 # 코드 구조
 
-`mod/` 59개 파일, 15,248줄 (2026-12-14 v2.11.55 갱신). 순수 모듈 단위 테스트는 `tests/SixtarGateMod.Tests/`(28개 테스트 파일, 642건; 테스트 스텁 `TestStubs.cs` 포함 `.cs` 29개)에 있습니다. 모듈 관계는 [ARCHITECTURE.md](../00-overview/ARCHITECTURE.md), 훅 목록은 [HOOK_TABLE.md](../02-systems/HOOK_TABLE.md).
+`mod/` 59개 파일, 15,248줄 (2026-12-14 v2.11.56 갱신). 순수 모듈 단위 테스트는 `tests/SixtarGateMod.Tests/`(29개 테스트 파일, 644건; 테스트 스텁 `TestStubs.cs` 포함 `.cs` 30개)에 있습니다. 모듈 관계는 [ARCHITECTURE.md](../00-overview/ARCHITECTURE.md), 훅 목록은 [HOOK_TABLE.md](../02-systems/HOOK_TABLE.md).
 
 | 파일 | 줄 | 역할 |
 | --- | ---: | --- |
@@ -64,7 +64,7 @@
 | `Managers/BootEnvironment.cs` | 42 | 부팅 로그 실행 환경 한 줄(.NET 런타임·MelonLoader 버전·모드 DLL 파일 시각·크기), .NET 주 버전 6 아님 경고 (순수 모듈, v2.11.54) |
 | `Models/CustomAlbumInfo.cs` | 38 | 앨범 정보 |
 
-## 순수 모듈 테스트 (`tests/SixtarGateMod.Tests/`, 642건)
+## 순수 모듈 테스트 (`tests/SixtarGateMod.Tests/`, 644건)
 
 | 파일 | 건수 | 대상 |
 | --- | ---: | --- |
@@ -91,6 +91,7 @@
 | `HwaStampTests.cs` | 8 | 스캔·변경 확인 지문 일치, 제자리/같은 크기 수정·새 폴더/빈 루트 감지, 하위 폴더 정렬 |
 | `PatchOwnersTests.cs` | 2 | 다른 소유자만 골라 이름 순·중복 제거, null·빈 소유자 무시, 경고 문구 메서드 개수 상한 |
 | `BootEnvironmentTests.cs` | 7 | 실행 환경 줄 불변 문화권 형식·모르는 값 "?", 런타임 주 버전 경고 조건 |
+| `ParserFuzzTests.cs` | 2 | 고정 시드 변형 입력으로 파일 파서 12종(BMS·sxtg 변환·게임 정규화·info.txt·config·지문·ICF 캐시·.acf·텍스트 디코더)과 PNG 디코더가 예외를 내지 않는지 |
 | `HwaScanTests.cs` | 22 | 빈/누락 폴더, 메타데이터·미디어 우선순위(`demo.*` 제외), 곡 ID 충돌 번호, 지문 재사용·변경 재파싱, 12폴더 병렬 결정론 |
 | `OfflineSaveStoreTests.cs` | 52 | `OfflineSaveStore` 이름 펼침·`..`/`.` 거부·금지 문자·장치 이름·끝 점·긴 이름 해시·루트 밖 차단·쓰기/읽기/삭제 왕복·옛 폴더 보조 읽기·같은 내용 쓰기 생략·버퍼 경계 비교·언어 이름 |
 | `AtomicFileTests.cs` | 15 | `AtomicFile` 상위 폴더 생성·`.tmp` 미잔류·덮어쓰기·BOM 없음·줄 끝 줄바꿈, `durable` 바이트, 잠깐 잠긴 대상 재시도, 영구 실패 예외·임시 파일 정리, 일시 실패 분류 |
