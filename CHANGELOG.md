@@ -2,6 +2,14 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.11.65] - 2026-12-14
+
+> 114차 감사 — 인수인계 문서 현행화(dead-ends 4건, AGENTS.md 로그·세이브 백업 안내). 모드 DLL 동작 변경 없음. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit, `bodycheck`, `sigcheck`). 상세는 [REVIEW_2026-12-14.md](docs/03-development/REVIEW_2026-12-14.md) 114장.
+
+### 문서
+- `docs/handover/dead-ends.md`: 릴리즈 = 게임 반영으로 여기기, 로그 문구를 기억으로 문서에 적기, 테스트 소스의 xUnit 속성 이름 문자열이 `docs_sync` 집계를 멈추는 문제, 원자적 교체만으로 세이브가 안전하다고 여기기.
+- `AGENTS.md` 6절: `[Boot] 실행 환경`·`[UpdateGuard]`로 무엇이 바뀌었는지 가르는 법, `[Harmony/Owners]`, 오프라인 세이브 날짜별 백업 위치와 되돌리는 법.
+
 ## [2.11.64] - 2026-12-14
 
 > 113차 감사 — 문서에 적힌 로그 접두어를 코드와 대조해 고치고 검사로 묶음. 모드 DLL 동작 변경 없음. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit, `bodycheck`, `sigcheck`). 상세는 [REVIEW_2026-12-14.md](docs/03-development/REVIEW_2026-12-14.md) 113장.
