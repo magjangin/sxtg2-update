@@ -13,24 +13,27 @@
 
 | 접두사 | 출처 |
 | --- | --- |
-| `[Harmony]` | 패치 적용 결과 (`[Harmony/Preflight]` 사라진 멤버, `[Harmony/Signature]` 인자 시그니처 불일치, `[Harmony/Resolve]` 대체 해석·오버로드, `[Harmony/ICFGuard]` 공유 주소 포함) |
+| `[Boot]` | 부팅 단계 실패 격리, 실행 환경 한 줄(.NET 런타임·MelonLoader·모드 DLL 시각, v2.11.54) |
+| `[Harmony]` | 패치 적용 결과 (`[Harmony/Preflight]` 사라진 멤버, `[Harmony/Signature]` 인자 시그니처 불일치, `[Harmony/Resolve]` 대체 해석·오버로드, `[Harmony/ICFGuard]` 공유 주소, `[Harmony/Owners]` 다른 모드와 겹친 패치(v2.11.53) 포함) |
+| `[PropertyCloner]` | 패치 대상 복제 중 속성 복제 실패 (DebugLog) |
 | `[UpdateGuard]` | Steam 빌드 확인, 파일 지문 비교, Unity 예외 전달, 실기 확인 기록 |
 | `[LambdaTranslator]` | 람다/코루틴 번역 사전 적중 및 기계어 재번역 |
 | `[ICFScan]` | 실행 중 IL2CPP 주소 공유 개수 스캔 |
 | `[Scene]` | 씬 로드 |
 | `[CustomCategory]`, `[CustomChart]` | CUSTOM 탭, 차트 주입 |
 | `[CustomTrackManager]` | hwa 스캔 |
+| `[BmsParser]`, `[TrackInfoParser]` | 차트·`info.txt` 읽기 실패(파일 잠김·너무 큼 등) |
 | `[CustomAudio]` | FMOD 스트림 (일부는 DebugLog) |
-| `[MediaOverride]`, `[Jacket]`, `[MusicSelect]` | 자켓·BGA (대부분 DebugLog) |
+| `[MediaOverride]`, `[Jacket]`, `[MusicSelect]`, `[BGA]` | 자켓·BGA (대부분 DebugLog) |
 | `[FinishProcessor]` | 곡 끝 시점 |
 | `[PlayAssist]` | 세션 시작, 기록 차단 |
 | `[Pause]` | 일시정지 상태 추적, `DebugLog=1`일 때 일시정지 호출·메뉴 열림·창 포커스 로그 |
-| `[Overlay]`, `[KeyViewer]` | 오버레이 |
+| `[Overlay]`, `[KeyViewer]`, `[JudgmentBar]` | 오버레이 |
 | `[NoteEffects]`, `[CustomNoteSkin]`, `[RandomNoteSkin]` | 노트 |
-| `[Marathon]` | 마라톤 |
-| `[OfflineGuard]` | 서버 차단 |
+| `[Marathon]`, `[CustomMarathon]` | 마라톤 |
+| `[OfflineBypass]`, `[Unlock]` | 서버 차단·로컬 세이브, 해금 |
 | `[Attendance]` | 출석 창 생략 |
-| `[Config]` | 설정 파일 |
+| `[Config]` | 설정 파일 (값 오류·알 수 없는 키 경고) |
 
 `config.txt`의 `DebugLog=1`이면 곡 선택·자켓·음원처럼 자주 일어나는 일도 찍힙니다. 콘솔 출력도 비용이라 평소에는 끕니다.
 
