@@ -2,6 +2,17 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.11.64] - 2026-12-14
+
+> 113차 감사 — 문서에 적힌 로그 접두어를 코드와 대조해 고치고 검사로 묶음. 모드 DLL 동작 변경 없음. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit, `bodycheck`, `sigcheck`). 상세는 [REVIEW_2026-12-14.md](docs/03-development/REVIEW_2026-12-14.md) 113장.
+
+### 문서 정정
+- `CONFIG_REFERENCE.md`: 오타 키 경고 접두어 `[ModConfig]` → 실제 `[Config]`(v2.11.63에서 잘못 적음).
+- `DEBUGGING_GUIDE.md` 접두사 표: 코드에 없는 `[OfflineGuard]` → 실제 `[OfflineBypass]`·`[Unlock]`, 빠져 있던 `[Boot]`·`[Harmony/Owners]`·`[BmsParser]`·`[TrackInfoParser]`·`[BGA]`·`[JudgmentBar]`·`[CustomMarathon]`·`[PropertyCloner]` 추가.
+
+### 테스트
+- `SourceHygieneTests.LogPrefixesInDocsAndCodeAgree`: 문서가 인용한 로그 접두어는 코드에 있어야 하고, 코드의 접두어는 모두 `DEBUGGING_GUIDE.md` 표에 있어야 합니다(CI 포함).
+
 ## [2.11.63] - 2026-12-14
 
 > 112차 감사 — `config.txt`의 알 수 없는 키(오타)를 경고하고 가까운 키를 제안. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit, `bodycheck`, `sigcheck`), **실기 미확인**. 상세는 [REVIEW_2026-12-14.md](docs/03-development/REVIEW_2026-12-14.md) 112장.
