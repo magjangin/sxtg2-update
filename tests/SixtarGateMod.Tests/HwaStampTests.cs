@@ -114,5 +114,9 @@ public class HwaStampTests : IDisposable
         Assert.Equal(HwaStamp.AddFolder(17, "", 5), HwaStamp.AddFolder(17, null, 5));
         Assert.Equal(0, HwaStamp.Compute(""));
         Assert.Equal(0, HwaStamp.Compute(null!));
+        Assert.True(HwaStamp.TryCompute("", out long sBlank));
+        Assert.Equal(0, sBlank);
+        Assert.True(HwaStamp.TryCompute(_dir, out long sDir));
+        Assert.Equal(HwaStamp.Compute(_dir), sDir);
     }
 }

@@ -192,18 +192,26 @@ public static class UpdateGuard
         catch { return "?"; }
     }
 
-    /// <summary>파일 앞 <paramref name="max"/>바이트(헤더만, 수 KB라 부팅 비용 무시 가능). 못 읽으면 빈 배열.</summary>
+    /// <summary>파일 앞 <paramref name="max"/>바이트(헤더만, 수 KB라 부팅 비용 무시 가능). 일시 잠금은 짧게 재시도, 못 읽으면 빈 배열.</summary>
     private static byte[] ReadHead(string file, int max)
     {
-        try
+        for (int attempt = 0; attempt < 3; attempt++)
         {
-            using var fs = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            var buf = new byte[(int)Math.Min(max, fs.Length)];
-            int n = 0;
-            while (n < buf.Length) { int r = fs.Read(buf, n, buf.Length - n); if (r <= 0) break; n += r; }
-            return n == buf.Length ? buf : buf.AsSpan(0, n).ToArray();
+            try
+            {
+                using var fs = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                var buf = new byte[(int)Math.Min(max, fs.Length)];
+                int n = 0;
+                while (n < buf.Length) { int r = fs.Read(buf, n, buf.Length - n); if (r <= 0) break; n += r; }
+                return n == buf.Length ? buf : buf.AsSpan(0, n).ToArray();
+            }
+            catch (Exception ex) when (attempt < 2 && AtomicFile.IsTransient(ex))
+            {
+                System.Threading.Thread.Sleep(25);
+            }
+            catch { return Array.Empty<byte>(); }
         }
-        catch { return Array.Empty<byte>(); }
+        return Array.Empty<byte>();
     }
 
     /// <summary>
