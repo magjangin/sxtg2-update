@@ -250,7 +250,13 @@ public static partial class PatchResilience
                 }
             }
         }
-        return count == 1 ? singleMatch : null;
+        if (count == 1 && singleMatch != null)
+        {
+            if (preferredNames is { Length: > 0 })
+                LogResolveWarning($"'{targetType.Name}': 요청 속성({string.Join("/", preferredNames)})을 못 찾아 형식이 유일하게 맞는 '{singleMatch.Name}'으로 대체함", countsAsFallback: true);
+            return singleMatch;
+        }
+        return null;
     }
 
     /// <summary>
