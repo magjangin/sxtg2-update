@@ -2,6 +2,15 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.12.15] - 2026-12-16
+
+> 131차 감사 — `tools/lambdascan` 미지원 명령 거짓 통과·종료 코드 충돌 수정, `tools/sigcheck` 불필요 어셈블리 선로드 제거, CI PowerShell 구문 검사 추가. 모드 DLL 동작 변경 없음. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit, `bodycheck`, `sigcheck`). 상세는 [REVIEW_2026-12-16.md](docs/03-development/REVIEW_2026-12-16.md) 131장.
+
+### 도구·CI (`tools/lambdascan`, `tools/sigcheck`, `.github/workflows/ci.yml`)
+- `tools/lambdascan/Program.cs`가 `unknownStops > 0`·`funcs == 0`을 실패로 판정하고 종료 코드를 `0`/`1`로 정규화하도록 수정했습니다.
+- `tools/sigcheck/Program.cs`가 `Assembly-CSharp`를 찾을 때 앞선 무관한 참조 어셈블리를 미리 로드하지 않도록 수정했습니다.
+- `.github/workflows/ci.yml` `test-windows` 잡에 `tools/**/*.ps1` PowerShell 구문 검사를 추가했습니다.
+
 ## [2.12.14] - 2026-12-16
 
 > 130차 감사 — `PngDecoder` 스캔라인 `rowBuf` 할당·`BlockCopy` 제거 및 `OfflineSaveStore.HasSameContent` `ArrayPool<byte>.Shared` 적용. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit, `bodycheck`, `sigcheck`), **실기 미확인**. 상세는 [REVIEW_2026-12-16.md](docs/03-development/REVIEW_2026-12-16.md) 130장.
