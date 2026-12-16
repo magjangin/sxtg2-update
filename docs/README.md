@@ -3,7 +3,7 @@
 Sixtar Gate: STARTRAIL(Unity IL2CPP)용 MelonLoader 모드 **SixtarGateMod** 문서 모음입니다.
 Mono 시절 모드 `sxtg2`의 문서 구성(`sxtg2 커스텀 리드미`)을 따라 나눴습니다.
 
-기준 시점: 2026-12-16, Steam Build `26945073` (v2.12.16), 모드 소스 `mod/`.
+기준 시점: 2026-12-16, Steam Build `26945073` (v2.12.17), 모드 소스 `mod/`.
 
 ## 먼저 볼 문서
 
@@ -28,7 +28,7 @@ docs/
 ├── 02-systems/             # 기능별 동작 원리 (훅 대상, 이유)
 ├── 03-development/         # 코드 구조, 빌드·배포, IL2CPP 함정, 분석 방법, 디버깅
 ├── 04-game-reference/      # 게임 자체 정보 (모드, 결과 연출, 스킨, DLC, 난이도, 이벤트)
-├── handover/               # AGENTS.md에서 분리한 설계 의도(rationale) & 실패 이력(dead-ends)
+├── handover/               # AGENTS.md에서 분리한 빌드·훅·설계 의도·실패 이력·운영 상세 문서
 └── 90-archive/             # 초기 분석 메모 (최신 아님)
 ```
 
@@ -93,8 +93,11 @@ docs/
 - [REVIEW_2026-12-16.md](03-development/REVIEW_2026-12-16.md): 2026-12-16 20회 연속 감사 (v2.12.0 ~ v2.12.19) — 116~135장
 
 **handover**
+- [game-and-decompile.md](handover/game-and-decompile.md): 게임 빌드·검증 이력, UpdateGuard, 덤프·디컴파일 경로
+- [hooks-summary.md](handover/hooks-summary.md): 핵심 후킹 타깃·RVA·모듈별 동작 요약
 - [rationale.md](handover/rationale.md): 설계 의도 및 우회 전략 (Rationale)
 - [dead-ends.md](handover/dead-ends.md): 시도했다가 실패한 것들 (Dead Ends)
+- [build-release-ops.md](handover/build-release-ops.md): 빌드·CI·sigcheck·릴리스·로그·세이브 백업·배포 규칙
 
 **04-game-reference**
 - [MODE_SELECT.md](04-game-reference/MODE_SELECT.md): 모드 7종과 테마 8종
