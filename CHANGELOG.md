@@ -2,6 +2,14 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.12.11] - 2026-12-16
+
+> 127차 감사 — `Core`/`CustomMusicSelect` 훅 격리·관리 비교 선행 및 `JudgmentBar.GetShapeSprite` 프레임당 12회 IL2CPP 호출 제거. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit, `bodycheck`, `sigcheck`), **실기 미확인**. 상세는 [REVIEW_2026-12-16.md](docs/03-development/REVIEW_2026-12-16.md) 127장.
+
+### 성능·안정성 (`Core.cs`, `Features/CustomMusicSelect.cs`, `Features/JudgmentBar.cs`)
+- `TrackSelectController.GetTracks`·`SelectTrack`·`LoadData` 훅에서 관리 조건을 먼저 확인하고 `MonoBehaviour` `op_Equality`를 `try` 안으로 옮겼습니다.
+- `JudgmentBar.GetShapeSprite` 캐시 히트에서 `cached != null && cached.texture != null`을 `cached is not null`로 바꿔 캡슐·마름모 판정바의 매 프레임 IL2CPP 호출 12회와 래퍼 할당 4회를 제거했습니다.
+
 ## [2.12.10] - 2026-12-16
 
 > 126차 감사 — `OfflineBypass`·`OfflineBypass.RankingAndSession` 12개 `bool Prefix`의 `MonoBehaviour`/IL2CPP 접근 예외 격리 및 `InitializeModule` 완료 플래그 복구 보강. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit, `bodycheck`, `sigcheck`), **실기 미확인**. 상세는 [REVIEW_2026-12-16.md](docs/03-development/REVIEW_2026-12-16.md) 126장.
