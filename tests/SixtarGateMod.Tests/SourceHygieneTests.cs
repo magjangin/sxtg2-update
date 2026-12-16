@@ -26,16 +26,7 @@ public partial class SourceHygieneTests
     // 빈 catch는 (1) 예외 필터로 좁히거나 (2) 본문에 이유 주석을 넣거나 (3) 같은 줄 끝에 이유 주석을 달아야 한다.
     private static readonly Regex EmptyCatch = new(@"catch\s*(\(\s*Exception(?:\s+\w+)?\s*\))?\s*\{\s*\}(?!\s*//)", RegexOptions.Compiled);
 
-    // 화면 꾸밈·음원 훅은 예외를 게임 메서드로 내보내면 곡 선택 목록·일시정지·재생 위치가 끊긴다(v2.7.4 격리).
-    // 새 훅을 추가할 때 격리를 빠뜨리지 않게: 이 파일들의 void Prefix/Postfix는 본문 맨 앞이 try여야 한다
-    // (bool Prefix는 원본 실행 여부를 직접 정하므로 자체 try를 갖고, 자체 정리 함수로 바로 넘기는 한 줄 위임은 예외).
-    private static readonly string[] GuardedHookFiles =
-    {
-        "Features/CustomJackets.cs", "Features/CustomBga.cs", "Managers/CustomAudioManager.cs",
-        // v2.7.5: 판정·노트 그리기·아이템 목록 훅도 같은 규칙.
-        "Features/PlayAssist.cs", "Features/NoteEffects.cs", "Features/Unlock.cs",
-    };
-
+    // 모든 void Prefix/Postfix는 본문 맨 앞이 try여야 한다(v2.12.16: mod/ 전체 자동 스캔 + 주석 제거 후 매칭).
     private static readonly Regex VoidHook = new(@"public static void (?:Postfix|Prefix)\([^)]*\)\s*(?<rest>=>[^;]*;|\{\s*(?<first>\w+))", RegexOptions.Compiled);
 
     // MelonLoader .NET은 세계화 고정 모드라 현재 문화권이 늘 고정 문화권("")이다(v2.7.7 언어 버그). OS 언어·지역은
@@ -61,23 +52,27 @@ public partial class SourceHygieneTests
     public void MediaHooksAreGuarded()
     {
         var offenders = new List<string>();
-        foreach (string rel in GuardedHookFiles)
+        int totalHooks = 0;
+        string modRoot = Path.Combine(RepoRoot(), "mod");
+        foreach (string path in ModSources())
         {
-            string path = Path.Combine(RepoRoot(), "mod", rel.Replace('/', Path.DirectorySeparatorChar));
-            string text = File.ReadAllText(path);
-            int hooks = 0;
+            string rel = Path.GetRelativePath(modRoot, path).Replace('\\', '/');
+            // 주석·문자열을 먼저 벗겨 '{' 바로 뒤에 '//' 주석이 있어도 매칭을 건너뛰지 않게 한다(v2.12.16).
+            string text = StripCommentsAndStrings(File.ReadAllText(path));
             foreach (Match m in VoidHook.Matches(text))
             {
-                hooks++;
+                totalHooks++;
                 bool ok = m.Groups["first"].Success
                     ? m.Groups["first"].Value == "try"
-                    : m.Groups["rest"].Value.Contains("StopLocal(", StringComparison.Ordinal);
+                    : m.Groups["rest"].Value.Contains("StopLocal(", StringComparison.Ordinal)
+                      || m.Groups["rest"].Value.Contains("Capture(", StringComparison.Ordinal)
+                      || m.Groups["rest"].Value.Contains("OnPauseCall(", StringComparison.Ordinal);
                 if (!ok)
                     offenders.Add($"{rel}:{text.Take(m.Index).Count(c => c == '\n') + 1}");
             }
-            Assert.True(hooks > 0, $"{rel}에서 훅을 찾지 못함(정규식이 낡음)");
         }
-        Assert.True(offenders.Count == 0, "예외 격리 없는 훅: " + string.Join(", ", offenders));
+        Assert.True(totalHooks >= 20, $"mod/ 전체에서 void 훅을 너무 적게 찾음({totalHooks}개, 정규식이 낡음)");
+        Assert.True(offenders.Count == 0, "예외 격리 없는 void 훅: " + string.Join(", ", offenders));
     }
 
     // bool Prefix는 원본 실행 여부를 직접 정하므로 자체 try를 갖는다(rationale 7항). v2.8.1 전에는 곡 시작·결과 화면 복귀·
