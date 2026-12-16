@@ -2,6 +2,14 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.12.12] - 2026-12-16
+
+> 128차 감사 — `MediaOverrideManager` 곡 목록 스크롤 조회 문자열 할당 제거 및 핫리로드 교체 자켓 GPU 메모리 회수 허용. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit, `bodycheck`, `sigcheck`), **실기 미확인**. 상세는 [REVIEW_2026-12-16.md](docs/03-development/REVIEW_2026-12-16.md) 128장.
+
+### 성능·메모리 (`Managers/MediaOverrideManager.cs`)
+- 자켓 캐시 키를 문자열 결합(`TrackId + "|" + JacketStamp`)에서 값 형식 `JacketKey`로 바꿔 곡 목록 스크롤 중 `TryGetCachedSprite`·`IsLoading`의 문자열 할당을 제거했습니다.
+- 자켓 그림이 교체돼 캐시에서 빠진 옛 `Sprite`와 `Texture2D`의 `HideFlags.DontUnloadUnusedAsset`을 `HideFlags.None`으로 풀어 참조 종료 후 Unity가 회수할 수 있게 했습니다.
+
 ## [2.12.11] - 2026-12-16
 
 > 127차 감사 — `Core`/`CustomMusicSelect` 훅 격리·관리 비교 선행 및 `JudgmentBar.GetShapeSprite` 프레임당 12회 IL2CPP 호출 제거. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit, `bodycheck`, `sigcheck`), **실기 미확인**. 상세는 [REVIEW_2026-12-16.md](docs/03-development/REVIEW_2026-12-16.md) 127장.
