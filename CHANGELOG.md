@@ -2,6 +2,14 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.12.1] - 2026-12-16
+
+> 117차 감사 — `BlockSave=0` + Steam 미실행 시 `FSForSteam.InitializeSteamWorks` 강제종료 버그 수정 및 `AchievementModule` Finalizer 예외 격리. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit, `bodycheck`, `sigcheck`), **실기 미확인**. 상세는 [REVIEW_2026-12-16.md](docs/03-development/REVIEW_2026-12-16.md) 117장.
+
+### 수정 (`Features/OfflineBypass.Steam.cs`)
+- `FSForSteam_InitializeSteamWorks_Patch`가 `BlockSave=0`일 때 Steam 미실행 우회를 꺼서 게임이 강제 종료되던 버그를 수정하고, `MonoBehaviour` 접근을 `try/catch` + `Core.WarnOnce`로 격리했습니다.
+- `AchievementModule_InitializeModule_Patch.Finalizer`의 완료 플래그 설정을 `try/catch`로 감싸고 예외 삼킴 시 진단 로그를 남기도록 보강했습니다.
+
 ## [2.12.0] - 2026-12-16
 
 > 116차 감사 — 버전 롤오버 규칙(패치 50 이상 시 마이너 올림) 도입 및 `docs_sync.py --check` 버전 5곳 대조 버그 수정. 모드 DLL 동작 변경 없음(버전 표기만 `2.11.66` → `2.12.0`). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit, `bodycheck`, `sigcheck`). 상세는 [REVIEW_2026-12-16.md](docs/03-development/REVIEW_2026-12-16.md) 116장.
