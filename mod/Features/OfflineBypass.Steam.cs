@@ -171,10 +171,18 @@ public static partial class OfflineBypass
     [HarmonyPatch(typeof(FSForSteam), nameof(FSForSteam.InitializeSteamWorks))]
     public static class FSForSteam_InitializeSteamWorks_Patch
     {
+        private static bool _warned;
         public static bool Prefix(FSForSteam? __instance)
         {
-            if (!Core.BlockServerUpload || IsSteamValid()) return true;
-            if (__instance != null) __instance.isInitialized = true;
+            if (IsSteamValid()) return true;
+            try
+            {
+                if (__instance != null) __instance.isInitialized = true;
+            }
+            catch (Exception ex)
+            {
+                Core.WarnOnce(ref _warned, "[OfflineBypass] FSForSteam 초기화 플래그 설정 실패", ex);
+            }
             Core.DebugLog("[OfflineBypass] Steam 미실행 — FSForSteam.InitializeSteamWorks 건너뜀");
             return false;
         }
@@ -184,10 +192,23 @@ public static partial class OfflineBypass
     [HarmonyPatch(typeof(AchievementModule), nameof(AchievementModule.InitializeModule))]
     public static class AchievementModule_InitializeModule_Patch
     {
+        private static bool _flagWarned;
+        private static bool _exWarned;
         public static Exception? Finalizer(AchievementModule? __instance, Exception? __exception)
         {
             if (__exception == null) return null;
-            if (__instance != null) __instance.HasInitialized = true;
+            try
+            {
+                if (__instance != null) __instance.HasInitialized = true;
+            }
+            catch (Exception ex)
+            {
+                Core.WarnOnce(ref _flagWarned, "[OfflineBypass] AchievementModule 완료 플래그 설정 실패", ex);
+            }
+            if (IsSteamValid())
+                Core.WarnOnce(ref _exWarned, "[OfflineBypass] AchievementModule 초기화 예외 삼킴", __exception);
+            else
+                Core.DebugLog($"[OfflineBypass] Steam 미실행 — AchievementModule 초기화 예외 삼킴: {__exception.GetType().Name}");
             return null;
         }
     }
