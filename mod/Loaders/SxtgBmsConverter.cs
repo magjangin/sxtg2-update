@@ -187,12 +187,13 @@ public static class SxtgBmsConverter
             var span = raw.Trim();
             if (TryParseDataSpan(span, out int ch, out var data, out _))
             {
-                if (ch == 16) usesSxtgOnly = true;
                 if (ChannelMap.ContainsKey(ch))
                 {
                     for (int i = 0; i + 1 < data.Length; i += 2)
                     {
-                        if (data[i] == '0' && (data[i + 1] == '2' || data[i + 1] == '3' || data[i + 1] == '4' || data[i + 1] == '5'))
+                        if (ch == 16 && (data[i] != '0' || data[i + 1] != '0'))
+                            usesSxtgOnly = true;
+                        else if (data[i] == '0' && (data[i + 1] == '2' || data[i + 1] == '3' || data[i + 1] == '4' || data[i + 1] == '5'))
                             usesSxtgOnly = true;
                     }
                 }
