@@ -41,6 +41,20 @@ static class OfflineCandidates
         return sep < 0 ? body : body.Substring(0, sep);
     }
 
+    /// <summary>선언 형식·메서드 이름 부분에만 컴파일러 생성 기호(&lt;)가 있는지. 반환형·인자의 제네릭(&lt;T&gt;)은 제외한다.</summary>
+    internal static bool IsCompilerGenerated(string key)
+    {
+        if (key.StartsWith("T ", StringComparison.Ordinal))
+            return TypeOf(key).Contains('<');
+        if (key.StartsWith("M ", StringComparison.Ordinal))
+        {
+            int sp = key.IndexOf(' ', 2);
+            var member = sp < 0 ? key.AsSpan(2) : key.AsSpan(2, sp - 2);
+            return member.IndexOf('<') >= 0;
+        }
+        return false;
+    }
+
     internal static List<string> Find(IEnumerable<string> oldLines, IEnumerable<string> newLines)
     {
         var old = new HashSet<string>(StringComparer.Ordinal);
@@ -50,7 +64,7 @@ static class OfflineCandidates
         foreach (string l in newLines)
         {
             if (Key(l) is not { } k || old.Contains(k)) continue;
-            if (k.Contains('<')) continue; // 컴파일러 생성 람다·클로저·상태머신
+            if (IsCompilerGenerated(k)) continue; // 컴파일러 생성 람다·클로저·상태머신
             if (!ServerTypeName.IsMatch(TypeOf(k))) continue;
             found.Add(k);
         }
@@ -90,6 +104,8 @@ static class OfflineCandidates
             "M A|SixtarGate.Web.BackEndUserDataService::GetUnlockData inst (2) Void (X, Y) => 0x5",   // 시그니처 바뀜 → 후보
             "F A|SixtarGate.Web.BackEndUserDataService::_cache : X @0x18",                            // 필드는 안 봄
             "M A|Il2CppSteamworks.SteamFriends::GetName static (0) String () => 0x6",                 // 인터롭 접두사는 Steamworks. 아님 → 아님
+            "M A|SixtarGate.Web.BackEndUserDataService::RequestSync inst (1) Task<Boolean> (System.Action<Boolean>) => 0x7", // 제네릭 콜백·반환형 → 후보
+            "M A|SixtarGate.Web.BackEndUserDataService/<>c::<RequestSync>b__2_0 inst (0) Void () => 0x8",                    // 클로저 람다 → 아님
         };
         var found = Find(oldLines, newLines);
         string[] expected =
@@ -97,10 +113,11 @@ static class OfflineCandidates
             "M A|Steamworks.SteamRemoteStorage::FileWriteAsync static (2) Task (String, Byte[])",
             "M A|SixtarGate.Web.BackEndUserDataService::GetEventData inst (1) Void (X)",
             "M A|SixtarGate.Web.BackEndUserDataService::GetUnlockData inst (2) Void (X, Y)",
+            "M A|SixtarGate.Web.BackEndUserDataService::RequestSync inst (1) Task<Boolean> (System.Action<Boolean>)",
             "T A|SixtarGate.Web.BackEndEventService : System.Object",
         };
         bool ok = found.SequenceEqual(expected.OrderBy(s => s, StringComparer.Ordinal));
-        Console.WriteLine(ok ? "[dumpdiff self-test] 통과: 새 서버·Steam 의존 멤버 4개를 고르고 RVA 이동·람다·필드·서버 밖 멤버는 거름"
+        Console.WriteLine(ok ? "[dumpdiff self-test] 통과: 새 서버·Steam 의존 멤버 5개(제네릭 콜백 포함)를 고르고 RVA 이동·람다·필드·서버 밖 멤버는 거름"
                              : "[dumpdiff self-test] 실패: " + string.Join(" | ", found));
         return ok ? 0 : 1;
     }
