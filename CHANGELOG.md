@@ -2,6 +2,16 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.12.2] - 2026-12-16
+
+> 118차 감사 — `TextDecoder`에서 GBK(CP936) BMS 파일이 Shift-JIS 모지바케로 깨지던 버그 수정. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit, `bodycheck`, `sigcheck`), **실기 미확인**. 상세는 [REVIEW_2026-12-16.md](docs/03-development/REVIEW_2026-12-16.md) 118장.
+
+### 수정 (`Loaders/TextDecoder.cs`)
+- `BmsFallback`에서 `0x81..0x9F` 없이 반각 가타카나가 섞인 Shift-JIS 보류 결과(`heldText`)를 뒤이은 `936`/`950` 정상 CJK 한자 결과(`IsMostlyCjk`)로 덮어쓸 수 있도록 보강했습니다. 진짜 일본어 2수준 한자(`鵺`·`冥`·`卑弥呼`)와 반각 가타카나 제목은 그대로 Shift-JIS를 유지합니다.
+
+### 테스트
+- `TextDecoderTests`에 GBK BMS 디코딩·`IsMostlyCjk` 회귀 테스트 5건 추가.
+
 ## [2.12.1] - 2026-12-16
 
 > 117차 감사 — `BlockSave=0` + Steam 미실행 시 `FSForSteam.InitializeSteamWorks` 강제종료 버그 수정 및 `AchievementModule` Finalizer 예외 격리. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit, `bodycheck`, `sigcheck`), **실기 미확인**. 상세는 [REVIEW_2026-12-16.md](docs/03-development/REVIEW_2026-12-16.md) 117장.
