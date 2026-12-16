@@ -161,4 +161,29 @@ public class NativeLambdaScanTests
         };
         Assert.Equal(NativeLambdaScan.Result.OwnerOnly, NativeLambdaScan.Scan(code, 0x18, 0x30, trackRegisters: true));
     }
+
+    [Fact]
+    public void ScanLoose_StopsAtRetOrTailJmp_DoesNotCrossIntoNextFunction()
+    {
+        // NOP 패딩 뒤에 다음 함수가 이어져도 Ret 경계에서 멈춰야 한다(OwnerOnly, Hit 아님).
+        byte[] afterRet =
+        {
+            0x48, 0x8B, 0x41, 0x18, // mov rax, [rcx+0x18]
+            0xC3,                   // ret
+            0x90, 0x90,             // nop padding (0xCC 아님)
+            0x48, 0x8B, 0x48, 0x30, // 다음 함수: mov rcx, [rax+0x30]
+            0xC3,
+        };
+        Assert.Equal(NativeLambdaScan.Result.OwnerOnly, NativeLambdaScan.Scan(afterRet, 0x18, 0x30, trackRegisters: false));
+
+        // 버퍼 밖 tail-call jmp도 경계로 정지
+        byte[] afterTailJmp =
+        {
+            0x48, 0x8B, 0x41, 0x18,
+            0xE9, 0x00, 0x10, 0x00, 0x00,
+            0x48, 0x8B, 0x48, 0x30,
+            0xC3,
+        };
+        Assert.Equal(NativeLambdaScan.Result.OwnerOnly, NativeLambdaScan.Scan(afterTailJmp, 0x18, 0x30, trackRegisters: false));
+    }
 }
