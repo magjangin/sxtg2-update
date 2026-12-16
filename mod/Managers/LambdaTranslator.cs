@@ -341,7 +341,7 @@ public static partial class LambdaTranslator
                     "구별할 필드(accessedOwnerFieldName)나 캡처 필드(requiredClosureMembers)를 지정하세요.");
             }
         }
-        if (degraded && how == How.Single)
+        if (degraded && !How.Unverified(how))
         {
             how = How.UnverifiedSingle;
             _unverifiedCount++;

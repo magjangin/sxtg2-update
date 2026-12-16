@@ -16,7 +16,7 @@ Unity `2022.3.50f1` IL2CPP(x64) 타깃이며, 2026-11-30 기준 실기 검증(`s
   ```powershell
   dotnet build mod/SixtarGateMod.csproj
   ```
-- **단위 테스트 (29개 테스트 파일 666건, 게임 DLL 불필요, `InvariantGlobalization` 실행):**
+- **단위 테스트 (29개 테스트 파일 667건, 게임 DLL 불필요, `InvariantGlobalization` 실행):**
   ```powershell
   dotnet test tests/SixtarGateMod.Tests/SixtarGateMod.Tests.csproj
   ```

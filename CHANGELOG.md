@@ -2,6 +2,17 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.12.6] - 2026-12-16
+
+> 122차 감사 — `LambdaTranslator` 접근자 누락·필터 폴백 미검증 집계 보강 및 `NativeLambdaScan.ScanLoose` `Ret`/`Jmp` 경계 정지. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit, `bodycheck`, `sigcheck`), **실기 미확인**. 상세는 [REVIEW_2026-12-16.md](docs/03-development/REVIEW_2026-12-16.md) 122장.
+
+### 업데이트 내성 (`Managers/LambdaTranslator*.cs`, `Managers/NativeLambdaScan.cs`)
+- 코루틴 상태 필드(`<>1__state`)·클로저 소유자 접근자가 없을 때와 필터 폴백(`degraded`)이 발생했을 때 항상 `How.UnverifiedSingle` 및 `_unverifiedCount`에 반영해 `UpdateGuard`가 정상으로 오판하지 않도록 수정했습니다.
+- `NativeLambdaScan.ScanLoose`가 `Ret`/`Jmp` 경계(전방 분기 대상 밖)에서 멈추도록 보강해 leaf 람다 스캔이 다음 함수로 넘어가는 거짓 일치를 방지했습니다.
+
+### 테스트
+- `NativeLambdaScanTests` 1건 추가(`ScanLoose_StopsAtRetOrTailJmp_DoesNotCrossIntoNextFunction`).
+
 ## [2.12.5] - 2026-12-16
 
 > 121차 감사 — 업데이트 점검 도구(`tools/version_diff/OfflineCandidates.cs`)가 제네릭 콜백·반환형(`Action<T>`·`Task<T>`)을 가진 새 서버·Steam 메서드를 모두 버리던 버그 수정. 모드 DLL 동작 변경 없음. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit, `dumpdiff --self-test`, `bodycheck`, `sigcheck`). 상세는 [REVIEW_2026-12-16.md](docs/03-development/REVIEW_2026-12-16.md) 121장.
