@@ -123,8 +123,11 @@ public static class PauseWatch
     {
         public static void Prefix()
         {
-            if (!ModConfig.DebugLog) return;
-            try { Core.DebugLog($"[Pause] 일시정지 메뉴 열림 ({When()})"); }
+            try
+            {
+                if (!ModConfig.DebugLog) return;
+                Core.DebugLog($"[Pause] 일시정지 메뉴 열림 ({When()})");
+            }
             catch (Exception ex) { Core.DebugLog($"[Pause] 메뉴 열림 로그 실패: {ex.Message}"); }
         }
     }
@@ -134,9 +137,9 @@ public static class PauseWatch
     {
         public static void Prefix(StartrailPatternPlayer __instance, bool focus)
         {
-            if (!ModConfig.DebugLog) return;
             try
             {
+                if (!ModConfig.DebugLog) return;
                 // 씬에 플레이어 컴포넌트가 여러 개(실기 4개) 있어 같은 변화가 여러 번 온다: 실제 재생 중인 플레이어
                 // (_args가 있는 것)만 남긴다.
                 if (__instance == null || __instance._args == null) return;

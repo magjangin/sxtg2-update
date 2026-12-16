@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Text;
 using SixtarGateMod.Loaders;
 using SixtarGateMod.Managers;
@@ -78,15 +79,72 @@ public class ParserFuzzTests
     }
 
     [Fact]
+    public void TextDecoder_NeverThrowsOnArbitraryBytesAndBoms()
+    {
+        byte[][] boms =
+        {
+            Array.Empty<byte>(),
+            new byte[] { 0xEF, 0xBB, 0xBF },
+            new byte[] { 0xFF, 0xFE },
+            new byte[] { 0xFE, 0xFF },
+            new byte[] { 0xFF, 0xFE, 0x00, 0x00 },
+            new byte[] { 0x00, 0x00, 0xFE, 0xFF },
+        };
+        var r = new Random(20261216);
+        var failures = new List<string>();
+        for (int i = 0; i < 1500; i++)
+        {
+            byte[] bom = boms[i % boms.Length];
+            int len = r.Next(0, 64);
+            byte[] bytes = new byte[bom.Length + len];
+            bom.CopyTo(bytes, 0);
+            for (int k = 0; k < len; k++)
+                bytes[bom.Length + k] = r.Next(3) == 0 ? (byte)r.Next(0x80, 0x100) : (byte)r.Next(0x20, 0x100);
+            NoThrow(failures, "TextDecoder.BmsFallback", Convert.ToHexString(bytes), () => TextDecoder.Decode(bytes, TextDecoder.BmsFallback, out _));
+            NoThrow(failures, "TextDecoder.InfoFallback", Convert.ToHexString(bytes), () => TextDecoder.Decode(bytes, TextDecoder.InfoFallback, out _));
+        }
+        Assert.True(failures.Count == 0, string.Join("\n", failures));
+    }
+
+    private static byte[] MakeMinimalPng(int w, int h, byte bitDepth, byte colorType, byte[] rawScanlines, byte[]? plte = null, byte[]? trns = null)
+    {
+        using var ms = new MemoryStream();
+        ms.Write(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 });
+        void Chunk(string type, byte[] data)
+        {
+            ms.Write(new[] { (byte)(data.Length >> 24), (byte)(data.Length >> 16), (byte)(data.Length >> 8), (byte)data.Length });
+            ms.Write(Encoding.ASCII.GetBytes(type));
+            ms.Write(data);
+            ms.Write(new byte[4]); // PngDecoder는 CRC를 검증하지 않음
+        }
+        Chunk("IHDR", new byte[] { (byte)(w >> 24), (byte)(w >> 16), (byte)(w >> 8), (byte)w, (byte)(h >> 24), (byte)(h >> 16), (byte)(h >> 8), (byte)h, bitDepth, colorType, 0, 0, 0 });
+        if (plte != null) Chunk("PLTE", plte);
+        if (trns != null) Chunk("tRNS", trns);
+        using (var zms = new MemoryStream())
+        {
+            using (var z = new ZLibStream(zms, CompressionLevel.Fastest, leaveOpen: true)) z.Write(rawScanlines);
+            Chunk("IDAT", zms.ToArray());
+        }
+        Chunk("IEND", Array.Empty<byte>());
+        return ms.ToArray();
+    }
+
+    [Fact]
     public void PngDecoder_NeverThrowsOnCorruptedFile()
     {
-        // 2×2 RGBA PNG의 바이트를 바꾸거나 잘라 넣는다(CRC가 깨져도 해석은 끝까지 가는지).
-        byte[] png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFklEQVR4AWP4z8DwHwqZGRgY/jMwMAAvWAX7x8dkpgAAAABJRU5ErkJggg==");
+        // 8-bit RGBA, 1-bit grayscale, 4-bit palette+tRNS, 16-bit RGBA 4종 PNG의 바이트를 변형·절단해 전 경로를 퍼징한다.
+        byte[][] pngSeeds =
+        {
+            Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFklEQVR4AWP4z8DwHwqZGRgY/jMwMAAvWAX7x8dkpgAAAABJRU5ErkJggg=="),
+            MakeMinimalPng(4, 2, 1, 0, new byte[] { 0, 0xA0, 0, 0x50 }),
+            MakeMinimalPng(2, 2, 4, 3, new byte[] { 0, 0x01, 0, 0x10 }, plte: new byte[] { 255, 0, 0, 0, 255, 0 }, trns: new byte[] { 128, 255 }),
+            MakeMinimalPng(2, 2, 16, 6, new byte[2 * (1 + 2 * 8)]),
+        };
         var r = new Random(20261214);
         var failures = new List<string>();
         for (int i = 0; i < 5000; i++)
         {
-            var b = (byte[])png.Clone();
+            var b = (byte[])pngSeeds[i % pngSeeds.Length].Clone();
             int n = r.Next(1, 6);
             for (int k = 0; k < n; k++) b[r.Next(b.Length)] = (byte)r.Next(256);
             if (r.Next(10) == 0) Array.Resize(ref b, r.Next(b.Length));
