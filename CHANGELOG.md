@@ -2,6 +2,14 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.12.5] - 2026-12-16
+
+> 121차 감사 — 업데이트 점검 도구(`tools/version_diff/OfflineCandidates.cs`)가 제네릭 콜백·반환형(`Action<T>`·`Task<T>`)을 가진 새 서버·Steam 메서드를 모두 버리던 버그 수정. 모드 DLL 동작 변경 없음. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit, `dumpdiff --self-test`, `bodycheck`, `sigcheck`). 상세는 [REVIEW_2026-12-16.md](docs/03-development/REVIEW_2026-12-16.md) 121장.
+
+### 도구 (`tools/version_diff/OfflineCandidates.cs`)
+- 컴파일러 생성 람다·클로저 필터가 줄 전체의 `<`를 보던 것을 선언 형식·메서드 이름 구간만 보도록 수정해, `Action<...>`·`Task<...>` 시그니처의 새 `BackEnd*`/Steam 메서드를 놓치지 않게 했습니다.
+- `dumpdiff --self-test`에 제네릭 콜백·클로저 람다 회귀 검증 케이스를 추가했습니다.
+
 ## [2.12.4] - 2026-12-16
 
 > 120차 감사 — `SxtgBmsConverter.IsSxtgFormat` 빈 `#mmm16:00` 오판 수정 및 `BmsParser` 고립 끝 마커·미지원 채널 `50`/`57` 제외. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit, `bodycheck`, `sigcheck`), **실기 미확인**. 상세는 [REVIEW_2026-12-16.md](docs/03-development/REVIEW_2026-12-16.md) 120장.
