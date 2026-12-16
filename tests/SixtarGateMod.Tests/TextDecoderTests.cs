@@ -262,11 +262,36 @@ public class TextDecoderTests
     }
 
     [Fact]
+    public void Decode_GbkBms_IsNotMisreadAsShiftJisMojibake()
+    {
+        // Shift-JIS(932)로도 오류 없이 풀려 heldText로 보류되는 GBK 바이트가 936에서 정상 CJK로 채택되는지 확인
+        const string sample = "#TITLE 测试\n#00111:01";
+        byte[] gbk = Encoding.GetEncoding(936).GetBytes(sample);
+        Assert.Equal(sample, TextDecoder.Decode(gbk, TextDecoder.BmsFallback, out string enc));
+        Assert.NotEqual("shift_jis", enc);
+
+        const string sample2 = "#TITLE 中文标题\n#ARTIST 作曲\n";
+        byte[] gbk2 = Encoding.GetEncoding(936).GetBytes(sample2);
+        Assert.Equal(sample2, TextDecoder.Decode(gbk2, new[] { 932, 936 }, out string enc2));
+        Assert.NotEqual("shift_jis", enc2);
+    }
+
+    [Theory]
+    [InlineData("#TITLE 测试", true)]
+    [InlineData("中文标题", true)]
+    [InlineData("봄날", false)]
+    [InlineData("ascii only", false)]
+    public void IsMostlyCjk_Classifies(string text, bool expected)
+        => Assert.Equal(expected, TextDecoder.IsMostlyCjk(text));
+
+    [Fact]
     public void Decode_NullInputs_HandleGracefully()
     {
         Assert.Equal("", TextDecoder.Decode(null!, null!, out string enc));
         Assert.Equal("utf-8", enc);
         Assert.False(TextDecoder.IsHalfWidthKanaOnly(null!));
         Assert.False(TextDecoder.IsMostlyHangul(null!));
+        Assert.False(TextDecoder.HasHalfWidthKana(null!));
+        Assert.False(TextDecoder.IsMostlyCjk(null!));
     }
 }
