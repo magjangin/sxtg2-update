@@ -303,4 +303,11 @@ public class SxtgBmsConverterTests
         Assert.Equal(4, count);
         Assert.Contains("#00111:" + "01" + new string('0', 3072 * 2 - 2), converted);
     }
+
+    [Fact]
+    public void IsSxtgFormat_IgnoresEmptyChannel16Lines()
+    {
+        Assert.False(SxtgBmsConverter.IsSxtgFormat("#BPM 120\n#00111:01\n#00116:0000\n#00216:\n"));
+        Assert.True(SxtgBmsConverter.IsSxtgFormat("#BPM 120\n#00111:01\n#00116:0001\n"));
+    }
 }

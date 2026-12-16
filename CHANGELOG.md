@@ -2,6 +2,17 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.12.4] - 2026-12-16
+
+> 120차 감사 — `SxtgBmsConverter.IsSxtgFormat` 빈 `#mmm16:00` 오판 수정 및 `BmsParser` 고립 끝 마커·미지원 채널 `50`/`57` 제외. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit, `bodycheck`, `sigcheck`), **실기 미확인**. 상세는 [REVIEW_2026-12-16.md](docs/03-development/REVIEW_2026-12-16.md) 120장.
+
+### 수정 (`Loaders/SxtgBmsConverter.cs`, `Loaders/BmsParser.cs`)
+- `SxtgBmsConverter.IsSxtgFormat`이 `00`만 있는 빈 `#mmm16:` 줄을 sxtg2 차트로 오판하지 않도록 수정했습니다.
+- `BmsParser`가 짝 없는 끝 마커(`03`/`05`)만 있는 차트를 `HasNotes=true`로 보고하던 문제와 게임 미지원 채널 `50`/`57`을 네이티브 노트로 집계하던 문제를 수정했습니다.
+
+### 테스트
+- `SxtgBmsConverterTests`·`BmsParserTests` 각 1건 추가.
+
 ## [2.12.3] - 2026-12-16
 
 > 119차 감사 — `GameBmsNormalizer` 5x 롱노트 슬롯 충돌 시 패리티 뒤집힘 수정 및 `5e-7` 미만 극소 BPM `0.1` 하한 클램프. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit, `bodycheck`, `sigcheck`), **실기 미확인**. 상세는 [REVIEW_2026-12-16.md](docs/03-development/REVIEW_2026-12-16.md) 119장.
