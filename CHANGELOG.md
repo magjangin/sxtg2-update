@@ -2,6 +2,17 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.12.0] - 2026-12-16
+
+> 116차 감사 — 버전 롤오버 규칙(패치 50 이상 시 마이너 올림) 도입 및 `docs_sync.py --check` 버전 5곳 대조 버그 수정. 모드 DLL 동작 변경 없음(버전 표기만 `2.11.66` → `2.12.0`). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit, `bodycheck`, `sigcheck`). 상세는 [REVIEW_2026-12-16.md](docs/03-development/REVIEW_2026-12-16.md) 116장.
+
+### 도구 (`tools/docs_sync.py`, `tools/release.ps1`)
+- `docs_sync.py --check`가 `--bump` 없이 실행될 때 버전 5곳(`Core.cs`·`PROJECT_OVERVIEW.md`·`docs/README.md`·`CURRENT_STATUS.md`·`CODE_STRUCTURE.md`)을 `csproj`와 대조하지 않던 버그를 수정했습니다.
+- 패치 번호가 50 이상이면 마이너 버전을 올리는 규칙(`--next` 자동 계산, `--bump` 시 패치 50 이상 거부)과 `release.ps1` 경고를 추가했습니다.
+
+### 문서
+- `docs/handover/build-release-ops.md`에 버전 롤오버 규칙과 `--next` 안내를 추가하고, `docs/03-development/REVIEW_2026-12-16.md`를 생성·색인했습니다.
+
 ## [2.11.66] - 2026-12-14
 
 > 115차 감사 — 101~115차(v2.11.52~v2.11.66) 총괄. 모드 DLL 동작 변경 없음. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 657건, `bodycheck`, `sigcheck`). 상세는 [REVIEW_2026-12-14.md](docs/03-development/REVIEW_2026-12-14.md) 115장.
