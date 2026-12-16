@@ -92,7 +92,7 @@ public static class Overlay
             if (!_ready || --_recheckCountdown <= 0)
             {
                 _recheckCountdown = RecheckFrames;
-                if (_root == null) Create(); // DontDestroyOnLoad라 보통 살아 있음: 누가 파괴했으면 다시 만든다
+                if (_root == null || _rootRect == null) Create(); // DontDestroyOnLoad라 보통 살아 있음: 누가 파괴했으면 다시 만든다
                 else if (_font == null)
                 {
                     _font = ResolveFont();
@@ -101,7 +101,7 @@ public static class Overlay
                 }
                 _ready = true;
                 float scale = _rootRect!.localScale.x;
-                if (scale <= 0f) scale = 1f;
+                if (!float.IsFinite(scale) || scale <= 0f) scale = 1f;
                 float w = Screen.width, h = Screen.height;
                 if (scale != _scale || h != _screenH || w != ScreenWidth) { _scale = scale; _screenH = h; ScreenWidth = w; _layout++; }
             }
@@ -258,26 +258,46 @@ public static class Overlay
         Images.Clear();
         Texts.Clear();
         Drawn.Clear();
-        _root = new GameObject("SixtarGateModOverlay");
-        UnityEngine.Object.DontDestroyOnLoad(_root);
-        _root.hideFlags = HideFlags.DontUnloadUnusedAsset;
-        var canvas = _root.AddComponent<Canvas>();
-        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-        canvas.sortingOrder = 32000;
-        _rootRect = _root.GetComponent<RectTransform>();
-
-        if (_whiteSprite == null)
+        _root = null;
+        _rootRect = null;
+        GameObject? root = null;
+        try
         {
-            var tex = new Texture2D(1, 1);
-            tex.SetPixel(0, 0, White);
-            tex.Apply();
-            tex.hideFlags = HideFlags.DontUnloadUnusedAsset;
-            _whiteSprite = MakeSprite(tex);
-            if (_whiteSprite == null) UnityEngine.Object.Destroy(tex);
-        }
+            root = new GameObject("SixtarGateModOverlay");
+            UnityEngine.Object.DontDestroyOnLoad(root);
+            root.hideFlags = HideFlags.DontUnloadUnusedAsset;
+            var canvas = root.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = 32000;
+            var rootRect = root.GetComponent<RectTransform>() ?? root.AddComponent<RectTransform>();
 
-        _font = ResolveFont();
-        Melon<Core>.Logger.Msg($"[Overlay] 오버레이 캔버스 생성 (폰트: {(_font != null ? _font.name : "없음")})");
+            if (_whiteSprite == null)
+            {
+                Texture2D? tex = null;
+                try
+                {
+                    tex = new Texture2D(1, 1);
+                    tex.SetPixel(0, 0, White);
+                    tex.Apply();
+                    tex.hideFlags = HideFlags.DontUnloadUnusedAsset;
+                    _whiteSprite = MakeSprite(tex);
+                }
+                finally
+                {
+                    if (_whiteSprite == null && tex != null) UnityEngine.Object.Destroy(tex);
+                }
+            }
+
+            _font = ResolveFont();
+            _root = root;
+            _rootRect = rootRect;
+            Melon<Core>.Logger.Msg($"[Overlay] 오버레이 캔버스 생성 (폰트: {(_font != null ? _font.name : "없음")})");
+        }
+        catch
+        {
+            if (root != null) UnityEngine.Object.Destroy(root);
+            throw;
+        }
     }
 
     private static GameObject NewChild(string name)
