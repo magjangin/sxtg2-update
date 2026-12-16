@@ -59,6 +59,11 @@ public static partial class LambdaTranslator
                 BindState(nested, out getState, out setState);
                 _resolvedMethods[key] = moveNext;
                 _fastHits++;
+                if (getState == null || setState == null)
+                {
+                    if (!How.Unverified(cached.How)) _unverifiedCount++;
+                    LogWarning($"{LOG_PREFIX} '{key}' {nested.Name}에 상태 필드(<>1__state)가 없음 → 패치는 붙지만 아무것도 안 함");
+                }
                 WarnIfUnverified(key, cached);
                 return moveNext;
             }
@@ -95,7 +100,11 @@ public static partial class LambdaTranslator
         var chosen = matches[0];
         BindState(chosen.Type, out getState, out setState);
         if (getState == null || setState == null)
+        {
+            if (!How.Unverified(how)) _unverifiedCount++;
+            how = How.UnverifiedSingle;
             LogWarning($"{LOG_PREFIX} '{key}' {chosen.Type.Name}에 상태 필드(<>1__state)가 없음 → 패치는 붙지만 아무것도 안 함");
+        }
         _resolvedMethods[key] = chosen.MoveNext;
         RecordTranslation(key, outerType, outerType, chosen.MoveNext, -1, how, matches.Count);
         return chosen.MoveNext;

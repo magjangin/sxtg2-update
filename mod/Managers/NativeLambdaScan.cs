@@ -141,12 +141,17 @@ public static class NativeLambdaScan
     private static Result ScanLoose(ReadOnlySpan<byte> code, int ownerPtrOffset, int targetFieldOffset)
     {
         bool sawOwner = ownerPtrOffset <= 0;
+        int maxBranchTarget = 0;
         for (int i = 0; i + 3 < code.Length;)
         {
             byte b = code[i];
             if (b == 0xCC) break;
 
-            int step = X64Decoder.TryDecode(code, i, out var ins) && ins.Length > 0 ? ins.Length : 1;
+            bool decoded = X64Decoder.TryDecode(code, i, out var ins) && ins.Length > 0;
+            int step = decoded ? ins.Length : 1;
+            if (decoded && TryGetForwardBranchTarget(code, i, i + step, out int target) && target < code.Length && target > maxBranchTarget)
+                maxBranchTarget = target;
+
             if ((b & 0xF8) == 0x48 && code[i + 1] == 0x8B)
             {
                 byte modRm = code[i + 2];
@@ -161,6 +166,9 @@ public static class NativeLambdaScan
                     }
                 }
             }
+
+            if (decoded && (ins.Kind == X64Decoder.Kind.Ret || ins.Kind == X64Decoder.Kind.Jmp) && i + step > maxBranchTarget)
+                break;
             i += step;
         }
         return sawOwner ? Result.OwnerOnly : Result.Inconclusive;
