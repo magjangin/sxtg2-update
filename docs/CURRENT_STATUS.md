@@ -1,4 +1,4 @@
-# 현재 상태 (2026-12-16, v2.12.18)
+# 현재 상태 (2026-12-16, v2.12.19)
 
 게임 Steam Build `26945073`(`Release 1 (1028)`, v2.4.3 커스텀 곡 플레이~결과 화면 실기 검증), MelonLoader 0.7.3, 정적 패치 클래스 137개 + 동적 훅 2개 = 139개(`[Harmony] 패치 137개 모두 적용 완료`). v2.4.4 이후 변경분(현재 버전까지)은 오프라인 검증 완료(실기 미확인). 시작 로그의 `[UpdateGuard] 게임 빌드 … (실기 검증된 빌드)`로 빌드 확인.
 
@@ -135,6 +135,7 @@
 91. 출석 진단 오경보 수정·v2.11.50 (2026-12-12, [상세](03-development/REVIEW_2026-12-12.md) 후속 장): `BlockSave=1`이면 출석표가 null이라 게임이 state 2에서 정상 종료하는데, 이를 "게임 업데이트 의심" 경고로 매번 찍던 것을 일반 메시지로 구분(`Features/AttendancePopup.cs`). 게임 빌드 변화 없음.
 92. 100차·차트 정리 단계·v2.11.51 (2026-12-13, [상세](03-development/REVIEW_2026-12-12.md) 100장): **버그** 게임은 줄을 다듬지 않고 읽는데 정리 단계는 빈칸을 뗀 값으로 검사해, 끝 빈칸·메모·들여쓰기가 있는 차트를 그대로 넘기던 것(유령 노트·박자 밀림·노트 사라짐), 값 없는 `#BPM` 줄이 앞에 있으면 1노트가 되던 것, 먼 변속에서 게임의 32비트 계산이 넘치던 것. **테스트** +13(xUnit **628건**). **검증:** Release 빌드, xUnit 628건, `bodycheck`, `sigcheck`, 실제 BMS 1,008개 전후 동일 (**실기 미확인**).
 93. 101~115차·15회 연속 감사·v2.11.52~v2.11.66 (2026-12-14, [상세](03-development/REVIEW_2026-12-14.md) 101~115장): 진단(다른 모드 패치 겹침 `[Harmony/Owners]`, 부팅 `[Boot] 실행 환경` 한 줄), 배포(`release.ps1`의 게임 `Mods\` 버전 확인·`-Deploy`), 견고성(파서 퍼즈 회귀 테스트, 텍스트 파일 32MB 상한), 데이터 보호(오프라인 세이브 덮어쓰기·삭제 직전 날짜별 백업 7일), 사용성(`config.txt` 오타 키 경고), 업데이트 점검 스크립트 `StateFlags` 판정, 문서 위생 검사 3종(고아 문서·설정 키·로그 접두어). xUnit 633 → 657건. 모드 동작 변경은 **실기 미확인**. 게임 빌드 변화 없음(`26945073`).
+94. 116~135차·20회 연속 감사·v2.12.0~v2.12.19 (2026-12-16, [상세](03-development/REVIEW_2026-12-16.md) 116~135장): 버전 롤오버 규칙(`patch >= 50` 마이너 올림·`docs_sync --next`·`--check` 버전 5곳 대조 수정), 오프라인(`FSForSteam` `BlockSave=0` 강제종료 수정·`OfflineBypass*` 14개 훅 격리), 로더(`TextDecoder` GBK 모지바케 수정·`GameBmsNormalizer` 5x 토글 패리티/극소 BPM 클램프·`SxtgBmsConverter` 빈 16번 줄 오판·`BmsParser` 고립 마커/50·57 제외), 업데이트 내성(`OfflineCandidates` 제네릭 시그니처·`LambdaTranslator` 미검증 집계·`ScanLoose` 경계·`IcfScanner` 빈 캐시/음수 RVA·`PatchResilience` 예외/폴백), 안정성·성능(`Overlay` 부분 초기화 누수·`KeyViewer` 파괴 `MonoBehaviour`·`CustomNoteSkin`/`NoteEffects`/`Core`/`CustomMusicSelect` 격리·`JudgmentBar` 12회 IL2CPP 호출 제거·`MediaOverrideManager` 값 키/GPU 회수·`HwaStamp`/`ModConfig`/`UpdateGuard` I/O 내성·`PngDecoder`/`OfflineSaveStore` 할당 제거), 도구·CI·문서(`lambdascan`·`sigcheck`·CI PS 구문 검사·전 파일 `void` 훅 위생 검사·퍼즈 확장·handover 색인·`git gc`·`dead-ends`). xUnit 657 → **669건**. 모드 동작 변경은 **실기 미확인**. 게임 빌드 변화 없음(`26945073`).
 
 ## 알려진 한계
 
