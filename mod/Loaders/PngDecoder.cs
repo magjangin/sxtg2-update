@@ -113,7 +113,6 @@ public static class PngDecoder
         long pixLenLong = (long)w * h * 4;
         if (strideLong + 1 > int.MaxValue || pixLenLong > int.MaxValue) return false;
         int stride = (int)strideLong;
-        var rowBuf = new byte[stride + 1];
         var cur = new byte[stride];
         var prev = new byte[stride];
 
@@ -136,10 +135,9 @@ public static class PngDecoder
             using var z = new ZLibStream(idatStream, CompressionMode.Decompress);
             for (int y = 0; y < h; y++)
             {
-                if (!ReadExact(z, rowBuf)) return false;
-                int filter = rowBuf[0];
+                int filter = z.ReadByte();
                 if ((uint)filter > 4u) return false;
-                Buffer.BlockCopy(rowBuf, 1, cur, 0, stride);
+                if (!ReadExact(z, cur)) return false;
                 switch (filter)
                 {
                     case 0:

@@ -180,16 +180,25 @@ internal static class OfflineSaveStore
         {
             using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             if (fs.Length != data.Length) return false;
-            var buffer = new byte[Math.Min(Math.Max(data.Length, 1), 64 * 1024)];
-            int offset = 0;
-            while (offset < data.Length)
+            if (data.Length == 0) return true;
+            int chunk = Math.Min(data.Length, 64 * 1024);
+            byte[] buffer = System.Buffers.ArrayPool<byte>.Shared.Rent(chunk);
+            try
             {
-                int n = fs.Read(buffer, 0, Math.Min(buffer.Length, data.Length - offset));
-                if (n <= 0) return false;
-                if (!buffer.AsSpan(0, n).SequenceEqual(data.AsSpan(offset, n))) return false;
-                offset += n;
+                int offset = 0;
+                while (offset < data.Length)
+                {
+                    int n = fs.Read(buffer, 0, Math.Min(chunk, data.Length - offset));
+                    if (n <= 0) return false;
+                    if (!buffer.AsSpan(0, n).SequenceEqual(data.AsSpan(offset, n))) return false;
+                    offset += n;
+                }
+                return true;
             }
-            return true;
+            finally
+            {
+                System.Buffers.ArrayPool<byte>.Shared.Return(buffer);
+            }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
