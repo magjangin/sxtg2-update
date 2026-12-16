@@ -73,3 +73,16 @@ jobs:
             ${{ runner.os }}-nuget-
       - name: Run pure module unit tests (Windows)
         run: dotnet test tests/SixtarGateMod.Tests/SixtarGateMod.Tests.csproj --configuration Release
+      - name: Check PowerShell scripts syntax
+        shell: powershell
+        run: |
+          $errors = 0
+          Get-ChildItem -Path tools -Recurse -Filter '*.ps1' -File | ForEach-Object {
+            $parseErrors = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile($_.FullName, [ref]$null, [ref]$parseErrors)
+            if ($parseErrors -and $parseErrors.Count -gt 0) {
+              Write-Error "$($_.FullName): $($parseErrors -join '; ')"
+              $errors += $parseErrors.Count
+            }
+          }
+          if ($errors -gt 0) { exit 1 }
