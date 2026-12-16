@@ -202,8 +202,9 @@ foreach (var t in types.OrderBy(t => t.FullName, StringComparer.Ordinal))
 }
 
 // NoteEffects 동적 패치(실행 중 부착/해제)도 동일하게 시그니처·IL 토큰을 검증한다.
-var ac = asm.GetReferencedAssemblies().Select(an => Assembly.Load(an))
-    .FirstOrDefault(a => string.Equals(a.GetName().Name, "Assembly-CSharp", StringComparison.Ordinal));
+var acName = asm.GetReferencedAssemblies()
+    .FirstOrDefault(an => string.Equals(an.Name, "Assembly-CSharp", StringComparison.Ordinal));
+var ac = acName != null ? Assembly.Load(acName) : null;
 var noteObjType = ac?.GetType("Il2CppSixtarGate.Play.NoteObject");
 foreach (var (nestedName, propName) in new[]
 {
