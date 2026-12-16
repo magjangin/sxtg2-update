@@ -2,6 +2,14 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.12.14] - 2026-12-16
+
+> 130차 감사 — `PngDecoder` 스캔라인 `rowBuf` 할당·`BlockCopy` 제거 및 `OfflineSaveStore.HasSameContent` `ArrayPool<byte>.Shared` 적용. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit, `bodycheck`, `sigcheck`), **실기 미확인**. 상세는 [REVIEW_2026-12-16.md](docs/03-development/REVIEW_2026-12-16.md) 130장.
+
+### 성능 (`Loaders/PngDecoder.cs`, `Managers/OfflineSaveStore.cs`)
+- `PngDecoder.TryDecode`가 필터 1바이트를 먼저 읽고 `cur`에 직접 디코딩하도록 바꿔 별도 `rowBuf` 할당과 매 행 `Buffer.BlockCopy`를 제거했습니다.
+- `OfflineSaveStore.HasSameContent`가 `ArrayPool<byte>.Shared`에서 버퍼를 대여·반납하도록 바꿔 `FileWrite` 호출마다 발생하던 메인 스레드 힙 할당을 제거했습니다.
+
 ## [2.12.13] - 2026-12-16
 
 > 129차 감사 — `HwaStamp`/`CustomTrackManager` 일시 잠금 시 캐시 조기 삭제 수정, `ModConfig` 마이그레이션 공유·원자적 백업, `UpdateGuard.ReadHead` 일시 잠금 재시도. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit, `bodycheck`, `sigcheck`), **실기 미확인**. 상세는 [REVIEW_2026-12-16.md](docs/03-development/REVIEW_2026-12-16.md) 129장.
