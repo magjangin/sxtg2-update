@@ -226,6 +226,20 @@ public static class NoteEffects
             _headPatchActive = TryAttachNotePatch(harmony, head, typeof(NoteObject_SetHeadPosition_Patch), nameof(NoteObject_SetHeadPosition_Patch.Prefix), "HeadPosition");
         if (attachLength)
             _lengthPatchActive = TryAttachNotePatch(harmony, length, typeof(NoteObject_SetNoteLength_Patch), nameof(NoteObject_SetNoteLength_Patch.Prefix), "NoteLength");
+
+        // 속도 카오스는 Head·Length 쌍방이 모두 붙어야 안전하다: 한쪽 부착이 실패하면 불필요한 나머지 훅도 즉시 해제한다.
+        if (needLength && _lengthPatchActive && !_headPatchActive)
+        {
+            try { if (length != null) harmony.Unpatch(length, HarmonyPatchType.Prefix, harmony.Id); }
+            catch (Exception ex) { Core.DebugLog($"[NoteEffects] 부분 부착 NoteLength 훅 해제 실패(무시): {ex.Message}"); }
+            finally { _lengthPatchActive = false; }
+        }
+        else if (needHead && needLength && _headPatchActive && !_lengthPatchActive && !ModConfig.AnyLaneCover)
+        {
+            try { if (head != null) harmony.Unpatch(head, HarmonyPatchType.Prefix, harmony.Id); }
+            catch (Exception ex) { Core.DebugLog($"[NoteEffects] 부분 부착 HeadPosition 훅 해제 실패(무시): {ex.Message}"); }
+            finally { _headPatchActive = false; }
+        }
         Core.DebugLog($"[NoteEffects] NoteObject 위치 훅 상태: Head={_headPatchActive}, Length={_lengthPatchActive}");
     }
 
@@ -289,7 +303,8 @@ public static class NoteEffects
         {
             try
             {
-                if (PlayAssist.IsPlaying && __instance is not null && ModConfig.NoteSpeedChaos) value *= Factor(__instance, __instance.Pointer);
+                if (PlayAssist.IsPlaying && __instance is not null && ModConfig.NoteSpeedChaos && _headPatchActive)
+                    value *= Factor(__instance, __instance.Pointer);
             }
             catch (Exception ex) { Core.WarnOnce(ref _hookErrorLogged, "[NoteEffects] 노트 효과 훅 실패(게임 노트 그리기대로)", ex); }
         }
