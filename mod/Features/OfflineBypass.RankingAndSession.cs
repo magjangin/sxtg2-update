@@ -51,23 +51,28 @@ public static partial class OfflineBypass
     [HarmonyPatch(typeof(BackEndRankingService), nameof(BackEndRankingService.GetRankingList))]
     public static class BackEndRankingService_GetRankingList_Patch
     {
+        private static bool _warned;
         public static bool Prefix(
             TravelRankingKey key,
             TravelRankingListKind kind,
             Il2CppSystem.Action<TravelRankingQueryResult> callback)
         {
             if (!Core.BlockServerUpload) return true;
-            var empty = new Il2CppSystem.Collections.Generic.List<IRankingService.IRankingData>();
-            var queryResult = new TravelRankingQueryResult(
-                key,
-                kind,
-                TravelRankingQueryStatus.Success,
-                empty,
-                0,
-                true,
-                true,
-                "offline");
-            callback?.Invoke(queryResult);
+            try
+            {
+                var empty = new Il2CppSystem.Collections.Generic.List<IRankingService.IRankingData>();
+                var queryResult = new TravelRankingQueryResult(
+                    key,
+                    kind,
+                    TravelRankingQueryStatus.Success,
+                    empty,
+                    0,
+                    true,
+                    true,
+                    "offline");
+                callback?.Invoke(queryResult);
+            }
+            catch (Exception ex) { Core.WarnOnce(ref _warned, "[OfflineBypass] GetRankingList 우회 실패", ex); }
             return false;
         }
     }
@@ -97,12 +102,17 @@ public static partial class OfflineBypass
     [CriticalPatch("리뉴얼 Travel 점수 BACKND 서버 업로드 차단")]
     public static class BackEndRankingService_SubmitTravelHighScore_Patch
     {
+        private static bool _warned;
         public static bool Prefix(TravelRankingCandidate candidate, Il2CppSystem.Action<TravelRankingSubmitResult> callback)
         {
             if (!Core.BlockServerUpload) return true;
-            Core.DebugLog("[OfflineBypass] Travel 최고 점수 제출(SubmitTravelHighScore) 차단 -> 로컬 성공 처리");
-            int score = candidate != null ? candidate.Score : 0;
-            callback?.Invoke(new TravelRankingSubmitResult(TravelRankingSubmitStatus.Confirmed, score, "offline"));
+            try
+            {
+                Core.DebugLog("[OfflineBypass] Travel 최고 점수 제출(SubmitTravelHighScore) 차단 -> 로컬 성공 처리");
+                int score = candidate != null ? candidate.Score : 0;
+                callback?.Invoke(new TravelRankingSubmitResult(TravelRankingSubmitStatus.Confirmed, score, "offline"));
+            }
+            catch (Exception ex) { Core.WarnOnce(ref _warned, "[OfflineBypass] SubmitTravelHighScore 우회 실패", ex); }
             return false;
         }
     }
@@ -124,15 +134,20 @@ public static partial class OfflineBypass
     [HarmonyPatch(typeof(BackEndRankingService), nameof(BackEndRankingService.GetUserLicenseLevel))]
     public static class BackEndRankingService_GetUserLicenseLevel_Patch
     {
+        private static bool _warned;
         public static bool Prefix(Il2CppSystem.Action<IRankingService.ILicenseLevel> callback)
         {
             if (!Core.BlockServerUpload) return true;
-            var level = new BackEndRankingService.LicenseLevel
+            try
             {
-                SolarLevel = DefaultLicenseLevel,
-                LunarLevel = DefaultLicenseLevel,
-            };
-            callback?.Invoke(level.Cast<IRankingService.ILicenseLevel>());
+                var level = new BackEndRankingService.LicenseLevel
+                {
+                    SolarLevel = DefaultLicenseLevel,
+                    LunarLevel = DefaultLicenseLevel,
+                };
+                callback?.Invoke(level.Cast<IRankingService.ILicenseLevel>());
+            }
+            catch (Exception ex) { Core.WarnOnce(ref _warned, "[OfflineBypass] GetUserLicenseLevel 우회 실패", ex); }
             return false;
         }
     }
@@ -163,13 +178,18 @@ public static partial class OfflineBypass
     [CriticalPatch("오프라인 모드 선택 진입 시 서버 버전 체크 팝업 차단")]
     public static class UpdateCheckController_Initialize_Patch
     {
+        private static bool _warned;
         public static bool Prefix(UpdateCheckController __instance)
         {
             if (!Core.BlockServerUpload) return true;
-            UpdateCheckController._firstCheck = true;
-            UpdateCheckController._passed = true;
-            if (__instance != null) __instance.VersionCheckPass = true;
-            Core.DebugLog("[OfflineBypass] 모드 선택 화면 버전 확인 건너뜀 (VersionCheckPass=true)");
+            try
+            {
+                UpdateCheckController._firstCheck = true;
+                UpdateCheckController._passed = true;
+                if (__instance != null) __instance.VersionCheckPass = true;
+                Core.DebugLog("[OfflineBypass] 모드 선택 화면 버전 확인 건너뜀 (VersionCheckPass=true)");
+            }
+            catch (Exception ex) { Core.WarnOnce(ref _warned, "[OfflineBypass] UpdateCheckController 초기화 우회 실패", ex); }
             return false;
         }
     }
@@ -178,16 +198,21 @@ public static partial class OfflineBypass
     [HarmonyPatch(typeof(UpdateCheckPopup), nameof(UpdateCheckPopup.OpenPopup))]
     public static class UpdateCheckPopup_OpenPopup_Patch
     {
+        private static bool _warned;
         public static bool Prefix(UpdateCheckPopup __instance)
         {
             if (!Core.BlockServerUpload) return true;
-            UpdateCheckController._firstCheck = true;
-            UpdateCheckController._passed = true;
-            if (__instance != null)
+            try
             {
-                __instance.OnNeedUpdate?.Invoke(false);
-                __instance.Close();
+                UpdateCheckController._firstCheck = true;
+                UpdateCheckController._passed = true;
+                if (__instance != null)
+                {
+                    __instance.OnNeedUpdate?.Invoke(false);
+                    __instance.Close();
+                }
             }
+            catch (Exception ex) { Core.WarnOnce(ref _warned, "[OfflineBypass] UpdateCheckPopup 차단 우회 실패", ex); }
             return false;
         }
     }
@@ -266,9 +291,15 @@ public static partial class OfflineBypass
     [HarmonyPatch(typeof(BackEndChatServer), nameof(BackEndChatServer.Connect))]
     public static class BackEndChatServer_Connect_Patch
     {
+        private static bool _warned;
         public static bool Prefix(BackEndChatServer? __instance)
         {
-            if (!Core.BlockServerUpload || (__instance != null && __instance._client != null)) return true;
+            if (!Core.BlockServerUpload) return true;
+            try
+            {
+                if (__instance != null && __instance._client != null) return true;
+            }
+            catch (Exception ex) { Core.WarnOnce(ref _warned, "[OfflineBypass] BackEndChatServer.Connect 확인 실패", ex); }
             Core.DebugLog("[OfflineBypass] BackEndChatServer._client 없음 — Connect 건너뜀");
             return false;
         }
@@ -278,9 +309,15 @@ public static partial class OfflineBypass
     [HarmonyPatch(typeof(BackEndChatServer), nameof(BackEndChatServer.ConnectLobby))]
     public static class BackEndChatServer_ConnectLobby_Patch
     {
+        private static bool _warned;
         public static bool Prefix(BackEndChatServer? __instance)
         {
-            if (!Core.BlockServerUpload || (__instance != null && __instance._client != null)) return true;
+            if (!Core.BlockServerUpload) return true;
+            try
+            {
+                if (__instance != null && __instance._client != null) return true;
+            }
+            catch (Exception ex) { Core.WarnOnce(ref _warned, "[OfflineBypass] BackEndChatServer.ConnectLobby 확인 실패", ex); }
             Core.DebugLog("[OfflineBypass] BackEndChatServer._client 없음 — ConnectLobby 건너뜀");
             return false;
         }
@@ -290,9 +327,15 @@ public static partial class OfflineBypass
     [HarmonyPatch(typeof(BackEndChatServer), nameof(BackEndChatServer.ConnectPlay))]
     public static class BackEndChatServer_ConnectPlay_Patch
     {
+        private static bool _warned;
         public static bool Prefix(BackEndChatServer? __instance)
         {
-            if (!Core.BlockServerUpload || (__instance != null && __instance._client != null)) return true;
+            if (!Core.BlockServerUpload) return true;
+            try
+            {
+                if (__instance != null && __instance._client != null) return true;
+            }
+            catch (Exception ex) { Core.WarnOnce(ref _warned, "[OfflineBypass] BackEndChatServer.ConnectPlay 확인 실패", ex); }
             Core.DebugLog("[OfflineBypass] BackEndChatServer._client 없음 — ConnectPlay 건너뜀");
             return false;
         }

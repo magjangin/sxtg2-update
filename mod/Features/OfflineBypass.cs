@@ -116,10 +116,9 @@ public static partial class OfflineBypass
         public static bool Prefix(BackEndWebRequest __instance)
         {
             if (!Core.BlockServerUpload) return true;
-            if (__instance == null) return false;
-
             try
             {
+                if (__instance == null) return false;
                 // Touch lazy sub-service getters so _requestService, _userDataService,
                 // _shopService, and _rankingService are instantiated before modules query them.
                 _ = __instance.Request;
@@ -137,7 +136,16 @@ public static partial class OfflineBypass
             catch (Exception ex)
             {
                 Melon<Core>.Logger.Warning($"[OfflineBypass] 오프라인 초기화 경고: {ex.Message}");
-                if (__instance != null) __instance.HasInitialized = true;
+                try
+                {
+                    if (__instance != null)
+                    {
+                        __instance._init = true;
+                        __instance.HasInitialized = true;
+                        __instance.LicenseRecoveryState = LicenseRecoveryState.Ready;
+                    }
+                }
+                catch (Exception ex2) { Core.DebugLog($"[OfflineBypass] 오프라인 완료 플래그 복구 실패: {ex2.Message}"); }
             }
             return false;
         }
@@ -188,11 +196,16 @@ public static partial class OfflineBypass
     [HarmonyPatch(typeof(BackEndWebRequest), nameof(BackEndWebRequest.LoadUserData), new Type[] { typeof(Il2CppSystem.Action<Users>) })]
     public static class BackEndWebRequest_LoadUserData_Patch
     {
+        private static bool _warned;
         public static bool Prefix(BackEndWebRequest __instance, Il2CppSystem.Action<Users> callback)
         {
             if (!Core.BlockServerUpload) return true;
-            var user = __instance != null ? EnsureOfflineUsers(__instance) : new Users();
-            callback?.Invoke(user);
+            try
+            {
+                var user = __instance != null ? EnsureOfflineUsers(__instance) : new Users();
+                callback?.Invoke(user);
+            }
+            catch (Exception ex) { Core.WarnOnce(ref _warned, "[OfflineBypass] LoadUserData 우회 실패", ex); }
             return false;
         }
     }
@@ -201,11 +214,16 @@ public static partial class OfflineBypass
     [HarmonyPatch(typeof(BackEndWebRequest), nameof(BackEndWebRequest.UpdateUserData), new Type[] { typeof(Users), typeof(Il2CppSystem.Action) })]
     public static class BackEndWebRequest_UpdateUserData_Public_Patch
     {
+        private static bool _warned;
         public static bool Prefix(BackEndWebRequest __instance, Users user, Il2CppSystem.Action completeCallback)
         {
             if (!Core.BlockServerUpload) return true;
-            if (__instance != null && user != null) __instance._userData = user;
-            completeCallback?.Invoke();
+            try
+            {
+                if (__instance != null && user != null) __instance._userData = user;
+                completeCallback?.Invoke();
+            }
+            catch (Exception ex) { Core.WarnOnce(ref _warned, "[OfflineBypass] UpdateUserData 우회 실패", ex); }
             return false;
         }
     }
@@ -226,11 +244,16 @@ public static partial class OfflineBypass
     [HarmonyPatch(typeof(BackEndWebRequest), nameof(BackEndWebRequest.SaveUserProfile), new Type[] { typeof(Users), typeof(Il2CppSystem.Action<bool>) })]
     public static class BackEndWebRequest_SaveUserProfile_Patch
     {
+        private static bool _warned;
         public static bool Prefix(BackEndWebRequest __instance, Users profile, Il2CppSystem.Action<bool> complete)
         {
             if (!Core.BlockServerUpload) return true;
-            if (__instance != null && profile != null) __instance._userData = profile;
-            complete?.Invoke(true);
+            try
+            {
+                if (__instance != null && profile != null) __instance._userData = profile;
+                complete?.Invoke(true);
+            }
+            catch (Exception ex) { Core.WarnOnce(ref _warned, "[OfflineBypass] SaveUserProfile 우회 실패", ex); }
             return false;
         }
     }
