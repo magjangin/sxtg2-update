@@ -2,6 +2,14 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.12.10] - 2026-12-16
+
+> 126차 감사 — `OfflineBypass`·`OfflineBypass.RankingAndSession` 12개 `bool Prefix`의 `MonoBehaviour`/IL2CPP 접근 예외 격리 및 `InitializeModule` 완료 플래그 복구 보강. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit, `bodycheck`, `sigcheck`), **실기 미확인**. 상세는 [REVIEW_2026-12-16.md](docs/03-development/REVIEW_2026-12-16.md) 126장.
+
+### 안정성 (`Features/OfflineBypass.cs`, `Features/OfflineBypass.RankingAndSession.cs`)
+- `BackEndWebRequest.InitializeModule`에서 `__instance == null`을 `try` 안으로 옮기고 `catch`의 완료 플래그(`_init`·`HasInitialized`·`LicenseRecoveryState`) 복구를 중첩 `try/catch`로 보호했습니다.
+- `LoadUserData`·`UpdateUserData`·`SaveUserProfile`·`GetRankingList`·`SubmitTravelHighScore`·`GetUserLicenseLevel`·`UpdateCheckController.Initialize`·`UpdateCheckPopup.OpenPopup`·`BackEndChatServer.Connect*` 3종의 IL2CPP 접근을 `try/catch` + `Core.WarnOnce`로 격리했습니다.
+
 ## [2.12.9] - 2026-12-16
 
 > 125차 감사 — `CustomNoteSkin` Postfix 예외 격리 및 `NoteEffects` `SetNoteLength` `_headPatchActive` 대칭 가드·부분 부착 즉시 해제. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit, `bodycheck`, `sigcheck`), **실기 미확인**. 상세는 [REVIEW_2026-12-16.md](docs/03-development/REVIEW_2026-12-16.md) 125장.
