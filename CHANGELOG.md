@@ -2,6 +2,14 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.12.19] - 2026-12-16
+
+> 135차 감사 — 116~135차(v2.12.0~v2.12.19) 20회 연속 감사 총괄 및 최종 배포. 모드 DLL 동작 변경 없음. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 669건, `bodycheck`, `sigcheck`). 상세는 [REVIEW_2026-12-16.md](docs/03-development/REVIEW_2026-12-16.md) 135장.
+
+### 문서
+- `REVIEW_2026-12-16.md` 135장: 116~135차 회차별 요약 표, 수치(xUnit 657 → 669건), 실기 확인 체크리스트.
+- `CURRENT_STATUS.md` 94번 항목 추가.
+
 ## [2.12.18] - 2026-12-16
 
 > 134차 감사 — 전 도구·스크립트 실측 검증(`lambdascan`·`bodycheck --self-test`·`dumpdiff --self-test`·`py_compile`·PowerShell 구문), 저장소 청소(`git gc`), `docs/handover/dead-ends.md` 신규 교훈 5건 현행화. 모드 DLL 동작 변경 없음. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit, `bodycheck`, `sigcheck`). 상세는 [REVIEW_2026-12-16.md](docs/03-development/REVIEW_2026-12-16.md) 134장.
