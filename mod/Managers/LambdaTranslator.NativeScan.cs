@@ -251,8 +251,23 @@ public static partial class LambdaTranslator
                     : PatchResilience.CreateGetter<TOwner>(closureType, "__4__this", "<>4__this");
             }
             if (getOwner == null)
+            {
+                if (_entries.TryGetValue(key, out var entry))
+                {
+                    if (!How.Unverified(entry.How))
+                    {
+                        _unverifiedCount++;
+                        entry.How = How.UnverifiedSingle;
+                        _dirty = true;
+                    }
+                }
+                else
+                {
+                    _unverifiedCount++;
+                }
                 LogWarning(
                     $"{LOG_PREFIX} '{key}' {closureType.Name}.{method.Name}에서 {typeof(TOwner).Name}(소유자)을 꺼낼 필드가 없음 → 패치는 붙지만 아무것도 안 함");
+            }
         }
         return method;
     }
