@@ -20,11 +20,12 @@ public static class CustomMusicSelect
     [HarmonyPatch(typeof(TrackSelectController), nameof(TrackSelectController.SelectTrack))]
     public static class TrackSelectController_SelectTrack_Patch
     {
+        private static bool _warned;
         public static void Postfix(TrackSelectController __instance)
         {
-            if (__instance == null) return;
             try
             {
+                if (__instance == null) return;
                 var track = __instance.SelectedTrack;
                 if (track == null) return;
                 string? id = track.TrackID;
@@ -33,7 +34,7 @@ public static class CustomMusicSelect
             }
             catch (Exception ex)
             {
-                Melon<Core>.Logger.Warning($"[MusicSelect] 커스텀 곡 선택 기록 실패: {ex.Message}");
+                Core.WarnOnce(ref _warned, "[MusicSelect] 커스텀 곡 선택 기록 실패", ex);
             }
         }
     }
@@ -41,13 +42,15 @@ public static class CustomMusicSelect
     [HarmonyPatch(typeof(TrackSelectController), nameof(TrackSelectController.LoadData))]
     public static class TrackSelectController_LoadData_Patch
     {
+        private static bool _warned;
         public static void Postfix(TrackSelectController __instance)
         {
-            if (__instance == null || !Core.CustomPlayReady) return;
-            string? id = LastCustomTrackId;
-            if (string.IsNullOrEmpty(id)) return;
             try
             {
+                if (!Core.CustomPlayReady) return;
+                string? id = LastCustomTrackId;
+                if (string.IsNullOrEmpty(id) || __instance == null) return;
+
                 var current = __instance.SelectedTrack;
                 if (current != null && string.Equals(current.TrackID, id, StringComparison.OrdinalIgnoreCase)) return;
 
@@ -67,7 +70,7 @@ public static class CustomMusicSelect
             }
             catch (Exception ex)
             {
-                Melon<Core>.Logger.Warning($"[MusicSelect] 마지막 커스텀 곡 위치 복원 실패: {ex.Message}");
+                Core.WarnOnce(ref _warned, "[MusicSelect] 마지막 커스텀 곡 위치 복원 실패", ex);
             }
         }
     }
