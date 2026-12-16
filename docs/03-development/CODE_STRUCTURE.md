@@ -1,6 +1,6 @@
 # 코드 구조
 
-`mod/` 59개 파일, 15,664줄 (2026-12-16 v2.12.13 갱신). 순수 모듈 단위 테스트는 `tests/SixtarGateMod.Tests/`(29개 테스트 파일, 668건; 테스트 스텁 `TestStubs.cs` 포함 `.cs` 30개)에 있습니다. 모듈 관계는 [ARCHITECTURE.md](../00-overview/ARCHITECTURE.md), 훅 목록은 [HOOK_TABLE.md](../02-systems/HOOK_TABLE.md).
+`mod/` 59개 파일, 15,671줄 (2026-12-16 v2.12.14 갱신). 순수 모듈 단위 테스트는 `tests/SixtarGateMod.Tests/`(29개 테스트 파일, 668건; 테스트 스텁 `TestStubs.cs` 포함 `.cs` 30개)에 있습니다. 모듈 관계는 [ARCHITECTURE.md](../00-overview/ARCHITECTURE.md), 훅 목록은 [HOOK_TABLE.md](../02-systems/HOOK_TABLE.md).
 
 | 파일 | 줄 | 역할 |
 | --- | ---: | --- |
@@ -20,7 +20,7 @@
 | `Loaders/SxtgBmsConverter.cs` | 382 | sxtg2 → 게임 BMS (`TryParseDataSpan` 빈 줄 제거, `#BPM0xx`·채널 `03` 3자리 정규화, 시간순 02/03·04/05 짝 검증 + XOR 토글, `MaxResolution = 3072`) |
 | `Managers/HwaScan.cs` | 379 | hwa 폴더 순수 스캔(곡 폴더 열거·4개 이상 병렬 읽기, 곡 정보·BMS 머리 해석, 미디어 파일 선택, 곡 ID 충돌 번호, 지문 재사용) (순수 모듈) |
 | `Loaders/GameBmsNormalizer.cs` | 373 | 게임 `BMSConverter`가 거부하거나 잘못 읽는 차트를 노트 시각 그대로 다시 씀(모르는 채널·마디 길이·중복 줄·변속 순서·`#BPM` 줄, v2.11.47; 빈칸·들여쓰기·먼 변속의 32비트 넘침, v2.11.51). 걸리는 것이 없으면 원본 그대로 |
-| `Loaders/PngDecoder.cs` | 364 | 관리 코드 PNG 디코더 (8비트 0/2/3/4/6 + 16비트 0/2/4/6 + 1/2/4비트 회색조·팔레트, null/`tRNS <= 256`/`IHDR`/`PLTE`/`MaxPixels` 검증, 단일 `IDAT` 무복사 스트림, 행 단위 언필터(`bpp`)·가로/세로 박스 축소) |
+| `Loaders/PngDecoder.cs` | 362 | 관리 코드 PNG 디코더 (8비트 0/2/3/4/6 + 16비트 0/2/4/6 + 1/2/4비트 회색조·팔레트, null/`tRNS <= 256`/`IHDR`/`PLTE`/`MaxPixels` 검증, 단일 `IDAT` 무복사 스트림, 행 단위 언필터(`bpp`)·가로/세로 박스 축소) |
 | `Features/CustomJackets.cs` | 356 | 곡 선택(`TryGetCachedSprite`·목록 행 stale 방지), 로딩(`IsApplied` 무할당 체크·중복 재적용 생략), 일시정지, 결과 화면 자켓 오버라이드 |
 | `Managers/LambdaTranslator.cs` | 354 | 이중래퍼 람다 번역가 핵심: 지문 캐시 초기화·요약·클로저 메서드 번역 진입점 |
 | `Features/NoteEffects.cs` | 353 | 속도 카오스, 히든/페이드, `HeadPosition`/`NoteLength` 동적 패치 분리(`SetNotePatches`·동일 노트 포인터 캐시·`renderRange` 복구) |
@@ -30,9 +30,9 @@
 | `Features/OfflineBypass.Legacy.cs` | 321 | 오프라인 우회: 레거시 파이프라인 (`ManagerWebRequest`, `UpdateChecker`, `UserAccountModule`, `ItemHelper`) |
 | `Features/Overlay.cs` | 313 | uGUI 즉시모드 그리기, `Item.Go` 캐시·단조 증가 `SiblingOrder`, `Box`/`Rgba`/`White`, `InvalidateSpriteCache`, `ForceRecheck`, 폰트 재해석 풀 전파 |
 | `Managers/ModConfigParser.cs` | 311 | `config.txt` 순수 파싱·색상 정규화·v7~v14 대소문자 무시 마이그레이션·숫자 파싱 경고·초기화 헬퍼 (게임 DLL 비의존 순수 모듈) |
+| `Managers/OfflineSaveStore.cs` | 308 | Steam 미실행 시 Steam Cloud → `UserData\SixtarGateMod.OfflineSave\` 로컬 저장소(이름 펼침·`..` 거부·장치 이름·끝 점·180자 해시, 옛 `OfflineSave\` 읽기 보조, 원자적 쓰기·같은 내용이면 쓰기 생략), OS 언어 → Steam 언어 이름 (순수 모듈) |
 | `Features/CustomNoteSkin.cs` | 307 | PNG 노트 스킨(스테이징 로드 실패 시 기존 유지, 작업 스레드 해독, 정확 `.png` 필터, `HwaStamp.FoldFiles` 실시간 핫리로드) + 스폰 훅(`GetNoteObejct`) |
 | `Managers/PatchPreflight.cs` | 305 | 패치 적용 전 사전 JIT(`Check`·`ResolveSignatureTypes`·`InlineField` `.cctor`) 및 JIT 없는 IL 토큰 검사(`CheckTokens`, `tools/sigcheck` 공용)·외부 코루틴 `MoveNext()` 검사 |
-| `Managers/OfflineSaveStore.cs` | 299 | Steam 미실행 시 Steam Cloud → `UserData\SixtarGateMod.OfflineSave\` 로컬 저장소(이름 펼침·`..` 거부·장치 이름·끝 점·180자 해시, 옛 `OfflineSave\` 읽기 보조, 원자적 쓰기·같은 내용이면 쓰기 생략), OS 언어 → Steam 언어 이름 (순수 모듈) |
 | `Loaders/TextDecoder.cs` | 290 | 텍스트 인코딩 판별: BOM(UTF-32 캐시 LE/BE·UTF-8·UTF-16) → 엄격 UTF-8 → 코드 페이지 동시성 캐시(`FileShare.ReadWrite \| Delete`) |
 | `Managers/CustomAudioManager.cs` | 273 | FMOD Core 스트림 재생/정지/탐색(`LocalStream.LengthMs` 캐시·`getMasterChannelGroup` 결과 확인·`ChangeVolume` 정확한 시그니처·`ApplyVolumes` null 가드·`ForgetAll`) |
 | `Loaders/TrackInfoParser.cs` | 266 | info.txt / trackinfo.txt (한/영/중/일 키, `LevelKeys` 우선순위, 첫 값 채택), `NormalizeMetadataText` Fast-Path(`:`/`-` 예외) |
