@@ -2,6 +2,17 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.12.3] - 2026-12-16
+
+> 119차 감사 — `GameBmsNormalizer` 5x 롱노트 슬롯 충돌 시 패리티 뒤집힘 수정 및 `5e-7` 미만 극소 BPM `0.1` 하한 클램프. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit, `bodycheck`, `sigcheck`), **실기 미확인**. 상세는 [REVIEW_2026-12-16.md](docs/03-development/REVIEW_2026-12-16.md) 119장.
+
+### 수정 (`Loaders/GameBmsNormalizer.cs`)
+- 5x 롱노트 토글 채널에서 배율 변환·중복 줄 병합으로 두 마커가 같은 슬롯에 겹칠 때 덮어쓰기 대신 상쇄(토글)해 이후 롱노트 시작·끝이 뒤집히지 않도록 수정했습니다.
+- `0.1` 미만 극소 양수 BPM이 `#BPM 0`으로 반올림 출력되던 문제를 `BmsParser`와 동일한 `0.1` 하한 클램프로 수정했습니다.
+
+### 테스트
+- `GameBmsNormalizerTests` 2건 추가(5x 슬롯 충돌 패리티, 극소 BPM 클램프·멱등성).
+
 ## [2.12.2] - 2026-12-16
 
 > 118차 감사 — `TextDecoder`에서 GBK(CP936) BMS 파일이 Shift-JIS 모지바케로 깨지던 버그 수정. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit, `bodycheck`, `sigcheck`), **실기 미확인**. 상세는 [REVIEW_2026-12-16.md](docs/03-development/REVIEW_2026-12-16.md) 118장.
