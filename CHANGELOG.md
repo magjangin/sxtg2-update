@@ -2,6 +2,18 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.12.7] - 2026-12-16
+
+> 123차 감사 — `IcfScanner` 0메서드 빈 캐시 덮어쓰기·음수 RVA 캐시 미스 방지 및 `PatchResilience` 시그니처 예외·속성 폴백 보강. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit, `bodycheck`, `sigcheck`), **실기 미확인**. 상세는 [REVIEW_2026-12-16.md](docs/03-development/REVIEW_2026-12-16.md) 123장.
+
+### 업데이트 내성 (`Managers/IcfScanner.cs`, `Managers/IcfCacheFile.cs`, `Managers/PatchResilience*.cs`)
+- `IcfScanner.Prepare`가 IL2CPP 메서드를 0개 열거했을 때 빈 캐시로 덮어쓰지 않고 `Available = false`로 폴백하도록 수정했습니다.
+- `IcfCacheFile.Format`과 `IcfScanner.TryLoadCache`에서 음수 RVA(다른 모듈의 ASLR 주소)를 제외해 매 부팅 전체 재스캔을 방지했습니다.
+- `PatchResilience`가 시그니처 대조 중 형식·멤버 로드 예외가 나면 미검증 패치를 건너뛰도록 하고, `FindPropertyCore`의 타입 기반 폴백에도 `[Harmony/Resolve]` 경고와 `FallbackResolved` 집계를 추가했습니다.
+
+### 테스트
+- `IcfCacheFileTests` 1건 추가(`Format_SkipsNegativeRvas`).
+
 ## [2.12.6] - 2026-12-16
 
 > 122차 감사 — `LambdaTranslator` 접근자 누락·필터 폴백 미검증 집계 보강 및 `NativeLambdaScan.ScanLoose` `Ret`/`Jmp` 경계 정지. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit, `bodycheck`, `sigcheck`), **실기 미확인**. 상세는 [REVIEW_2026-12-16.md](docs/03-development/REVIEW_2026-12-16.md) 122장.

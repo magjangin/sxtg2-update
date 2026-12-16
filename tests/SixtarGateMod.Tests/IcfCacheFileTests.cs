@@ -83,4 +83,19 @@ public class IcfCacheFileTests
         Assert.Null(IcfCacheFile.Parse(null, Fp));
         Assert.Null(IcfCacheFile.Parse("fingerprint=" + Fp, null));
     }
+
+    [Fact]
+    public void Format_SkipsNegativeRvas()
+    {
+        var input = new Dictionary<long, IcfCacheFile.Entry>
+        {
+            [-0x100] = new(1, "OtherModule.Fn"),
+            [0x200] = new(2, "Game.Fn"),
+        };
+        string text = IcfCacheFile.Format(Fp, input);
+        Assert.DoesNotContain("FFFFFFFF", text);
+        var parsed = IcfCacheFile.Parse(text, Fp)!;
+        Assert.Single(parsed);
+        Assert.True(parsed.ContainsKey(0x200));
+    }
 }

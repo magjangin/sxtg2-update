@@ -78,6 +78,12 @@ public static class IcfScanner
             var sw = Stopwatch.StartNew();
             int methods = Scan(targets);
             sw.Stop();
+            if (methods == 0)
+            {
+                _byRva.Clear();
+                Melon<Core>.Logger.Warning($"{LOG_PREFIX} IL2CPP 메서드를 0개 열거함 — 캐시를 덮어쓰지 않고 빈 스텁 검사만 함");
+                return;
+            }
             Available = true;
             Melon<Core>.Logger.Msg($"{LOG_PREFIX} 훅 대상 {targets.Count}개의 주소 공유 검사: 메서드 {methods:N0}개 확인 ({sw.Elapsed.TotalMilliseconds:F0}ms" +
                                    (hasFingerprint ? ", 결과 저장)" : ", 지문 없음 — 캐시 생략)"));
@@ -187,10 +193,14 @@ public static class IcfScanner
         var map = IcfCacheFile.Parse(text, fingerprint);
         if (map == null) return false;
 
-        // 새 훅 대상이 생겼으면(또는 그 줄이 깨졌으면) 다시 훑는다
+        // 새 훅 대상이 생겼으면(또는 그 줄이 깨졌으면) 다시 훑는다. 음수 RVA(모듈 밖 ASLR 주소)는 캐시 대상에서 제외.
         var rvas = new List<long>(targets.Count);
-        foreach (var t in targets) rvas.Add(t.ToInt64() - _base.ToInt64());
-        if (!IcfCacheFile.Covers(map, rvas)) return false;
+        foreach (var t in targets)
+        {
+            long rva = t.ToInt64() - _base.ToInt64();
+            if (rva >= 0) rvas.Add(rva);
+        }
+        if (rvas.Count == 0 || !IcfCacheFile.Covers(map, rvas)) return false;
 
         foreach (var kv in map) _byRva[kv.Key] = kv.Value;
         return true;
