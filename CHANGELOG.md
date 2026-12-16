@@ -2,6 +2,14 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.12.8] - 2026-12-16
+
+> 124차 감사 — `Overlay` 부분 초기화 고아 오브젝트·텍스처 누수·`NaN` 배율 수정 및 `KeyViewer` 파괴된 `MonoBehaviour` 폴백 수정. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit, `bodycheck`, `sigcheck`), **실기 미확인**. 상세는 [REVIEW_2026-12-16.md](docs/03-development/REVIEW_2026-12-16.md) 124장.
+
+### 수정 (`Features/Overlay.cs`, `Features/KeyViewer.cs`)
+- `Overlay.Create()`가 중간 예외 시 고아 `_root`와 `DontUnloadUnusedAsset` 텍스처를 남기던 문제를 로컬 생성·성공 후 커밋·`catch`/`finally` 정리로 수정하고, `Begin()`의 `scale`에 `float.IsFinite` 가드를 추가했습니다.
+- `KeyViewer.TryBindLabels()`가 파괴된 `MonoBehaviour` 래퍼에 `??`를 써서 `FindObjectOfType` 폴백을 놓치던 문제를 Unity `== null` 검사로 수정했습니다.
+
 ## [2.12.7] - 2026-12-16
 
 > 123차 감사 — `IcfScanner` 0메서드 빈 캐시 덮어쓰기·음수 RVA 캐시 미스 방지 및 `PatchResilience` 시그니처 예외·속성 폴백 보강. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit, `bodycheck`, `sigcheck`), **실기 미확인**. 상세는 [REVIEW_2026-12-16.md](docs/03-development/REVIEW_2026-12-16.md) 123장.

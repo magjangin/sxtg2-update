@@ -68,9 +68,11 @@ public static class KeyViewer
         try
         {
             // Renewal play scene: SixtarGlobal.InputListener를 먼저 확인해 씬 전체 FindObjectOfType 비용을 줄인다.
-            var listener = Il2CppSixtarGate.SixtarGlobal.InputListener?.TryCast<Il2CppSixtarGate.InputListenerForUnityNewInputSystem>()
-                        ?? UnityEngine.Object.FindObjectOfType<Il2CppSixtarGate.InputListenerForUnityNewInputSystem>();
-            var renewal = listener?._sixtarInputAction;
+            // 파괴된 MonoBehaviour 래퍼에 C# ?? 연산자를 쓰면 생존한 것으로 오판하므로 Unity == null로 확인한다.
+            var listener = Il2CppSixtarGate.SixtarGlobal.InputListener?.TryCast<Il2CppSixtarGate.InputListenerForUnityNewInputSystem>();
+            if (listener == null)
+                listener = UnityEngine.Object.FindObjectOfType<Il2CppSixtarGate.InputListenerForUnityNewInputSystem>();
+            var renewal = listener != null ? listener._sixtarInputAction : null;
             if (renewal != null)
             {
                 InputAction?[] actions = ReadSixtarInputActions(renewal);
