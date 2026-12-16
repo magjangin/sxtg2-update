@@ -124,7 +124,8 @@ public static class ModConfig
             return;
 
         var lines = ModConfigParser.BuildMigratedLines(DefaultTemplate, old, out int kept);
-        File.Copy(ConfigPath, ConfigPath + ".bak", overwrite: true);
+        // 편집기가 config.txt를 열어 둔 상태에서도 백업이 실패하지 않도록 공유 읽기 + 원자적 쓰기를 사용한다.
+        AtomicFile.WriteAllBytes(ConfigPath + ".bak", Loaders.TextDecoder.ReadAllBytesShared(ConfigPath), durable: true);
         AtomicFile.WriteAllLines(ConfigPath, lines, durable: true);
         Melon<Core>.Logger.Msg($"{LOG_PREFIX} config.txt를 템플릿 v{TEMPLATE_VERSION}으로 갱신 (기존 값 {kept}개 유지, 이전 파일은 config.txt.bak으로 보존)");
     }

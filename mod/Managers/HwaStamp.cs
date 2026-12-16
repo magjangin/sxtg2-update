@@ -77,17 +77,25 @@ public static class HwaStamp
 
     /// <summary>폴더 전체 지문(스캔 없이 변경 여부만 볼 때). 스캔이 쓰는 <see cref="Begin"/>/<see cref="AddFolder"/>와 같은 값.</summary>
     public static long Compute(string hwaFolder)
+        => TryCompute(hwaFolder, out long stamp) ? stamp : 0;
+
+    /// <summary>
+    /// 폴더 전체 지문을 계산한다. 폴더가 없으면 true·0(삭제 감지), 루트 열거가 일시 잠금·권한 오류로 실패하면 false를 돌려
+    /// 호출자가 이전 지문을 유지하고 다음 확인 때 재시도할 수 있게 한다.
+    /// </summary>
+    public static bool TryCompute(string hwaFolder, out long stamp)
     {
-        if (string.IsNullOrWhiteSpace(hwaFolder)) return 0;
+        stamp = 0;
+        if (string.IsNullOrWhiteSpace(hwaFolder)) return true;
         // 폴더가 없으면 스캔(HwaScan.Scan: 빈 결과, 지문 0)과 같은 0. 전에는 여기서 DirectoryNotFoundException이 나
         // 호출자가 "안 바뀜"(이전 지문)으로 보는 바람에, 게임 실행 중 hwa 폴더를 지우거나 옮기면 사라진 곡이 목록에 계속 남았다(v2.10.2).
-        if (!Directory.Exists(hwaFolder)) return 0;
+        if (!Directory.Exists(hwaFolder)) return true;
         var root = new DirectoryInfo(hwaFolder);
         DirectoryInfo[] dirs;
         try { dirs = SortedSubDirs(root); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return 0;
+            return false;
         }
         long acc = Begin(FoldFiles(FilesOf(root)), dirs.Length);
         foreach (var dir in dirs)
@@ -97,6 +105,7 @@ public static class HwaStamp
             foreach (var inner in InnerSongDirs(dir, files))
                 acc = AddFolder(acc, InnerKey(dir, inner), FoldFiles(FilesOf(inner)));
         }
-        return acc;
+        stamp = acc;
+        return true;
     }
 }
