@@ -2,6 +2,14 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.12.18] - 2026-12-16
+
+> 134차 감사 — 전 도구·스크립트 실측 검증(`lambdascan`·`bodycheck --self-test`·`dumpdiff --self-test`·`py_compile`·PowerShell 구문), 저장소 청소(`git gc`), `docs/handover/dead-ends.md` 신규 교훈 5건 현행화. 모드 DLL 동작 변경 없음. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit, `bodycheck`, `sigcheck`). 상세는 [REVIEW_2026-12-16.md](docs/03-development/REVIEW_2026-12-16.md) 134장.
+
+### 문서·청소
+- `docs/handover/dead-ends.md`에 이번 배치에서 발견·해결한 실패 패턴 5건을 기록했습니다.
+- `lambdascan`(`GameAssembly.dll`)·`bodycheck --self-test`·`dumpdiff --self-test`·Python/PowerShell 구문 검사를 전수 통과하고 `git gc`로 저장소를 정리했습니다.
+
 ## [2.12.17] - 2026-12-16
 
 > 133차 감사 — `AGENTS.md` 분리(`d1cf8da`) 이후 문서 드리프트 전수 정비 및 `build-release-ops.md` 테스트 수 `docs_sync.py` 자동 동기화 연동. 모드 DLL 동작 변경 없음. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit, `bodycheck`, `sigcheck`). 상세는 [REVIEW_2026-12-16.md](docs/03-development/REVIEW_2026-12-16.md) 133장.
