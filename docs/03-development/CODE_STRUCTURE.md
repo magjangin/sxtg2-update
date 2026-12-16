@@ -1,6 +1,6 @@
 # 코드 구조
 
-`mod/` 59개 파일, 15,615줄 (2026-12-16 v2.12.11 갱신). 순수 모듈 단위 테스트는 `tests/SixtarGateMod.Tests/`(29개 테스트 파일, 668건; 테스트 스텁 `TestStubs.cs` 포함 `.cs` 30개)에 있습니다. 모듈 관계는 [ARCHITECTURE.md](../00-overview/ARCHITECTURE.md), 훅 목록은 [HOOK_TABLE.md](../02-systems/HOOK_TABLE.md).
+`mod/` 59개 파일, 15,642줄 (2026-12-16 v2.12.12 갱신). 순수 모듈 단위 테스트는 `tests/SixtarGateMod.Tests/`(29개 테스트 파일, 668건; 테스트 스텁 `TestStubs.cs` 포함 `.cs` 30개)에 있습니다. 모듈 관계는 [ARCHITECTURE.md](../00-overview/ARCHITECTURE.md), 훅 목록은 [HOOK_TABLE.md](../02-systems/HOOK_TABLE.md).
 
 | 파일 | 줄 | 역할 |
 | --- | ---: | --- |
@@ -10,10 +10,10 @@
 | `Managers/LambdaTranslator.CacheAndReflection.cs` | 464 | 람다 번역가: 코루틴 상태머신 번역·캐시 바인딩/RVA 대조·리플렉션 인덱싱·JSON 사전 입출력 |
 | `Managers/PatchResilience.cs` | 456 | 업데이트 내성: 패치 적용 조율(`ApplyAllPatches`), `IsDefined`·사전 JIT/시그니처/ICF 검사, 대상 해석·수동 패치 |
 | `Features/OfflineBypass.cs` | 436 | 완전 오프라인·서버 종료 우회 (공통 헬퍼·리뉴얼 BACKND 웹/요청/유저데이터 서비스) |
+| `Managers/MediaOverrideManager.cs` | 434 | 자켓 비동기/캐시(`TryGetCachedSprite`, I/O 실패 시 동기 재읽기 생략, `LoadRawTextureData` `w*h*4`, 임시 `Texture2D` `finally` 파괴), BGA URL |
 | `Managers/PatchResilience.Accessors.cs` | 424 | 업데이트 내성: 네이티브 포인터/빈 스텁 가드, 오타 허용 메서드·클로저·코루틴 해석, 캐시된 Expression 접근자·복제기 |
 | `Managers/ModConfig.cs` | 417 | 설정 파일 I/O(`FileShare.ReadWrite`, `AtomicFile`, `TextDecoder.InfoFallback`, `(LastWriteTimeUtc, Length)` 비교, `MaxScore` `double`). 순수 파싱/마이그레이션은 `ModConfigParser`에 위임 |
 | `Managers/X64Decoder.cs` | 415 | 최소 x64 명령 길이 해독기 + 레지스터 쓰기 마스크 (`0F 38`/`0F 3A`/`F3 0F 7E`/고바이트 `AH..BH`·`blsr`/`mulx`·`REX.W`+`0x66`·`cmov`/`movzx`/`cmpxchg`) |
-| `Managers/MediaOverrideManager.cs` | 407 | 자켓 비동기/캐시(`TryGetCachedSprite`, I/O 실패 시 동기 재읽기 생략, `LoadRawTextureData` `w*h*4`, 임시 `Texture2D` `finally` 파괴), BGA URL |
 | `Features/OfflineBypass.RankingAndSession.cs` | 406 | 오프라인 우회: 리뉴얼 상점/랭킹(`Travel` `[CriticalPatch]`)·모드 선택 버전 체크·UnitySession 커넥터 격리 |
 | `Features/PlayAssist.cs` | 405 | 판정 세션(확정 경계 포인터 리셋, `EndPlay` 모듈별 `Cleanup` 격리, 곡마다 판정 범위 기본값 복원), AutoPlay, AllPerfect, 점수(`UpdateScore`·카운트다운·`Finalizer`), 커스텀/보조 시 항상 기록 차단 (`RecordAdventurePlayData` `[CriticalPatch]` 포함) |
 | `Features/Core.PlayPatches.cs` | 400 | `Core` 분할: 플레이 진입(`GotoPlayScene`·번들 콜백·복귀), BMS 차트 주입(`MikazukiConverter`), 곡 종료 연장(`FinishProcessor`), 커스텀 오디오 라우팅 |

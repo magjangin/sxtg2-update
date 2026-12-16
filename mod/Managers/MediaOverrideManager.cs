@@ -12,35 +12,62 @@ namespace SixtarGateMod.Managers;
 public static class MediaOverrideManager
 {
     private const string LOG_PREFIX = "[MediaOverride]";
-    private static readonly Dictionary<string, Sprite> SpriteCache = new(StringComparer.OrdinalIgnoreCase);
-    private static readonly Dictionary<string, List<Action<Sprite>>> Pending = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>문자열 결합 없이 (TrackId, JacketStamp) 쌍을 대소문자 무시로 비교하는 값 키.</summary>
+    private readonly struct JacketKey : IEquatable<JacketKey>
+    {
+        public readonly string TrackId;
+        public readonly string Stamp;
+        public JacketKey(string trackId, string stamp) { TrackId = trackId ?? ""; Stamp = stamp ?? ""; }
+        public bool Equals(JacketKey other)
+            => string.Equals(TrackId, other.TrackId, StringComparison.OrdinalIgnoreCase)
+            && string.Equals(Stamp, other.Stamp, StringComparison.OrdinalIgnoreCase);
+        public override bool Equals(object? obj) => obj is JacketKey other && Equals(other);
+        public override int GetHashCode()
+            => HashCode.Combine(StringComparer.OrdinalIgnoreCase.GetHashCode(TrackId),
+                                StringComparer.OrdinalIgnoreCase.GetHashCode(Stamp));
+    }
+
+    private static readonly Dictionary<JacketKey, Sprite> SpriteCache = new();
+    private static readonly Dictionary<JacketKey, List<Action<Sprite>>> Pending = new();
     // Jackets that could not be decoded. Without this every list-row refresh retried a synchronous main-thread decode
     // (and logged an error) for a broken or unsupported image file.
-    private static readonly HashSet<string> Failed = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly HashSet<JacketKey> Failed = new();
     private static bool _preloading;
 
     /// <summary>
     /// 스프라이트 캐시·대기·실패 기록의 키: 곡 ID + 자켓 파일 지문(크기·수정 시각). 자켓 그림을 바꾸면 hwa 재스캔 뒤 키가
-    /// 달라져 새로 읽는다. 같은 곡의 옛 키 항목은 새 스프라이트를 넣을 때 캐시에서 뺀다(화면에 아직 쓰일 수 있어 파괴는 안 함).
+    /// 달라져 새로 읽는다. 같은 곡의 옛 키 항목은 새 스프라이트를 넣을 때 캐시에서 빼고 DontUnloadUnusedAsset을 해제해
+    /// 참조가 끊긴 뒤 Unity가 GPU 메모리를 회수할 수 있게 한다.
     /// </summary>
-    private static string KeyOf(CustomAlbumInfo album) => album.TrackId + "|" + album.JacketStamp;
-    private static readonly Dictionary<string, string> CurrentKeyByTrack = new(StringComparer.OrdinalIgnoreCase);
+    private static JacketKey KeyOf(CustomAlbumInfo album) => new(album.TrackId, album.JacketStamp);
+    private static readonly Dictionary<string, JacketKey> CurrentKeyByTrack = new(StringComparer.OrdinalIgnoreCase);
 
-    private static void Store(CustomAlbumInfo album, string key, Sprite sprite)
+    private static void Store(CustomAlbumInfo album, JacketKey key, Sprite sprite)
     {
         sprite.hideFlags = HideFlags.DontUnloadUnusedAsset;
-        if (CurrentKeyByTrack.TryGetValue(album.TrackId, out var old) && !string.Equals(old, key, StringComparison.OrdinalIgnoreCase))
-            SpriteCache.Remove(old);
+        if (CurrentKeyByTrack.TryGetValue(album.TrackId, out var old) && !old.Equals(key)
+            && SpriteCache.Remove(old, out var oldSprite) && oldSprite is not null)
+        {
+            try
+            {
+                // 화면 UI가 아직 참조 중일 수 있어 즉시 Destroy하지 않고 HideFlags만 풀어 씬 전환 시 자동 회수되게 한다.
+                oldSprite.hideFlags = HideFlags.None;
+                var oldTex = oldSprite.texture;
+                if (oldTex is not null) oldTex.hideFlags = HideFlags.None;
+            }
+            catch (Exception ex) { Core.DebugLog($"{LOG_PREFIX} 이전 자켓 HideFlags 해제 실패(무시): {ex.Message}"); }
+        }
         CurrentKeyByTrack[album.TrackId] = key;
         SpriteCache[key] = sprite;
     }
 
     // 관리 null 비교: 캐시 스프라이트는 DontUnloadUnusedAsset이고 이 모드가 파괴하지 않는다. Unity의 !=는 IL2CPP
     // op_Equality라 목록 스크롤 중 행마다 들었다.
-    private static bool TryCached(string key, out Sprite sprite)
+    private static bool TryCached(JacketKey key, out Sprite sprite)
         => SpriteCache.TryGetValue(key, out sprite!) && sprite is not null;
 
-    /// <summary>캐시에 이미 있는 자켓 스프라이트를 람다 할당 없이 즉시 꺼낸다.</summary>
+    /// <summary>캐시에 이미 있는 자켓 스프라이트를 람다·문자열 할당 없이 즉시 꺼낸다.</summary>
     public static bool TryGetCachedSprite(CustomAlbumInfo album, out Sprite sprite)
     {
         sprite = null!;
@@ -54,7 +81,7 @@ public static class MediaOverrideManager
     public static Sprite? GetOrCreateAlbumSprite(CustomAlbumInfo album)
     {
         if (album == null || !album.HasCustomJacket) return null;
-        string key = KeyOf(album);
+        var key = KeyOf(album);
         if (TryCached(key, out var cached))
             return cached;
         if (Failed.Contains(key)) return null;
@@ -76,7 +103,7 @@ public static class MediaOverrideManager
     public static void RequestAlbumSprite(CustomAlbumInfo album, Action<Sprite> onReady)
     {
         if (album == null || !album.HasCustomJacket || onReady == null) return;
-        string key = KeyOf(album);
+        var key = KeyOf(album);
         if (TryCached(key, out var cached))
         {
             onReady(cached);
@@ -137,7 +164,7 @@ public static class MediaOverrideManager
             foreach (var album in albums)
             {
                 if (album == null || !album.HasCustomJacket) continue;
-                string key = KeyOf(album);
+                var key = KeyOf(album);
                 if (TryCached(key, out _) || Failed.Contains(key)) continue;
                 bool done = false;
                 RequestAlbumSprite(album, _ => done = true);
@@ -209,7 +236,7 @@ public static class MediaOverrideManager
     // PNG bytes are read and decoded on a worker thread (Loaders/PngDecoder); the main thread only uploads the
     // finished RGBA buffer. Unity's own async path is unusable here: DownloadHandlerTexture's constructor is
     // stripped from the game build ("Method not found").
-    private static System.Collections.IEnumerator LoadAsync(CustomAlbumInfo album, string key)
+    private static System.Collections.IEnumerator LoadAsync(CustomAlbumInfo album, JacketKey key)
     {
         Sprite? sprite = null;
         try
