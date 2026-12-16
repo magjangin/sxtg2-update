@@ -2,6 +2,14 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.12.9] - 2026-12-16
+
+> 125차 감사 — `CustomNoteSkin` Postfix 예외 격리 및 `NoteEffects` `SetNoteLength` `_headPatchActive` 대칭 가드·부분 부착 즉시 해제. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit, `bodycheck`, `sigcheck`), **실기 미확인**. 상세는 [REVIEW_2026-12-16.md](docs/03-development/REVIEW_2026-12-16.md) 125장.
+
+### 수정 (`Features/CustomNoteSkin.cs`, `Features/NoteEffects.cs`)
+- `CustomNoteSkin`의 `GetNoteObejct` Postfix 본문(`EnsureLoaded()`·`Skinned.Add`)을 `try/catch` + `Core.WarnOnce`로 감싸 예외가 게임 노트 스포너로 새지 않도록 격리했습니다.
+- `NoteEffects.NoteObject_SetNoteLength_Patch`에 `_headPatchActive` 대칭 가드를 추가하고, 속도 카오스 쌍방 훅 중 한쪽만 부착되면 불필요한 나머지 훅을 즉시 해제하도록 보강했습니다.
+
 ## [2.12.8] - 2026-12-16
 
 > 124차 감사 — `Overlay` 부분 초기화 고아 오브젝트·텍스처 누수·`NaN` 배율 수정 및 `KeyViewer` 파괴된 `MonoBehaviour` 폴백 수정. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit, `bodycheck`, `sigcheck`), **실기 미확인**. 상세는 [REVIEW_2026-12-16.md](docs/03-development/REVIEW_2026-12-16.md) 124장.
