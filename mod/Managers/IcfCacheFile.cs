@@ -23,6 +23,7 @@ public static class IcfCacheFile
         keys.Sort();
         foreach (long rva in keys)
         {
+            if (rva < 0) continue; // GameAssembly.dll 베이스 밖(ASLR 의존) 주소는 캐시하지 않음
             var e = byRva[rva];
             sb.Append("0x").Append(rva.ToString("X", CultureInfo.InvariantCulture))
               .Append('=').Append(e.Count.ToString(CultureInfo.InvariantCulture));
