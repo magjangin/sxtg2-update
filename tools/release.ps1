@@ -73,7 +73,10 @@ $csprojPath = Join-Path $root 'mod\SixtarGateMod.csproj'
 $version = ($csproj.Project.PropertyGroup | ForEach-Object { $_.Version } | Where-Object { $_ } | Select-Object -First 1)
 if (-not $version) { throw "csproj 에 <Version> 이 없습니다: $csprojPath" }
 $version = $version.Trim()
-if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "버전 형식이 x.y.z 가 아닙니다: $version" }
+if ($version -notmatch '^(?<maj>\d+)\.(?<min>\d+)\.(?<pat>\d+)$') { throw "버전 형식이 x.y.z 가 아닙니다: $version" }
+if ([int]$Matches['pat'] -ge 50) {
+    Write-Warning "패치 번호($($Matches['pat']))가 50 이상입니다. 다음 버전은 마이너를 올려 $($Matches['maj']).$([int]$Matches['min'] + 1).0 으로 올리세요."
+}
 $tag = "v$version"
 
 $core = Get-Content (Join-Path $root 'mod\Core.cs') -Raw -Encoding UTF8

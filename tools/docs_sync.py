@@ -37,6 +37,7 @@ TESTS = ROOT / "tests" / "SixtarGateMod.Tests"
 TEST_CASE = re.compile(r"(?m)^[ \t]*\[(?:Fact|InlineData)\b")
 DYNAMIC_DATA = re.compile(r"\[(?:MemberData|ClassData)\b")
 SEMVER = re.compile(r"^\d+\.\d+\.\d+$")
+PATCH_ROLLOVER = 50
 MANUAL = "[직접 수정] "
 
 
@@ -191,12 +192,37 @@ def semver_key(v: str) -> tuple[int, ...]:
     return tuple(int(x) for x in v.split("."))
 
 
+def next_version(cur: str) -> str:
+    """패치 번호가 PATCH_ROLLOVER(50) 이상이 되면 마이너 버전을 올린다(예: 2.11.66 -> 2.12.0)."""
+    major, minor, patch = semver_key(cur)
+    if patch + 1 >= PATCH_ROLLOVER:
+        return f"{major}.{minor + 1}.0"
+    return f"{major}.{minor}.{patch + 1}"
+
+
 def trx_total(path: pathlib.Path) -> int:
     """TRX(Visual Studio 테스트 결과)의 실행 건수. <Counters total="N" .../>."""
     m = re.search(r"<Counters\b[^>]*\btotal=\"(\d+)\"", read(path))
     if not m:
         raise SystemExit(f"오류: {path} 에서 <Counters total=...>를 찾지 못함")
     return int(m.group(1))
+
+
+def check_version_consistency(version: str, problems: list[str]) -> None:
+    """--check 단독 실행 때도 csproj 버전을 기준으로 5곳 버전 표기를 대조한다."""
+    checks = [
+        (MOD / "Core.cs", r'MelonInfo\(typeof\(SixtarGateMod\.Core\), "SixtarGateMod", "([^"]+)"', "MelonInfo 버전"),
+        (ROOT / "docs" / "00-overview" / "PROJECT_OVERVIEW.md", r"\|\s*모드 버전\s*\|\s*(\d+\.\d+\.\d+)", "모드 버전"),
+        (ROOT / "docs" / "README.md", r"기준 시점: \d{4}-\d{2}-\d{2}[^\r\n]*\(v(\d+\.\d+\.\d+)\)", "기준 시점"),
+        (ROOT / "docs" / "CURRENT_STATUS.md", r"^# 현재 상태 \(\d{4}-\d{2}-\d{2}, v(\d+\.\d+\.\d+)\)", "첫 줄"),
+        (CODE_STRUCTURE, r"`mod/` \d+개 파일, [\d,]+줄 \(\d{4}-\d{2}-\d{2} v(\d+\.\d+\.\d+) 갱신\)", "머리 버전"),
+    ]
+    for path, pattern, label in checks:
+        m = re.search(pattern, read(path), flags=re.M)
+        if not m:
+            problems.append(f"{MANUAL}{path.relative_to(ROOT).as_posix()}: {label}를 찾지 못함")
+        elif m.group(1) != version:
+            problems.append(f"{path.relative_to(ROOT).as_posix()}: {label} {m.group(1)} != csproj {version}")
 
 
 def bump(version: str, date: str, problems: list[str], dry: bool) -> None:
@@ -215,10 +241,20 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="CODE_STRUCTURE.md 줄 수·테스트 건수 동기화 및 버전 표기 일괄 갱신")
     ap.add_argument("--check", action="store_true", help="쓰지 않고 차이만 보고(차이 있으면 종료 코드 1)")
     ap.add_argument("--bump", metavar="X.Y.Z", help="버전 표기 5곳을 이 버전으로")
+    ap.add_argument("--next", action="store_true", help=f"현재 버전에서 다음 버전 자동 계산(패치 {PATCH_ROLLOVER} 이상이면 마이너 올림)")
     ap.add_argument("--date", metavar="YYYY-MM-DD", help="문서 날짜(기본: 오늘)")
     ap.add_argument("--allow-downgrade", action="store_true", help="--bump 가 지금 버전보다 낮아도 진행")
+    ap.add_argument("--allow-high-patch", action="store_true", help=f"--bump 패치 번호가 {PATCH_ROLLOVER} 이상이어도 진행")
     ap.add_argument("--trx", metavar="PATH", help="dotnet test --logger trx 결과: 실제 실행 건수를 정적 집계와 대조")
     args = ap.parse_args()
+
+    if args.next and args.bump:
+        ap.error("--next 와 --bump 는 함께 쓸 수 없음")
+    cur = current_version()
+    if args.next:
+        if not cur or not SEMVER.match(cur):
+            ap.error(f"csproj 현재 버전을 읽지 못함: {cur}")
+        args.bump = next_version(cur)
 
     if args.bump and not SEMVER.match(args.bump):
         ap.error(f"--bump 는 x.y.z 형식이어야 함: {args.bump}")
@@ -227,10 +263,12 @@ def main() -> int:
         ap.error(f"--date 는 YYYY-MM-DD 형식이어야 함: {date}")
 
     problems: list[str] = []
-    if args.bump and not args.allow_downgrade:
-        cur = current_version()
-        if cur and SEMVER.match(cur) and semver_key(args.bump) < semver_key(cur):
+    if args.bump:
+        if not args.allow_downgrade and cur and SEMVER.match(cur) and semver_key(args.bump) < semver_key(cur):
             ap.error(f"--bump {args.bump} 이(가) 지금 버전 {cur} 보다 낮음(오타가 아니면 --allow-downgrade)")
+        bmajor, bminor, bpatch = semver_key(args.bump)
+        if not args.allow_high_patch and bpatch >= PATCH_ROLLOVER:
+            ap.error(f"--bump {args.bump} 의 패치 번호가 {PATCH_ROLLOVER} 이상임 — 마이너를 올려 {bmajor}.{bminor + 1}.0 을 쓰세요(강제: --allow-high-patch)")
     if args.trx:
         ran = trx_total(pathlib.Path(args.trx))
         counted = sum(test_counts()[0].values())
@@ -241,6 +279,8 @@ def main() -> int:
             print(f"xUnit 실제 실행 건수 {ran}건 = 정적 집계")
     if args.bump:
         bump(args.bump, date, problems, args.check)
+    elif args.check and cur and SEMVER.match(cur):
+        check_version_consistency(cur, problems)
 
     text = read(CODE_STRUCTURE)
     agents = read(AGENTS)
