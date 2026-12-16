@@ -25,12 +25,13 @@ public partial class Core
     {
         public static void Prefix(ITrack track, ELevels level, EPlayStyle playStyle)
         {
-            CurrentPlayStyleIsLunar = playStyle == EPlayStyle.LIGHT;
-            // 곡 분류·설정 리로드 예외가 GotoPlayScene 원본(곡 시작)까지 끊지 않게 가둔다(v2.7.5). 분류를 끝내기 전에
-            // 실패하면 지난 곡의 커스텀 상태가 남지 않도록 공식 곡으로 둔다.
-            bool decided = false;
+            // 곡 분류·설정 리로드·마라톤 준비 예외가 GotoPlayScene 원본(곡 시작)까지 끊지 않게 전체를 가둔다(v2.7.5·v2.12.16).
             try
             {
+                bool decided = false;
+                try
+                {
+                    CurrentPlayStyleIsLunar = playStyle == EPlayStyle.LIGHT;
                 PlayAssist.EndPlay(resetSessionPointer: true);
                 // Null-safe: an exception thrown from this prefix would abort GotoPlayScene itself (no song starts).
                 // GetTracks와 같은 비교(대소문자 무시): 업데이트로 카테고리 문자열 대소문자가 바뀌어도 커스텀 곡이 공식 곡으로 새지 않게
@@ -75,6 +76,11 @@ public partial class Core
             {
                 try { CustomMarathon.OnPlayStarting(track, level, playStyle, IsCustomTrackActive); }
                 catch (Exception ex) { Melon<Core>.Logger.Warning($"[Marathon] 대기열 준비 실패(이번 곡은 마라톤 없이 진행): {ex.Message}"); }
+            }
+            }
+            catch (Exception ex)
+            {
+                Melon<Core>.Logger.Warning($"[CustomChart] 곡 시작 준비 실패(게임 원래 흐름으로): {ex.Message}");
             }
         }
     }
@@ -246,10 +252,10 @@ public partial class Core
 
         public static void Postfix(FinishProcessor __instance)
         {
-            FinishProcessor_UpdatePatternTime_Patch.InvalidateCache();
-            if (__instance == null || !IsCustomTrackActive) return;
             try
             {
+                FinishProcessor_UpdatePatternTime_Patch.InvalidateCache();
+                if (!IsCustomTrackActive || __instance == null) return;
                 float customDuration = CustomSongLength();
                 if (customDuration <= 0f) customDuration = 125.0f;
 
@@ -320,8 +326,11 @@ public partial class Core
 
         public static void Prefix(FinishProcessor? __instance)
         {
-            if (!IsCustomTrackActive || __instance is null) return;
-            try { Extend(__instance); }
+            try
+            {
+                if (!IsCustomTrackActive || __instance is null) return;
+                Extend(__instance);
+            }
             catch (Exception ex)
             {
                 // 매 프레임 호출: 같은 예외로 로그가 넘치지 않게 첫 번만. 이 프레임은 게임 원래 종료 판정대로.

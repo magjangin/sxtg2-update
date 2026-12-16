@@ -89,10 +89,10 @@ public static class AttendancePopup
 
         public static void Postfix(Il2CppObjectBase __instance, bool __result)
         {
-            if (__result || _logged || _stateMissedWarned || !ModConfig.SkipAttendancePopup || __instance == null || _getState == null) return;
             // 진단용 Postfix: 상태 읽기 예외가 게임 코루틴(MoveNext)으로 새지 않게 막는다(v2.6.6, Prefix와 같은 처리)
             try
             {
+                if (__result || _logged || _stateMissedWarned || !ModConfig.SkipAttendancePopup || __instance is null || _getState == null) return;
                 int state = _getState(__instance);
                 if (state == -1)
                 {

@@ -2,6 +2,14 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.12.16] - 2026-12-16
+
+> 132차 감사 — `SourceHygieneTests` `void` 훅 예외 격리 검사를 주석 제거 + `mod/` 전체 자동 스캔으로 확장(발견된 훅 격리 보강) 및 `ParserFuzzTests` 레거시 인코딩·비-8비트 PNG 퍼징 확장. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit, `bodycheck`, `sigcheck`), **실기 미확인**. 상세는 [REVIEW_2026-12-16.md](docs/03-development/REVIEW_2026-12-16.md) 132장.
+
+### 테스트·훅 격리 (`tests/SixtarGateMod.Tests/`, `Features/Core.PlayPatches.cs`, `Features/AttendancePopup.cs`, `Features/PauseWatch.cs`)
+- `SourceHygieneTests.MediaHooksAreGuarded`가 주석을 벗긴 뒤 `mod/` 전체의 `void Prefix/Postfix`를 자동 검사하도록 확장하고, `FinishProcessor.Initialize` Postfix 등 `try` 앞 가드가 있던 훅들을 `try` 안으로 통일했습니다.
+- `ParserFuzzTests`에 임의 바이트·6종 BOM `TextDecoder` 퍼즈 테스트 1건과 1비트·4비트 팔레트+`tRNS`·16비트 PNG 시드 3종을 추가했습니다.
+
 ## [2.12.15] - 2026-12-16
 
 > 131차 감사 — `tools/lambdascan` 미지원 명령 거짓 통과·종료 코드 충돌 수정, `tools/sigcheck` 불필요 어셈블리 선로드 제거, CI PowerShell 구문 검사 추가. 모드 DLL 동작 변경 없음. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit, `bodycheck`, `sigcheck`). 상세는 [REVIEW_2026-12-16.md](docs/03-development/REVIEW_2026-12-16.md) 131장.
