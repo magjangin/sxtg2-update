@@ -361,4 +361,29 @@ public class GameBmsNormalizerTests
         Assert.Contains("#TITLE 제목\n*---- HEADER\n#WAV01 a.ogg\n#BPM 120\n", result);
         Assert.DoesNotContain("#00001:", result);
     }
+
+    [Fact]
+    public void LongNote5xSlotCollision_CancelsPairInsteadOfFlippingParity()
+    {
+        // 같은 자리(0길이)에 겹치는 51 마커 2개(중복 줄) + 뒤의 정상 롱노트(0.5~0.75) → 짝수 패리티 유지
+        string chart = "#BPM 120\n#00102:1\n#00151:01000101\n#00151:01000000\n";
+        string result = GameBmsNormalizer.Normalize(chart, out _);
+        var model = GameModel.Parse(result);
+        Assert.Single(model.Longs);
+        Assert.Equal(51, model.Longs[0].Channel);
+    }
+
+    [Fact]
+    public void TinyPositiveBpm_ClampsToMinimumInsteadOfZero()
+    {
+        string chart = "#BPM 0.0000001\n#BPM01 1e-8\n#00108:01\n#00111:01\n";
+        string result = GameBmsNormalizer.Normalize(chart, out _);
+        Assert.Contains("#BPM 0.1\n", result);
+        Assert.DoesNotContain("#BPM 0\n", result);
+        Assert.DoesNotContain(" 0\n", result);
+        // 멱등성: 다시 Normalize해도 동일하게 유지
+        Assert.Equal(result, GameBmsNormalizer.Normalize(result, out _));
+        var model = GameModel.Parse(result);
+        Assert.Single(model.Notes);
+    }
 }

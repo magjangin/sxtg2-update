@@ -138,8 +138,10 @@ public static class GameBmsNormalizer
         }
         bool valid = float.TryParse(line.Slice(sep + 1).Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out float value)
             && float.IsFinite(value) && value > 0f;
+        bool tinyBpm = valid && value < 0.1f;
+        if (tinyBpm) value = 0.1f; // BmsParser와 동일 하한: 5e-7 미만은 Number()가 "0"으로 반올림해 게임에서 240/0=Infinity 유발
         // 게임이 보는 모양: 줄 맨 앞부터 대문자 "#BPM", 이름과 값 사이는 빈칸 정확히 하나, 값은 지수 표기 없는 수
-        bool gameReadable = valid && raw.StartsWith("#BPM", StringComparison.Ordinal) && line[sep] == ' '
+        bool gameReadable = valid && !tinyBpm && raw.StartsWith("#BPM", StringComparison.Ordinal) && line[sep] == ' '
             && sep + 1 < line.Length && line[sep + 1] != ' ' && line[sep + 1] != '\t' && line.Slice(sep + 1).IndexOfAny('e', 'E') < 0;
         if (sep == 4)
         {
@@ -213,7 +215,9 @@ public static class GameBmsNormalizer
             int measure = (int)Math.Floor(snapped);
             if (!groups.TryGetValue((measure, channel), out var slots))
                 groups[(measure, channel)] = slots = new SortedDictionary<double, int>();
-            slots[snapped - measure] = value;
+            double frac = snapped - measure;
+            if (channel >= 50 && slots.ContainsKey(frac)) slots.Remove(frac); // 5x 토글 채널은 같은 자리 2개가 상쇄돼야 뒤 롱노트 짝이 안 뒤집힘
+            else slots[frac] = value;
         }
 
         foreach (var n in notes)
@@ -244,14 +248,15 @@ public static class GameBmsNormalizer
             if (line.StartsWith("#BPM", StringComparison.OrdinalIgnoreCase) || IsDataShape(line)) continue;
             sb.Append(raw).Append('\n');
         }
-        sb.Append("#BPM ").Append(Number(baseBpm)).Append('\n');
+        sb.Append("#BPM ").Append(Number(Math.Max(0.1f, baseBpm))).Append('\n');
         foreach (var (bpm, key) in keys)
-            AppendBase36(sb.Append("#BPM"), key).Append(' ').Append(Number(bpm)).Append('\n');
+            AppendBase36(sb.Append("#BPM"), key).Append(' ').Append(Number(Math.Max(0.1f, bpm))).Append('\n');
 
         // SortedDictionary 순서 = 마디, 채널 오름차순 → 게임이 롱노트 짝과 변속을 시간순으로 읽는다
         int lastBpmMeasure = 0, lastBpmResolution = 1;
         foreach (var ((measure, channel), slots) in groups)
         {
+            if (slots.Count == 0) continue;
             int limit = MaxResolution;
             if (channel == 8) // 규칙 7: 앞 변속과의 거리 × 두 줄의 칸 수 × 4가 32비트를 넘지 않는 만큼만 잘게
                 limit = (int)Math.Min(limit, int.MaxValue / (4L * (measure - lastBpmMeasure + 1) * lastBpmResolution));
@@ -259,7 +264,11 @@ public static class GameBmsNormalizer
             if (channel == 8) (lastBpmMeasure, lastBpmResolution) = (measure, resolution);
             var line = new int[resolution];
             foreach (var (frac, value) in slots)
-                line[Math.Min(resolution - 1, (int)Math.Round(frac * resolution))] = value;
+            {
+                int idx = Math.Min(resolution - 1, (int)Math.Round(frac * resolution));
+                line[idx] = channel >= 50 && line[idx] != 0 ? 0 : value;
+            }
+            if (channel >= 50 && Array.TrueForAll(line, v => v == 0)) continue;
             sb.Append('#').Append(measure.ToString("D3", CultureInfo.InvariantCulture))
                 .Append(channel.ToString("D2", CultureInfo.InvariantCulture)).Append(':');
             foreach (int value in line) AppendBase36(sb, value);
