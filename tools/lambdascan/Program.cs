@@ -153,7 +153,7 @@ if (lengthsPath != null)
         if (ok) fullyDecoded++;
     }
     Console.WriteLine($"capstone 대조: 함수 {funcs}개, 명령 {insns}개, 길이 다름 {mismatch}, 미지원에서 멈춤 {unknownStops}, 끝까지 해독 {fullyDecoded}");
-    if (mismatch > 0) fail++;
+    if (mismatch > 0 || unknownStops > 0 || funcs == 0) fail++;
 }
 // ---- BuildFingerprint (업데이트 지문 비교, UpdateGuard) ----
 {
@@ -263,7 +263,7 @@ if (lengthsPath != null)
 void FP(string name, bool ok) { if (!ok) fail++; Console.WriteLine($"{(ok ? "OK  " : "FAIL")} {name}"); }
 
 Console.WriteLine(fail == 0 ? "ALL PASS" : $"{fail} FAIL");
-return fail;
+return fail == 0 ? 0 : 1;
 
 void T2(string name, byte[] code, int own, int field, NativeLambdaScan.Result want) {
     var got = NativeLambdaScan.Scan(code, own, field, true);
