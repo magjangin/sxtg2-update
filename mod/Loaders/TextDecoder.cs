@@ -166,7 +166,12 @@ public static class TextDecoder
                     heldName = enc.WebName;
                     continue;
                 }
-                if (heldText != null && !IsMostlyHangul(text)) continue;
+                if (heldText != null)
+                {
+                    bool acceptOverride = IsMostlyHangul(text) ||
+                        (codePage is 936 or 950 && HasHalfWidthKana(heldText) && !HasHalfWidthKana(text) && IsMostlyCjk(text));
+                    if (!acceptOverride) continue;
+                }
                 encodingName = enc.WebName;
                 return text;
             }
@@ -223,6 +228,29 @@ public static class TextDecoder
             else other++;
         }
         return hangul > 0 && hangul * 3 >= (hangul + other) * 2;
+    }
+
+    /// <summary>반각 가타카나(U+FF61~FF9F)가 하나라도 포함되어 있는지.</summary>
+    internal static bool HasHalfWidthKana(string text)
+    {
+        if (string.IsNullOrEmpty(text)) return false;
+        foreach (char c in text)
+            if (c >= 0xFF61 && c <= 0xFF9F) return true;
+        return false;
+    }
+
+    /// <summary>CJK 한자가 하나 이상이고 ASCII·공백이 아닌 글자의 2/3 이상이 CJK 한자.</summary>
+    internal static bool IsMostlyCjk(string text)
+    {
+        if (string.IsNullOrEmpty(text)) return false;
+        int cjk = 0, other = 0;
+        foreach (char c in text)
+        {
+            if (c < 0x80 || char.IsWhiteSpace(c)) continue;
+            if ((c >= 0x4E00 && c <= 0x9FFF) || (c >= 0x3400 && c <= 0x4DBF)) cjk++;
+            else other++;
+        }
+        return cjk > 0 && cjk * 3 >= (cjk + other) * 2;
     }
 
     private static int _ansiCodePage = -1;
