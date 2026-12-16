@@ -15,7 +15,7 @@ using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using SixtarGateMod.Managers;
 using SixtarGateMod.Features;
 
-[assembly: MelonInfo(typeof(SixtarGateMod.Core), "SixtarGateMod", "2.12.10", "화영왕 (Hwa-young-wang)")]
+[assembly: MelonInfo(typeof(SixtarGateMod.Core), "SixtarGateMod", "2.12.11", "화영왕 (Hwa-young-wang)")]
 [assembly: MelonGame("Lyrebird Studio", "Sixtar Gate STARTRAIL")]
 // OnInitializeMelon calls PatchAll itself; without this MelonLoader auto-patches too and every hook runs twice.
 [assembly: HarmonyDontPatchAll]
@@ -449,9 +449,10 @@ public partial class Core : MelonMod
         {
             // For ALL TRACKS or any official category: Let original code execute untouched.
             // Custom tracks will NOT appear in ALL TRACKS or other categories!
-            if (__instance == null || !string.Equals(category, CUSTOM_CATEGORY_NAME, StringComparison.OrdinalIgnoreCase)) return true;
+            if (!string.Equals(category, CUSTOM_CATEGORY_NAME, StringComparison.OrdinalIgnoreCase)) return true;
             try
             {
+                if (__instance == null) return true;
                 try
                 {
                     if (CustomTrackManager.RefreshIfChanged())
