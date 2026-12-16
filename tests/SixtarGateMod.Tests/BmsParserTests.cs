@@ -366,4 +366,20 @@ public class BmsParserTests
         Assert.Equal(120f, rSingle.BaseBpm);
         Assert.Equal(2.0f, rSingle.MaxTime, 3);
     }
+
+    [Fact]
+    public void Parse_OrphanEndMarkerAndUnsupportedNative50_57_DoNotCountAsNotes()
+    {
+        var orphanEnd = BmsParser.Parse(new[] { "#BPM 120", "#00116:0305" });
+        Assert.False(orphanEnd.HasNotes);
+        Assert.Equal(0f, orphanEnd.MaxTime);
+
+        var unsupported = BmsParser.Parse(new[] { "#BPM 120", "#00150:01", "#00257:01" });
+        Assert.False(unsupported.HasNotes);
+        Assert.Equal(0f, unsupported.MaxTime);
+
+        var validNative = BmsParser.Parse(new[] { "#BPM 120", "#00151:01", "#00258:01" });
+        Assert.True(validNative.HasNotes);
+        Assert.Equal(4.0f, validNative.MaxTime, 3);
+    }
 }

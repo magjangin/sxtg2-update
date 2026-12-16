@@ -246,6 +246,7 @@ public static class BmsParser
         // A hold ends at its end marker; an end marker with no open start in its lane is ignored.
         // 레인 안의 노트는 단조 정렬되어 있고 toSeconds는 비감소이므로 레인당 마지막 유효 노트 1개만 시각을 계산한다.
         float maxTime = 0f;
+        bool hasNotes = false;
         foreach (var lane in notesByLane)
         {
             if (lane == null || lane.Count == 0) continue;
@@ -269,12 +270,11 @@ public static class BmsParser
             }
             if (hasValid)
             {
+                hasNotes = true;
                 float t = toSeconds(lastValid.Measure, lastValid.Frac);
                 if (float.IsFinite(t) && t > maxTime) maxTime = t;
             }
         }
-        bool hasNotes = false;
-        foreach (var lane in notesByLane) hasNotes |= lane is { Count: > 0 };
         return new ParseResult(baseBpm, maxTime, title, artist, hasNotes);
     }
 
@@ -420,7 +420,8 @@ public static class BmsParser
     }
 
     private static bool IsNativeNoteChannel(ReadOnlySpan<char> ch)
-        => ch.Length == 2 && ((ch[0] == '1' && ch[1] == '9') || (ch[0] == '5' && ch[1] >= '0' && ch[1] <= '9'));
+        => ch.Length == 2 && ((ch[0] == '1' && ch[1] == '9')
+            || (ch[0] == '5' && ((ch[1] >= '1' && ch[1] <= '6') || ch[1] == '8' || ch[1] == '9')));
 
     private static int FirstTokenLength(ReadOnlySpan<char> line)
     {
