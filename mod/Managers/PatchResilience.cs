@@ -122,6 +122,10 @@ public static partial class PatchResilience
                     signatureWarnings.Clear();
                     string? mismatch;
                     try { mismatch = PatchSignatureCheck.Check(type, resolved, signatureWarnings); }
+                    catch (Exception ex) when (ex is TypeLoadException or MissingMemberException or System.IO.FileNotFoundException or System.IO.FileLoadException)
+                    {
+                        mismatch = $"시그니처 대조 중 형식·멤버 로드 실패: {ex.Message}";
+                    }
                     catch (Exception ex) { mismatch = null; logger.Warning($"[Harmony/Signature] '{type.Name}' 대조 중 예외(건너뛰지 않음): {ex.Message}"); }
                     foreach (var w in signatureWarnings)
                         logger.Warning($"[Harmony/Signature] '{type.Name}' {w} — 업데이트로 형식이 바뀌었을 수 있음");
