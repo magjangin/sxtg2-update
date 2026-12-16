@@ -259,23 +259,29 @@ public static class CustomNoteSkin
 
         public static void Postfix(StartrailPatternRenderer __instance, LaneIndex index, NoteObject __result)
         {
-            // 노트가 나올 때마다 불린다: 두 기능이 다 꺼졌으면 Unity null 비교(IL2CPP 호출)도 하지 않음
-            if (!ModConfig.RandomNoteSkin && !ModConfig.CustomNotes) return;
-            if (__result is null) return;
-            if (ModConfig.RandomNoteSkin)
+            try
             {
-                if (__instance is not null) RandomNoteSkin.OnNoteSpawned(__instance, index, __result);
+                // 노트가 나올 때마다 불린다: 두 기능이 다 꺼졌으면 Unity null 비교(IL2CPP 호출)도 하지 않음
+                if (!ModConfig.RandomNoteSkin && !ModConfig.CustomNotes) return;
+                if (__result is null) return;
+                if (ModConfig.RandomNoteSkin)
+                {
+                    if (__instance is not null) RandomNoteSkin.OnNoteSpawned(__instance, index, __result);
+                }
+                else if (ModConfig.CustomNotes && EnsureLoaded()) ApplyCustom(index, __result);
             }
-            else if (ModConfig.CustomNotes && EnsureLoaded()) ApplyCustom(index, __result);
+            catch (Exception ex)
+            {
+                Core.WarnOnce(ref _applyWarned, $"{LOG_PREFIX} 적용 실패 (이후 생략)", ex);
+            }
         }
     }
 
     private static void ApplyCustom(LaneIndex index, NoteObject note)
     {
-        if (!Skinned.Add(note.Pointer)) return; // pooled object already skinned this play
-
         try
         {
+            if (!Skinned.Add(note.Pointer)) return; // pooled object already skinned this play
             var sprites = GroupOf((int)index);
             Apply(note.headImage, sprites.Head);
             Apply(note.tailImage, sprites.Tail);
@@ -286,11 +292,7 @@ public static class CustomNoteSkin
         }
         catch (Exception ex)
         {
-            if (!_applyWarned)
-            {
-                _applyWarned = true;
-                Melon<Core>.Logger.Warning($"{LOG_PREFIX} 적용 실패 (이후 생략): {ex.Message}");
-            }
+            Core.WarnOnce(ref _applyWarned, $"{LOG_PREFIX} 적용 실패 (이후 생략)", ex);
         }
     }
 
