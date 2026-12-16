@@ -107,16 +107,15 @@ public static class CustomTrackManager
         if (current == _lastHwaStamp)
             return false;
 
-        _chart = null;
-        _chartPath = null;
-        MediaOverrideManager.ClearFailed();
-        // 하위 폴더 열거가 실패하면(옮기는 중·권한) 이전 목록을 그대로 두고 지문도 그대로라 1초 뒤 다시 본다. 전에는 이때도
-        // "변경 감지 → 다시 스캔 (N곡)"을 옛 곡 수로 남기고 true를 돌려 CUSTOM 목록을 쓸데없이 다시 만들었다(v2.10.7).
+        // 하위 폴더 열거가 실패하면(옮기는 중·권한) 이전 목록·차트·자켓 실패 캐시를 그대로 두고 1초 뒤 다시 본다.
         if (!ScanHwaFolder())
         {
             Core.DebugLog($"{LOG_PREFIX} 'hwa' 폴더 변경 감지했으나 하위 폴더 열거 실패 — 이전 목록 유지(다음 확인 때 다시)");
             return false;
         }
+        _chart = null;
+        _chartPath = null;
+        MediaOverrideManager.ClearFailed();
         Melon<Core>.Logger.Msg($"{LOG_PREFIX} 'hwa' 폴더 변경 감지 → 커스텀 곡 다시 스캔 ({Albums.Count}곡, 바뀌지 않은 폴더 {_reusedLastScan}곡은 다시 읽지 않음)");
         return true;
     }
@@ -131,7 +130,12 @@ public static class CustomTrackManager
     /// </summary>
     private static long ComputeHwaStamp()
     {
-        try { return HwaStamp.Compute(HwaFolderPath); }
+        try
+        {
+            if (HwaStamp.TryCompute(HwaFolderPath, out long stamp)) return stamp;
+            Core.DebugLog($"{LOG_PREFIX} hwa 폴더 일시 접근 불가 — 이전 지문 유지(다음 확인 때 다시)");
+            return _lastHwaStamp;
+        }
         catch (Exception ex)
         {
             // 폴더를 지우거나 옮기는 중 등: 이번 확인은 "안 바뀜"으로 두고 다음 확인(1초 뒤)에 다시 본다.
