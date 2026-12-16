@@ -2,6 +2,14 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.12.17] - 2026-12-16
+
+> 133차 감사 — `AGENTS.md` 분리(`d1cf8da`) 이후 문서 드리프트 전수 정비 및 `build-release-ops.md` 테스트 수 `docs_sync.py` 자동 동기화 연동. 모드 DLL 동작 변경 없음. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit, `bodycheck`, `sigcheck`). 상세는 [REVIEW_2026-12-16.md](docs/03-development/REVIEW_2026-12-16.md) 133장.
+
+### 문서·도구 (`docs/`, `tools/docs_sync.py`)
+- `docs/README.md`에 `docs/handover/` 하위 문서 3개(`game-and-decompile.md`·`hooks-summary.md`·`build-release-ops.md`)를 색인했습니다.
+- `tools/docs_sync.py`가 `docs/handover/build-release-ops.md`의 테스트 건수도 자동 동기화·검사하도록 연동하고, `hooks-summary.md`·`HANDOVER_NOTES.md` 분할 파일명과 `CURRENT_STATUS.md` 날짜·번호 순서를 바로잡았습니다.
+
 ## [2.12.16] - 2026-12-16
 
 > 132차 감사 — `SourceHygieneTests` `void` 훅 예외 격리 검사를 주석 제거 + `mod/` 전체 자동 스캔으로 확장(발견된 훅 격리 보강) 및 `ParserFuzzTests` 레거시 인코딩·비-8비트 PNG 퍼징 확장. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit, `bodycheck`, `sigcheck`), **실기 미확인**. 상세는 [REVIEW_2026-12-16.md](docs/03-development/REVIEW_2026-12-16.md) 132장.

@@ -33,6 +33,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 MOD = ROOT / "mod"
 CODE_STRUCTURE = ROOT / "docs" / "03-development" / "CODE_STRUCTURE.md"
 AGENTS = ROOT / "AGENTS.md"
+BUILD_OPS = ROOT / "docs" / "handover" / "build-release-ops.md"
 TESTS = ROOT / "tests" / "SixtarGateMod.Tests"
 TEST_CASE = re.compile(r"(?m)^[ \t]*\[(?:Fact|InlineData)\b")
 DYNAMIC_DATA = re.compile(r"\[(?:MemberData|ClassData)\b")
@@ -110,6 +111,20 @@ def sync_tests(text: str, agents: str, problems: list[str]) -> tuple[str, str]:
                f"## 순수 모듈 테스트 (`tests/SixtarGateMod.Tests/`, {total}건)", "CODE_STRUCTURE 테스트 절 제목")
     agents = sub(agents, r"\d+개 테스트 파일 \d+건", f"{len(counts)}개 테스트 파일 {total}건", "AGENTS.md 테스트 수")
     return text, agents
+
+
+def sync_build_ops_tests(build_ops: str, problems: list[str]) -> str:
+    counts, _ = test_counts()
+    total = sum(counts.values())
+    m = re.search(r"\d+개 테스트 파일 \d+건", build_ops)
+    new = f"{len(counts)}개 테스트 파일 {total}건"
+    if not m:
+        problems.append(f"{MANUAL}build-release-ops.md 테스트 수를 찾지 못함")
+        return build_ops
+    if m.group(0) != new:
+        problems.append(f"build-release-ops.md 테스트 수: {m.group(0)} -> {new}")
+        return build_ops[: m.start()] + new + build_ops[m.end():]
+    return build_ops
 
 
 def sync_code_structure(text: str, version: str | None, date: str | None, problems: list[str]) -> str:
@@ -284,12 +299,16 @@ def main() -> int:
 
     text = read(CODE_STRUCTURE)
     agents = read(AGENTS)
+    build_ops = read(BUILD_OPS)
     new = sync_code_structure(text, args.bump, date, problems)
     new, new_agents = sync_tests(new, agents, problems)
+    new_build_ops = sync_build_ops_tests(build_ops, problems)
     if new != text and not args.check:
         write(CODE_STRUCTURE, new)
     if new_agents != agents and not args.check:
         write(AGENTS, new_agents)
+    if new_build_ops != build_ops and not args.check:
+        write(BUILD_OPS, new_build_ops)
 
     manual = [p for p in problems if p.startswith(MANUAL)]
     for p in problems:

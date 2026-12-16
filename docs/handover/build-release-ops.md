@@ -9,7 +9,7 @@
   dotnet build mod/SixtarGateMod.csproj
   ```
   - 빌드 후 `$(GameDir)\Mods\`가 있으면 `SixtarGateMod.dll`을 자동 복사함(게임 실행 중 잠겨 있으면 경고만 출력). 복사 생략 시 `-p:SkipDeploy=true`.
-- **순수 모듈 단위 테스트 (게임 DLL 불필요, 29개 테스트 파일 657건, GitHub Actions CI `ubuntu-latest` .NET 8 Release 연동, CI는 이어서 `tools/bodycheck`·`dumpdiff`(+ `--self-test`: 업데이트 점검 [2b] 새 서버·Steam 의존 멤버 거르기)·`lambdascan` 빌드도 실행, MelonLoader와 같은 **세계화 고정 모드**(`InvariantGlobalization`)로 실행 — 게임 안에서 `CultureInfo.Current*`는 늘 고정 문화권(v2.7.8)):**
+- **순수 모듈 단위 테스트 (게임 DLL 불필요, 29개 테스트 파일 669건, GitHub Actions CI `ubuntu-latest` + `windows-latest` .NET 8 Release 연동, CI는 이어서 `tools/bodycheck`·`dumpdiff`(+ `--self-test`: 업데이트 점검 [2b] 새 서버·Steam 의존 멤버 거르기)·`lambdascan` 빌드·Python/PowerShell 구문 검사도 실행, MelonLoader와 같은 **세계화 고정 모드**(`InvariantGlobalization`)로 실행 — 게임 안에서 `CultureInfo.Current*`는 늘 고정 문화권(v2.7.8)):**
   ```powershell
   dotnet test tests/SixtarGateMod.Tests/SixtarGateMod.Tests.csproj
   ```
@@ -30,7 +30,7 @@
   .\tools\release.ps1 -Publish -Deploy   # 위 + 검증한 DLL을 게임 Mods\에 넣기(게임 꺼져 있을 때, 기존 DLL은 dist\Mods-backup\에 백업) — 릴리즈 빌드만으로는 Mods\가 안 바뀜
   ```
   버전 올리기·문서 수치는 `python -I tools/docs_sync.py --next`(또는 `--bump X.Y.Z`, 낮은 버전 거부, **패치 번호가 50 이상이면 마이너 버전을 올려 `X.(Y+1).0`으로 롤오버** — 예: `2.11.66` → `2.12.0`), `--check --trx <결과.trx>`로 문서 테스트 건수·버전 표기 5곳을 실제 실행 건수·csproj와 대조(CI·`release.ps1`).
-  버전 기준은 csproj `<Version>`이며 `Core.cs` `MelonInfo`·`CHANGELOG.md` `## [<버전>]`이 다르면 중단. 릴리즈 노트 = CHANGELOG 해당 항목 + 설치 안내(게임 빌드는 1절에서 읽음) + SHA256. 이미 있는 태그면 중단하므로 먼저 세 곳의 버전을 올릴 것.
+  버전 기준은 csproj `<Version>`이며 `Core.cs` `MelonInfo`·`PROJECT_OVERVIEW.md`·`CHANGELOG.md` `## [<버전>]`이 다르면 중단. 릴리즈 노트 = CHANGELOG 해당 항목 + 설치 안내(게임 빌드는 `AGENTS.md` 머릿말에서 읽음) + SHA256. 이미 있는 태그면 중단하므로 먼저 `docs_sync.py --next`와 `CHANGELOG.md`로 버전을 올릴 것.
 - **로그:** `{GameDir}\MelonLoader\Latest.log` (정상 기동: `[Harmony] 패치 137개 모두 적용 완료`), Unity 예외는 `%USERPROFILE%\AppData\LocalLow\Lyrebird Studio\Sixtar Gate STARTRAIL\Player.log`.
   - 부팅 첫머리 `[Boot] 실행 환경: .NET …, MelonLoader …, 모드 파일 SixtarGateMod.dll (시각, 크기)`로 실제 로드된 DLL·런타임을, `[UpdateGuard]` 줄로 게임 빌드를 가른다(v2.11.54). 다른 모드가 같은 메서드를 패치하면 `[Harmony/Owners]` 경고(v2.11.53). 접두어 전체 표: [`DEBUGGING_GUIDE.md`](../03-development/DEBUGGING_GUIDE.md).
 - **오프라인 세이브 백업:** Steam 없이 플레이한 세이브는 `{GameDir}\UserData\SixtarGateMod.OfflineSave\`, 덮어쓰기·삭제 직전 상태는 `SixtarGateMod.OfflineSave.backup\yyyy-MM-dd\`에 하루 한 번·7일(v2.11.59·v2.11.60) — 되돌리기는 게임을 끄고 복사.
