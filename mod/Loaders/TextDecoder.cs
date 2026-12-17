@@ -37,6 +37,16 @@ public static class TextDecoder
     /// </summary>
     public const long MaxTextBytes = 32L * 1024 * 1024;
 
+    /// <summary>
+    /// 이미지 파일(자켓·노트 스킨 PNG/JPG) 크기 상한(v2.12.20). <see cref="PngDecoder"/>는 해독 결과를 4천만 화소로 막지만 파일 바이트는
+    /// 통째로 읽었다: 확장자만 .png/.jpg인 큰 파일(잘못 이름 붙인 영상·원본 이미지)이면 작업 스레드가 수백 MB~2GB를 한 번에 잡아
+    /// 게임이 메모리 부족으로 멈출 수 있었다. 실제 자켓은 수 MB, 4096×4096 RGBA 무압축 PNG도 64MB다.
+    /// </summary>
+    public const long MaxImageBytes = 64L * 1024 * 1024;
+
+    /// <summary>이미지 바이트(공유 읽기·일시 잠금 재시도). <see cref="MaxImageBytes"/>보다 크면 읽지 않고 <see cref="InvalidDataException"/>.</summary>
+    public static byte[] ReadImageBytesShared(string path) => ReadAllBytesShared(path, MaxImageBytes);
+
     public static string ReadAllText(string path, int[] fallbackCodePages)
         => ReadAllText(path, fallbackCodePages, MaxTextBytes);
 
@@ -95,7 +105,10 @@ public static class TextDecoder
     }
 
     private static InvalidDataException TooLarge(string path, long length, long maxBytes)
-        => new($"파일이 너무 큽니다({length.ToString("N0", CultureInfo.InvariantCulture)}바이트, 텍스트 상한 {maxBytes.ToString("N0", CultureInfo.InvariantCulture)}바이트) — 차트·설정 파일이 아닌 것 같습니다: '{Path.GetFileName(path)}'");
+    {
+        bool image = maxBytes == MaxImageBytes;
+        return new($"파일이 너무 큽니다({length.ToString("N0", CultureInfo.InvariantCulture)}바이트, {(image ? "이미지" : "텍스트")} 상한 {maxBytes.ToString("N0", CultureInfo.InvariantCulture)}바이트) — {(image ? "자켓·노트 스킨 이미지" : "차트·설정 파일")}가 아닌 것 같습니다: '{Path.GetFileName(path)}'");
+    }
 
     public static string Decode(byte[] bytes, int[] fallbackCodePages, out string encodingName)
     {

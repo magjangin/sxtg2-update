@@ -468,6 +468,23 @@ public partial class SourceHygieneTests
         Assert.True(notCritical.Count == 0, "[CriticalPatch]가 없는 게이트 패치: " + string.Join(", ", notCritical));
     }
 
+    // v2.12.20: 이미지(자켓·노트 스킨)를 읽는 파일은 크기 상한이 있는 TextDecoder.ReadImageBytesShared만 쓴다.
+    // 상한 없는 ReadAllBytesShared로 읽으면 확장자만 이미지인 큰 파일을 통째로 메모리에 올린다.
+    [Fact]
+    public void ImageReadersUseTheSizeCappedReader()
+    {
+        var offenders = new List<string>();
+        foreach (string file in ModSources())
+        {
+            string text = StripCommentsAndStrings(File.ReadAllText(file));
+            bool readsImages = text.Contains("PngDecoder.TryDecode", StringComparison.Ordinal)
+                || text.Contains("ImageConversion.LoadImage", StringComparison.Ordinal);
+            if (readsImages && text.Contains("ReadAllBytesShared(", StringComparison.Ordinal))
+                offenders.Add(Path.GetRelativePath(RepoRoot(), file));
+        }
+        Assert.True(offenders.Count == 0, "이미지를 상한 없는 ReadAllBytesShared로 읽는 파일: " + string.Join(", ", offenders));
+    }
+
     [Fact]
     public void CoreDeclaresHarmonyDontPatchAll()
     {
