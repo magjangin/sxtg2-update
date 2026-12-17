@@ -143,4 +143,13 @@ public class SteamManifestTests
     {
         Assert.Null(SteamManifest.ReadText(Path.Combine(Path.GetTempPath(), "sxtg-missing-" + Guid.NewGuid().ToString("N") + ".acf"), attempts: 0, retryDelayMs: -10));
     }
+
+    [Fact]
+    public void SteamAppsDir_TrimsMultipleTrailingSeparators()
+    {
+        string gameRoot = Path.Combine(Path.GetTempPath(), "steamapps", "common", "Sixtar Gate STARTRAIL");
+        string expected = Path.Combine(Path.GetTempPath(), "steamapps");
+        Assert.Equal(expected, SteamManifest.SteamAppsDir(gameRoot + Path.DirectorySeparatorChar + Path.DirectorySeparatorChar));
+        Assert.Null(SteamManifest.SteamAppsDir("///"));
+    }
 }

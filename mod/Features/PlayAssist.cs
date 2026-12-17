@@ -290,9 +290,10 @@ public static class PlayAssist
 
         public static void Finalizer(ScoreProcessor __instance, (Il2CppSystem.Action<int>? score, Il2CppSystem.Action<int>? reverse) __state)
         {
-            if (__instance == null) return;
+            if (__state.score is null && __state.reverse is null) return;
             try
             {
+                if (__instance == null) return;
                 if (__state.score != null) __instance.OnScoreUpdate = __state.score;
                 if (__state.reverse != null) __instance.OnReverseScoreUpdate = __state.reverse;
             }

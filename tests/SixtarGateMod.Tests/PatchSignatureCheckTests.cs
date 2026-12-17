@@ -287,6 +287,7 @@ public class PatchSignatureCheckTests
     }
 
     private static class RefObjectValueTypePatch { public static void Prefix(ref object lane) { } }
+    private static class RefObjectValueTypeResultPatch { public static void Postfix(ref object __result) { } }
     private static class BoolAsBytePatch { public static void Postfix(ref byte __result) { } }
     private static class MissingFieldInjectPatch { public static void Prefix(int ___noSuchField) { } }
     private static class WrongCaseFieldInjectPatch { public static void Prefix(string ___title) { } }
@@ -323,6 +324,7 @@ public class PatchSignatureCheckTests
     public void RefObjectForValueType_BoolVsByte_AndMissingInjectedField_AreErrors()
     {
         Assert.NotNull(Run(typeof(RefObjectValueTypePatch), nameof(Target.Judge)));
+        Assert.NotNull(Run(typeof(RefObjectValueTypeResultPatch), nameof(Target.IsOwned)));
         Assert.NotNull(Run(typeof(BoolAsBytePatch), nameof(Target.IsOwned)));
         Assert.NotNull(Run(typeof(MissingFieldInjectPatch), nameof(Target.Judge)));
         Assert.NotNull(Run(typeof(WrongFieldTypeInjectPatch), nameof(Target.Judge)));

@@ -6,6 +6,12 @@
 
 > 풀코스 5회 반복(136~140차). 1~4회차는 이 항목에 쌓고 5회차에 버전을 붙입니다. 상세는 [REVIEW_2026-12-17.md](docs/03-development/REVIEW_2026-12-17.md).
 
+### 풀코스 4회차 (139차) — 업데이트 내성·점수 훅 격리·예외 로그 고속 경로 (`Features/PlayAssist.cs`, `Managers/UpdateGuard.cs`, `Managers/SteamManifest.cs`, `Managers/PatchSignatureCheck.cs`)
+- `ScoreProcessor.UpdateScore` Finalizer에서 `__state`가 모두 null일 때 즉시 반환하고 `__instance == null` 검사를 `try` 안으로 옮겨, 점수 래핑이 꺼진 플레이에서 매 판정 IL2CPP `op_Equality` 호출을 제거하고 예외를 완전 격리했습니다.
+- `UpdateGuard.OnUnityLog`가 상한 초과 여부(`_suppressed`)를 `Volatile.Read`로 먼저 확인해, 예외 폭주 시 `FirstLine`·문자열 결합·잠금 경합을 모두 건너뛰도록 개선했습니다.
+- `SteamManifest.SteamAppsDir`가 끝 구분자가 여러 개(`\\`) 붙은 경로도 올바르게 정리하도록 수정했습니다.
+- `PatchSignatureCheck.CompareResult`가 값 형식 반환 대상에 `ref object __result`를 거부하도록 인자 대조(`Compare`)와 규칙을 통일했습니다. xUnit 673건 통과 — **실기 미확인**.
+
 ### 풀코스 3회차 (138차) — 미디어·음원·BGA·스캔 안정성 및 할당 개선 (`Managers/CustomAudioManager.cs`, `Managers/MediaOverrideManager.cs`, `Managers/HwaScan.cs`, `Features/CustomBga.cs`)
 - `CustomAudioManager.ApplyVolumes`·`PlayLocal`이 관리 조건(`Streams.Count == 0`, `string.IsNullOrEmpty`)을 Unity `== null`보다 먼저 검사하도록 바꿔 장면 전환 페이드 중 공식 곡·메뉴의 불필요한 IL2CPP 호출을 제거했습니다.
 - `MediaOverrideManager.TextureFromRgba`가 `LoadRawTextureData`에 넘기는 바이트 길이의 `int` 오버플로 상한을 명시적으로 차단했습니다.

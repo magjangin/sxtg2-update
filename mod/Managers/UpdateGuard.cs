@@ -434,6 +434,7 @@ public static class UpdateGuard
     {
         if (type != LogType.Exception && type != LogType.Assert) return;
         System.Threading.Interlocked.Increment(ref _unityExceptionCount); // 같은 예외 반복·상한 초과로 출력을 생략해도 세기는 한다(실기 확인 기록 판정용)
+        if (System.Threading.Volatile.Read(ref _suppressed) > 0) return; // 상한 초과 이후에는 문자열 할당·잠금 없이 즉시 반환
         try
         {
             string firstFrame = FirstLine(stackTrace);
@@ -441,7 +442,7 @@ public static class UpdateGuard
             bool hitLimit = false;
             lock (_logLock)
             {
-                if (_suppressed > 0) return; // 이미 상한 초과 안내 후에는 해시 조회·추가 생략
+                if (_suppressed > 0) return; // 이중 확인(경합 시 중복 안내 방지)
                 if (!_seen.Add(key)) return; // 같은 예외는 한 번만
                 // 상한을 넘으면 더 기억하지 않음(전에는 생략하면서도 계속 Add해서, 메시지마다 내용이 다른 예외가 쏟아지면 집합이 끝없이 커졌음)
                 if (_seen.Count > MaxForwardedMessages)

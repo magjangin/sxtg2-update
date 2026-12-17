@@ -279,7 +279,7 @@ public static class PatchSignatureCheck
         if (SameSizeInteger(patchType, returnType)) return null;
         if (!patchType.IsAssignableFrom(returnType))
             return $"'__result' 형식이 바뀜: 대상 반환값 {returnType.Name}을 패치 {patchType.Name}에 대입할 수 없음";
-        if (patchByRef && returnType.IsValueType && patchType != typeof(object))
+        if (patchByRef && returnType.IsValueType)
             return $"'__result' ref {patchType.Name}로 값 형식 반환값 {returnType.Name}을 받을 수 없음";
         return null;
     }
