@@ -22,7 +22,26 @@ public class ModConfigParserTests
         }, unknown);
         Assert.Empty(ModConfigParser.UnknownKeys(ModConfigParser.ParseLines(new[] { "AUTOPLAY=1", "configversion=6" }), template)); // 대소문자 무시
         Assert.Empty(ModConfigParser.UnknownKeys(null, template));
-        Assert.Empty(ModConfigParser.UnknownKeys(parsed, null));
+        Assert.Empty(ModConfigParser.UnknownKeys(parsed, (string?)null));
+    }
+
+    [Fact]
+    public void ExtractKnownKeys_MatchesTemplateOverloadAndHandlesLongEditDistance()
+    {
+        const string template = "# 주석\nConfigVersion=6\nAutoPlay=0\nHidden=0\n";
+        var known = ModConfigParser.ExtractKnownKeys(template);
+        Assert.Contains("autoplay", known);
+        Assert.Contains("Hidden", known);
+        Assert.Equal(3, known.Count);
+
+        var parsed = ModConfigParser.ParseLines(new[] { "AutoPaly=1", "Hidden=0" });
+        Assert.Equal(ModConfigParser.UnknownKeys(parsed, template), ModConfigParser.UnknownKeys(parsed, known));
+        Assert.Empty(ModConfigParser.UnknownKeys(parsed, (IReadOnlySet<string>?)null));
+
+        // 128자 초과 문자열(힙 할당 폴백 경로)에서도 편집 거리 계산이 정확해야 함
+        string longA = new string('a', 140);
+        string longB = new string('a', 139) + "b";
+        Assert.Equal(1, ModConfigParser.EditDistanceIgnoreCase(longA, longB, 2));
     }
 
     [Theory]

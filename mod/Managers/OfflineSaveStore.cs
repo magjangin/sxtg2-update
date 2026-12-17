@@ -91,11 +91,14 @@ internal static class OfflineSaveStore
     public static bool Exists(string root, string? legacyRoot, string? filename)
         => FindExisting(root, legacyRoot, filename) != null;
 
-    /// <summary>파일 내용. 어느 위치에도 없으면 null. 읽기 오류는 호출자에게 그대로 던진다.</summary>
+    /// <summary>오프라인 세이브 단일 파일 읽기 상한(64MB). 실제 게임 세이브는 수 KB~수 MB로, 비정상·손상 파일의 대량 할당을 막는다.</summary>
+    public const long MaxSaveBytes = 64L * 1024 * 1024;
+
+    /// <summary>파일 내용. 어느 위치에도 없으면 null. 읽기 오류·상한 초과는 호출자에게 그대로 던진다.</summary>
     public static byte[]? Read(string root, string? legacyRoot, string? filename)
     {
         string? path = FindExisting(root, legacyRoot, filename);
-        return path == null ? null : Loaders.TextDecoder.ReadAllBytesShared(path);
+        return path == null ? null : Loaders.TextDecoder.ReadAllBytesShared(path, MaxSaveBytes);
     }
 
     /// <summary>
@@ -142,15 +145,15 @@ internal static class OfflineSaveStore
             string dayDir = Path.Combine(backupRoot, now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
             string dest = Path.Combine(dayDir, Path.GetFileName(path));
             if (File.Exists(dest)) return;
-            byte[] previous = Loaders.TextDecoder.ReadAllBytesShared(path);
+            byte[] previous = Loaders.TextDecoder.ReadAllBytesShared(path, MaxSaveBytes);
             if (previous.Length == 0) return;
             Directory.CreateDirectory(dayDir);
             AtomicFile.WriteAllBytes(dest, previous);
             PruneBackups(backupRoot, BackupDays);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
         {
-            // 백업은 최선 노력: 디스크·권한 문제로 실패해도 세이브 쓰기는 그대로 한다.
+            // 백업은 최선 노력: 디스크·권한 문제·상한 초과(InvalidDataException은 SystemException 하위)로 실패해도 세이브 쓰기는 그대로 한다.
         }
     }
 
@@ -224,7 +227,7 @@ internal static class OfflineSaveStore
     {
         string? name = SanitizeName(filename);
         if (name == null) return false;
-        if (!string.IsNullOrWhiteSpace(root) && FindExisting(root, legacyRoot, filename) is { } existing)
+        if (!string.IsNullOrWhiteSpace(root) && FindExistingByName(root, legacyRoot, name) is { } existing)
             BackupBeforeOverwrite(root, existing, now);
         bool deleted = false;
         Exception? first = null;
@@ -251,7 +254,11 @@ internal static class OfflineSaveStore
     private static string? FindExisting(string? root, string? legacyRoot, string? filename)
     {
         string? name = SanitizeName(filename);
-        if (name == null) return null;
+        return name == null ? null : FindExistingByName(root, legacyRoot, name);
+    }
+
+    private static string? FindExistingByName(string? root, string? legacyRoot, string name)
+    {
         if (!string.IsNullOrWhiteSpace(root))
         {
             string primary = Path.Combine(root, name);

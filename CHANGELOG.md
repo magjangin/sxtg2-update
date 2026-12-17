@@ -6,6 +6,12 @@
 
 > 풀코스 5회 반복(136~140차). 1~4회차는 이 항목에 쌓고 5회차에 버전을 붙입니다. 상세는 [REVIEW_2026-12-17.md](docs/03-development/REVIEW_2026-12-17.md).
 
+### 풀코스 2회차 (137차) — 오프라인 보존·설정 I/O 내성·할당 개선 (`Features/OfflineBypass.Steam.cs`, `Managers/ModConfig*.cs`, `Managers/OfflineSaveStore.cs`)
+- `ClientDataProvider.InitializeModule` Finalizer의 `__instance == null` 검사를 `try` 안으로 옮기고, null일 때 예외를 조용히 삼키지 않고 `Core.WarnOnce`로 기록합니다.
+- `ModConfig.MigrateIfOutdated`가 `config.txt`를 `MaxTextBytes` 상한으로 한 번만 읽어 파싱과 `.bak` 백업에 재사용하도록 바꿔 중복 I/O·TOCTOU·무상한 읽기를 제거했습니다.
+- `ModConfigParser.ExtractKnownKeys`와 캐시 오버로드를 추가해 `ReloadIfChanged`의 템플릿 재파싱과 정상 설정 시 불필요한 키 정렬·할당을 없애고, `EditDistanceIgnoreCase`에 `stackalloc`을 적용했습니다.
+- `OfflineSaveStore`에 64MB 읽기 상한(`MaxSaveBytes`)을 두고 백업 예외 필터에 `InvalidDataException`을 추가했으며, `Delete`의 중복 `SanitizeName` 호출을 제거했습니다. xUnit 671건 통과 — **실기 미확인**.
+
 ### 풀코스 1회차 (136차) — 이미지 파일 크기 상한 (`Loaders/TextDecoder.cs`, `Managers/MediaOverrideManager.cs`, `Features/CustomNoteSkin.cs`)
 - 자켓·노트 스킨 이미지를 64MB 상한(`TextDecoder.MaxImageBytes`, `ReadImageBytesShared`)으로 읽습니다. 전에는 상한 없이 통째로 읽어, 확장자만 이미지인 큰 파일이면 작업 스레드가 최대 2GB를 잡을 수 있었습니다. 넘는 파일은 경고 한 줄을 남기고 건너뜁니다(노트 스킨은 그 한 장만).
 - 자켓 미리 읽기 경과 시간을 `Stopwatch`로 잽니다.
