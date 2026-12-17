@@ -2,6 +2,13 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.13.0] - 2026-12-17
+
+> 패치 번호 20 이상(`v2.12.20`) 마이너 버전 승격 재배포. 코드·동작 변경은 `v2.12.20`(풀코스 136~140차)과 동일합니다. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 674건, `bodycheck`, `sigcheck`, `docs_sync --check`), **실기 미확인**.
+
+### 릴리즈
+- 버전 표기(`SixtarGateMod.csproj`, `Core.cs`, `AGENTS.md`, `docs/`)를 `2.13.0`으로 일괄 승격해 `v2.13.0` 재배포.
+
 ## [2.12.20] - 2026-12-17
 
 > 풀코스 5회 반복(136~140차) 통합 배포. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 674건, `bodycheck` + `--self-test`, `dumpdiff --self-test`, `sigcheck`, `docs_sync --check`, Python/PowerShell 구문 검사), **실기 미확인**. 상세는 [REVIEW_2026-12-17.md](docs/03-development/REVIEW_2026-12-17.md).
