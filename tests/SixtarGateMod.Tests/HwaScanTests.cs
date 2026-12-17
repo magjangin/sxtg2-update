@@ -326,5 +326,20 @@ public sealed class HwaScanTests : IDisposable
         Assert.Empty(empty!.Albums);
         Assert.Null(HwaScan.FindNamedFile(null!, "music", HwaScan.AudioExtensions));
         Assert.Null(HwaScan.FindFirstByExtension(Array.Empty<string>(), HwaScan.BmsExtensions));
+        Assert.Equal("dir/Music.OGG", HwaScan.FindNamedFile(new[] { null!, "dir/demo.ogg", "dir/Music.OGG" }, "music", HwaScan.AudioExtensions));
+        Assert.Equal("dir/song.mp3", HwaScan.FindFirstByExtension(new[] { null!, "dir/demo.ogg", "dir/song.mp3" }, HwaScan.AudioExtensions, "demo"));
+    }
+
+    [Fact]
+    public void BuildAlbumInfo_TrimsTrailingDirectorySeparator()
+    {
+        string dir = Path.Combine(_root, "Trailing Song");
+        Directory.CreateDirectory(dir);
+        string bms = Path.Combine(dir, "chart.bms");
+        File.WriteAllText(bms, "#BPM 140\n#00111:01\n");
+
+        var album = HwaScan.BuildAlbumInfo(dir + Path.DirectorySeparatorChar, bms, new[] { bms });
+        Assert.Equal("CUSTOM_TRAILING_SONG", album.TrackId);
+        Assert.Equal("Trailing Song", album.Title);
     }
 }

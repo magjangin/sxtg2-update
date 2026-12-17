@@ -204,14 +204,16 @@ public static class MediaOverrideManager
     /// </summary>
     public static Texture2D? TextureFromRgba(int w, int h, byte[] rgba)
     {
-        if (w <= 0 || h <= 0 || rgba == null || rgba.Length < (long)w * h * 4) return null;
+        if (w <= 0 || h <= 0 || rgba == null) return null;
+        long byteLen = (long)w * h * 4;
+        if (byteLen > int.MaxValue || rgba.Length < byteLen) return null;
         if (_rawUploadBroken) return null;
         Texture2D? tex = null;
         try
         {
             tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
             var pin = System.Runtime.InteropServices.GCHandle.Alloc(rgba, System.Runtime.InteropServices.GCHandleType.Pinned);
-            try { tex.LoadRawTextureData(pin.AddrOfPinnedObject(), w * h * 4); }
+            try { tex.LoadRawTextureData(pin.AddrOfPinnedObject(), (int)byteLen); }
             finally { pin.Free(); }
             tex.Apply(false, true);
             tex.hideFlags = HideFlags.DontUnloadUnusedAsset;

@@ -244,7 +244,8 @@ public static class HwaScan
 
     public static CustomAlbumInfo BuildAlbumInfo(string folder, string bmsFile, string[] files)
     {
-        string albumName = Path.GetFileName(folder);
+        string trimmedFolder = folder.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        string albumName = Path.GetFileName(trimmedFolder);
         var album = new CustomAlbumInfo
         {
             TrackId = TrackIdFor(albumName),
@@ -346,12 +347,18 @@ public static class HwaScan
     {
         if (files == null || files.Length == 0 || string.IsNullOrEmpty(baseName) || extensions == null || extensions.Length == 0)
             return null;
+        ReadOnlySpan<char> baseSpan = baseName.AsSpan();
         foreach (var ext in extensions)
         {
-            string targetName = baseName + ext;
+            ReadOnlySpan<char> extSpan = ext.AsSpan();
+            int expectedLen = baseSpan.Length + extSpan.Length;
             foreach (var file in files)
             {
-                if (string.Equals(Path.GetFileName(file), targetName, StringComparison.OrdinalIgnoreCase))
+                if (file == null) continue;
+                ReadOnlySpan<char> name = Path.GetFileName(file.AsSpan());
+                if (name.Length == expectedLen
+                    && name.Slice(0, baseSpan.Length).Equals(baseSpan, StringComparison.OrdinalIgnoreCase)
+                    && name.Slice(baseSpan.Length).Equals(extSpan, StringComparison.OrdinalIgnoreCase))
                     return file;
             }
         }
@@ -362,14 +369,18 @@ public static class HwaScan
     {
         if (files == null || files.Length == 0 || extensions == null || extensions.Length == 0)
             return null;
+        ReadOnlySpan<char> excludedSpan = excludedNameWithoutExt.AsSpan();
         foreach (var ext in extensions)
         {
+            ReadOnlySpan<char> extSpan = ext.AsSpan();
             foreach (var file in files)
             {
+                if (file == null) continue;
+                ReadOnlySpan<char> fileSpan = file.AsSpan();
                 // Exact extension match only (Windows "*.bms" wildcards also match ".bmson").
-                if (!string.Equals(Path.GetExtension(file), ext, StringComparison.OrdinalIgnoreCase)) continue;
+                if (!Path.GetExtension(fileSpan).Equals(extSpan, StringComparison.OrdinalIgnoreCase)) continue;
                 if (excludedNameWithoutExt != null &&
-                    string.Equals(Path.GetFileNameWithoutExtension(file), excludedNameWithoutExt, StringComparison.OrdinalIgnoreCase))
+                    Path.GetFileNameWithoutExtension(fileSpan).Equals(excludedSpan, StringComparison.OrdinalIgnoreCase))
                     continue;
                 return file;
             }
