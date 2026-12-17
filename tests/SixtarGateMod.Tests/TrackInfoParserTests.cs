@@ -167,4 +167,23 @@ public class TrackInfoParserTests
         Assert.Equal("", info.Artist);
         Assert.Empty(info.Difficulties);
     }
+
+    [Fact]
+    public void ParseTrackInfo_IgnoresAppleDoubleFilesOnDirectScan()
+    {
+        string dir = Path.Combine(Path.GetTempPath(), "sxtg-appledouble-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            File.WriteAllBytes(Path.Combine(dir, "._readme.txt"), new byte[] { 0, 5, 0x16, 7, 0, 2, 0, 0 });
+            File.WriteAllText(Path.Combine(dir, "notes.txt"), "title: Real Song\nartist: Composer");
+            var info = TrackInfoParser.ParseTrackInfo(dir, "mychart");
+            Assert.Equal("Real Song", info.Title);
+            Assert.Equal("Composer", info.Artist);
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
 }

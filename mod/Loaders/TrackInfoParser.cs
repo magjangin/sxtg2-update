@@ -251,10 +251,14 @@ public static class TrackInfoParser
 
         foreach (string f in source)
         {
-            if (!Path.GetExtension(f).Equals(".txt", StringComparison.OrdinalIgnoreCase)) continue;
+            if (string.IsNullOrEmpty(f)) continue;
+            ReadOnlySpan<char> fSpan = f.AsSpan();
+            if (!Path.GetExtension(fSpan).Equals(".txt", StringComparison.OrdinalIgnoreCase)) continue;
+            ReadOnlySpan<char> name = Path.GetFileName(fSpan);
+            // macOS AppleDouble 부속 파일(._*.txt)은 직접 ParseTrackInfo(folder, chart) 호출에서도 제외한다.
+            if (name.StartsWith("._", StringComparison.Ordinal)) continue;
             firstTxt ??= f;
-            string name = Path.GetFileName(f);
-            if (chartTarget != null && chartTxt == null && name.Equals(chartTarget, StringComparison.OrdinalIgnoreCase))
+            if (chartTarget != null && chartTxt == null && name.Equals(chartTarget.AsSpan(), StringComparison.OrdinalIgnoreCase))
                 chartTxt = f;
             else if (trackInfoTxt == null && name.Equals("trackinfo.txt", StringComparison.OrdinalIgnoreCase))
                 trackInfoTxt = f;
