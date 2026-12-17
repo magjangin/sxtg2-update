@@ -150,7 +150,8 @@ public static class SteamManifest
     public static string? SteamAppsDir(string? gameRoot)
     {
         if (string.IsNullOrWhiteSpace(gameRoot)) return null;
-        string trimmed = Path.TrimEndingDirectorySeparator(gameRoot!.Trim());
+        string trimmed = gameRoot!.Trim().TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        if (trimmed.Length == 0) return null;
         return Directory.GetParent(trimmed)?.Parent?.FullName;
     }
 
