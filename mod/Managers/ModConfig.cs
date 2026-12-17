@@ -111,6 +111,8 @@ public static class ModConfig
     /// </summary>
     private static long _lastLength = -1;
 
+    private static readonly Lazy<HashSet<string>> DefaultTemplateKeys = new(() => ModConfigParser.ExtractKnownKeys(DefaultTemplate));
+
     private static string[] ReadConfigLines()
     {
         string text = Loaders.TextDecoder.ReadAllText(ConfigPath, Loaders.TextDecoder.InfoFallback);
@@ -119,13 +121,16 @@ public static class ModConfig
 
     private static void MigrateIfOutdated()
     {
-        var old = ModConfigParser.ParseLines(ReadConfigLines());
+        // 백업과 파싱이 같은 바이트를 쓰도록 MaxTextBytes 상한으로 한 번만 읽는다(중복 I/O·TOCTOU 제거).
+        byte[] rawBytes = Loaders.TextDecoder.ReadAllBytesShared(ConfigPath, Loaders.TextDecoder.MaxTextBytes);
+        string text = Loaders.TextDecoder.Decode(rawBytes, Loaders.TextDecoder.InfoFallback, out _);
+        var old = ModConfigParser.ParseLines(text.Replace("\r", "").Split('\n'));
         if (old.TryGetValue("ConfigVersion", out var v) && int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out int ver) && ver >= TEMPLATE_VERSION)
             return;
 
         var lines = ModConfigParser.BuildMigratedLines(DefaultTemplate, old, out int kept);
-        // 편집기가 config.txt를 열어 둔 상태에서도 백업이 실패하지 않도록 공유 읽기 + 원자적 쓰기를 사용한다.
-        AtomicFile.WriteAllBytes(ConfigPath + ".bak", Loaders.TextDecoder.ReadAllBytesShared(ConfigPath), durable: true);
+        // 편집기가 config.txt를 열어 둔 상태에서도 백업이 실패하지 않도록 이미 읽은 바이트를 원자적으로 쓴다.
+        AtomicFile.WriteAllBytes(ConfigPath + ".bak", rawBytes, durable: true);
         AtomicFile.WriteAllLines(ConfigPath, lines, durable: true);
         Melon<Core>.Logger.Msg($"{LOG_PREFIX} config.txt를 템플릿 v{TEMPLATE_VERSION}으로 갱신 (기존 값 {kept}개 유지, 이전 파일은 config.txt.bak으로 보존)");
     }
@@ -145,7 +150,7 @@ public static class ModConfig
             string[] lines = ReadConfigLines();
             var parsed = ModConfigParser.ParseLines(lines);
             Apply(parsed);
-            foreach (var (key, suggestion) in ModConfigParser.UnknownKeys(parsed, DefaultTemplate))
+            foreach (var (key, suggestion) in ModConfigParser.UnknownKeys(parsed, DefaultTemplateKeys.Value))
                 Melon<Core>.Logger.Warning($"{LOG_PREFIX} 알 수 없는 설정 키 '{key}' — 무시됨" + (suggestion != null ? $" ('{suggestion}'의 오타?)" : ""));
             _lastWrite = write;
             _lastLength = len;

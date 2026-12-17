@@ -186,6 +186,16 @@ public static class ModConfigParser
         return false;
     }
 
+    /// <summary>템플릿 문자열에서 대소문자 무시 키 집합을 추출한다.</summary>
+    public static HashSet<string> ExtractKnownKeys(string? template)
+    {
+        var keys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (string.IsNullOrEmpty(template)) return keys;
+        foreach (var k in ParseLines(template.Replace("\r", "").Split('\n')).Keys)
+            keys.Add(k);
+        return keys;
+    }
+
     /// <summary>
     /// 템플릿에 없는 키(오타 등)와 가장 가까운 템플릿 키 제안(v2.11.63). 전에는 <c>AutoPaly=1</c>처럼 키를 잘못 쓰면 경고 없이
     /// 무시돼 기본값으로 동작했다. 제안은 대소문자 무시 편집 거리 2 이하(짧은 키는 1)인 키 중 가장 가까운 것, 없으면 null.
@@ -193,14 +203,24 @@ public static class ModConfigParser
     /// </summary>
     public static List<(string Key, string? Suggestion)> UnknownKeys(IReadOnlyDictionary<string, string>? parsed, string? template)
     {
+        if (parsed == null || parsed.Count == 0 || string.IsNullOrEmpty(template)) return new List<(string, string?)>();
+        return UnknownKeys(parsed, ExtractKnownKeys(template));
+    }
+
+    /// <summary>미리 추출한 템플릿 키 집합(<see cref="ExtractKnownKeys"/>)으로 알 수 없는 키를 찾는다(매 재로드 템플릿 재파싱 방지).</summary>
+    public static List<(string Key, string? Suggestion)> UnknownKeys(IReadOnlyDictionary<string, string>? parsed, IReadOnlySet<string>? known)
+    {
         var result = new List<(string, string?)>();
-        if (parsed == null || parsed.Count == 0 || string.IsNullOrEmpty(template)) return result;
-        var known = ParseLines(template.Replace("\r", "").Split('\n'));
-        var unknown = new List<string>();
+        if (parsed == null || parsed.Count == 0 || known == null || known.Count == 0) return result;
+        List<string>? unknown = null;
         foreach (var key in parsed.Keys)
-            if (!known.ContainsKey(key)) unknown.Add(key);
+        {
+            if (!known.Contains(key))
+                (unknown ??= new List<string>()).Add(key);
+        }
+        if (unknown == null) return result;
         unknown.Sort(StringComparer.Ordinal);
-        var knownKeys = new List<string>(known.Keys);
+        var knownKeys = new List<string>(known);
         knownKeys.Sort(StringComparer.Ordinal); // 거리가 같으면 이름 순으로 앞선 키
         foreach (var key in unknown)
         {
@@ -221,22 +241,25 @@ public static class ModConfigParser
     internal static int EditDistanceIgnoreCase(string a, string b, int limit)
     {
         if (Math.Abs(a.Length - b.Length) > limit) return limit + 1;
-        var prev = new int[b.Length + 1];
-        var cur = new int[b.Length + 1];
-        for (int j = 0; j <= b.Length; j++) prev[j] = j;
+        int len = b.Length + 1;
+        Span<int> prev = len <= 128 ? stackalloc int[len] : new int[len];
+        Span<int> cur = len <= 128 ? stackalloc int[len] : new int[len];
+        for (int j = 0; j < len; j++) prev[j] = j;
         for (int i = 1; i <= a.Length; i++)
         {
             cur[0] = i;
             int rowMin = cur[0];
             char ca = char.ToUpperInvariant(a[i - 1]);
-            for (int j = 1; j <= b.Length; j++)
+            for (int j = 1; j < len; j++)
             {
                 int cost = ca == char.ToUpperInvariant(b[j - 1]) ? 0 : 1;
                 cur[j] = Math.Min(Math.Min(prev[j] + 1, cur[j - 1] + 1), prev[j - 1] + cost);
                 if (cur[j] < rowMin) rowMin = cur[j];
             }
             if (rowMin > limit) return limit + 1;
-            (prev, cur) = (cur, prev);
+            var tmp = prev;
+            prev = cur;
+            cur = tmp;
         }
         return Math.Min(prev[b.Length], limit + 1);
     }

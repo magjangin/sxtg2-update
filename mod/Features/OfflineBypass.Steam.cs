@@ -27,19 +27,28 @@ public static partial class OfflineBypass
     [CriticalPatch("Steam 미실행 시 오프라인 기본 프로필 폴백으로 부팅 정지 방지")]
     public static class ClientDataProvider_InitializeModule_Patch
     {
+        private static bool _nullInstanceWarned;
+
         public static Exception? Finalizer(ClientDataProvider? __instance, Exception? __exception)
         {
             if (__exception == null) return null;
-            if (__instance == null) return null;
             try
             {
+                if (__instance == null)
+                {
+                    Core.WarnOnce(ref _nullInstanceWarned, "[OfflineBypass] ClientDataProvider 인스턴스가 null이라 오프라인 프로필 대체를 건너뜀", __exception);
+                    return null;
+                }
                 Melon<Core>.Logger.Warning($"[OfflineBypass] Steam 클라이언트 초기화 실패 ({__exception.Message}), 오프라인 기본 프로필로 대체");
                 __instance.InitializeUnityEditor();
             }
             catch (Exception fallbackEx)
             {
                 Melon<Core>.Logger.Error($"[OfflineBypass] 오프라인 프로필 대체 중 오류: {fallbackEx.Message}");
-                try { __instance.HasInitialized = true; }
+                try
+                {
+                    if (__instance != null) __instance.HasInitialized = true;
+                }
                 catch (Exception ex2) { Core.DebugLog($"[OfflineBypass] HasInitialized 설정 실패: {ex2.Message}"); }
             }
             return null;
