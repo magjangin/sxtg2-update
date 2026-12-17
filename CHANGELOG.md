@@ -2,9 +2,13 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
-## [Unreleased]
+## [2.12.20] - 2026-12-17
 
-> 풀코스 5회 반복(136~140차). 1~4회차는 이 항목에 쌓고 5회차에 버전을 붙입니다. 상세는 [REVIEW_2026-12-17.md](docs/03-development/REVIEW_2026-12-17.md).
+> 풀코스 5회 반복(136~140차) 통합 배포. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 674건, `bodycheck` + `--self-test`, `dumpdiff --self-test`, `sigcheck`, `docs_sync --check`, Python/PowerShell 구문 검사), **실기 미확인**. 상세는 [REVIEW_2026-12-17.md](docs/03-development/REVIEW_2026-12-17.md).
+
+### 풀코스 5회차 (140차) — 로더 부속 파일 방어·도구 자체 검증·v2.12.20 배포 (`Loaders/TrackInfoParser.cs`, `tests/`, `docs/`)
+- `TrackInfoParser.FindTrackInfoFile`이 직접 폴더 스캔(`preloadedFiles == null`) 시에도 macOS AppleDouble 부속 파일(`._*.txt`)을 건너뛰도록 수정하고, 확장자·파일명 비교를 `ReadOnlySpan<char>` 기반으로 바꿔 문자열 할당을 제거했습니다.
+- `bodycheck --self-test`, `dumpdiff --self-test`, Python `py_compile`, PowerShell 구문 검사, `docs_sync --check` 전수 검증 및 `v2.12.20` 릴리즈 배포. xUnit 674건 통과 — **실기 미확인**.
 
 ### 풀코스 4회차 (139차) — 업데이트 내성·점수 훅 격리·예외 로그 고속 경로 (`Features/PlayAssist.cs`, `Managers/UpdateGuard.cs`, `Managers/SteamManifest.cs`, `Managers/PatchSignatureCheck.cs`)
 - `ScoreProcessor.UpdateScore` Finalizer에서 `__state`가 모두 null일 때 즉시 반환하고 `__instance == null` 검사를 `try` 안으로 옮겨, 점수 래핑이 꺼진 플레이에서 매 판정 IL2CPP `op_Equality` 호출을 제거하고 예외를 완전 격리했습니다.
