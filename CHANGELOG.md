@@ -2,6 +2,15 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [Unreleased]
+
+> 풀코스 5회 반복(136~140차). 1~4회차는 이 항목에 쌓고 5회차에 버전을 붙입니다. 상세는 [REVIEW_2026-12-17.md](docs/03-development/REVIEW_2026-12-17.md).
+
+### 풀코스 1회차 (136차) — 이미지 파일 크기 상한 (`Loaders/TextDecoder.cs`, `Managers/MediaOverrideManager.cs`, `Features/CustomNoteSkin.cs`)
+- 자켓·노트 스킨 이미지를 64MB 상한(`TextDecoder.MaxImageBytes`, `ReadImageBytesShared`)으로 읽습니다. 전에는 상한 없이 통째로 읽어, 확장자만 이미지인 큰 파일이면 작업 스레드가 최대 2GB를 잡을 수 있었습니다. 넘는 파일은 경고 한 줄을 남기고 건너뜁니다(노트 스킨은 그 한 장만).
+- 자켓 미리 읽기 경과 시간을 `Stopwatch`로 잽니다.
+- `SourceHygieneTests.ImageReadersUseTheSizeCappedReader` 추가(xUnit 670건). 오프라인 업데이트 점검(`check_update.ps1`) 전 단계 통과 — **실기 미확인**.
+
 ## [2.12.19] - 2026-12-16
 
 > 135차 감사 — 116~135차(v2.12.0~v2.12.19) 20회 연속 감사 총괄 및 최종 배포. 모드 DLL 동작 변경 없음. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 669건, `bodycheck`, `sigcheck`). 상세는 [REVIEW_2026-12-16.md](docs/03-development/REVIEW_2026-12-16.md) 135장.

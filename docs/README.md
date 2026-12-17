@@ -91,6 +91,7 @@ docs/
 - [REVIEW_2026-12-12.md](03-development/REVIEW_2026-12-12.md): 2026-12-12 15회 연속 감사 (v2.11.35 ~ v2.11.49)와 후속(v2.11.50, 100차 v2.11.51) — 85~100장, 회차 공통 절차·후보 탐색 방법 (51~84차는 CHANGELOG에만)
 - [REVIEW_2026-12-14.md](03-development/REVIEW_2026-12-14.md): 2026-12-14 15회 연속 감사 (v2.11.52 ~ v2.11.66) — 101~115장
 - [REVIEW_2026-12-16.md](03-development/REVIEW_2026-12-16.md): 2026-12-16 20회 연속 감사 (v2.12.0 ~ v2.12.19) — 116~135장
+- [REVIEW_2026-12-17.md](03-development/REVIEW_2026-12-17.md): 2026-12-17 풀코스 5회 반복 (v2.12.19 → v2.12.20) — 136~140장
 
 **handover**
 - [game-and-decompile.md](handover/game-and-decompile.md): 게임 빌드·검증 이력, UpdateGuard, 덤프·디컴파일 경로

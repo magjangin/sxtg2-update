@@ -83,7 +83,12 @@ public static class CustomNoteSkin
             try
             {
                 // 이미지 편집기가 열어 둔 PNG도 읽는다(공유 읽기, v2.6.5)
-                if (PngDecoder.TryDecode(TextDecoder.ReadAllBytesShared(file), 0, out w, out h, out var pixels)) rgba = pixels;
+                if (PngDecoder.TryDecode(TextDecoder.ReadImageBytesShared(file), 0, out w, out h, out var pixels)) rgba = pixels;
+            }
+            catch (InvalidDataException)
+            {
+                // 상한(64MB)을 넘는 파일(v2.12.20): 이 한 장만 건너뛴다. 전에는 상한이 없어 통째로 읽었고, 이 형식의 예외가
+                // 새면 작업 전체가 실패해 나머지 스킨도 모두 빠졌다. 메인 스레드의 LoadSpriteFromFile이 크기만 보고 경고를 남긴다.
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {

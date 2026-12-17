@@ -157,7 +157,8 @@ public static class MediaOverrideManager
 
     private static System.Collections.IEnumerator PreloadRoutine(List<CustomAlbumInfo> albums)
     {
-        var started = DateTime.Now;
+        // 경과 시간은 Stopwatch로(시계 보정·서머타임과 무관, 지역 시간대 변환 없음)
+        var started = System.Diagnostics.Stopwatch.StartNew();
         int loaded = 0;
         try
         {
@@ -172,7 +173,7 @@ public static class MediaOverrideManager
                 while (!done && Pending.ContainsKey(key) && Time.realtimeSinceStartup < waitUntil) yield return null;
                 if (TryCached(key, out _)) loaded++;
             }
-            Core.DebugLog($"{LOG_PREFIX} 자켓 {loaded}장 미리 로드 ({(DateTime.Now - started).TotalSeconds:F1}초)");
+            Core.DebugLog($"{LOG_PREFIX} 자켓 {loaded}장 미리 로드 ({started.Elapsed.TotalSeconds:F1}초)");
         }
         finally
         {
@@ -253,8 +254,9 @@ public static class MediaOverrideManager
                     byte[] file;
                     // 이미지 편집기가 열어 둔 자켓도 읽는다(공유 읽기, v2.6.4). 전엔 File.ReadAllBytes라 실패가 Failed에 남아
                     // 다음 hwa 재스캔 전까지 이 곡은 기본 자켓이었다.
-                    try { file = TextDecoder.ReadAllBytesShared(path); }
-                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                    // 상한(64MB)을 넘는 파일은 InvalidDataException: 읽기 실패로 같이 처리해 메인 스레드가 다시 읽지 않게 한다(v2.12.20).
+                    try { file = TextDecoder.ReadImageBytesShared(path); }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
                     {
                         return (ioFailed: true, ok: false, w: 0, h: 0, rgba: Array.Empty<byte>(), raw: (byte[]?)null, err: (string?)ex.Message);
                     }
@@ -351,7 +353,12 @@ public static class MediaOverrideManager
 
         try
         {
-            return LoadSpriteFromBytes(TextDecoder.ReadAllBytesShared(filePath), filePath);
+            return LoadSpriteFromBytes(TextDecoder.ReadImageBytesShared(filePath), filePath);
+        }
+        catch (InvalidDataException ex)
+        {
+            Melon<Core>.Logger.Warning($"{LOG_PREFIX} 이미지 파일을 읽지 않음: {ex.Message}");
+            return null;
         }
         catch (Exception ex)
         {

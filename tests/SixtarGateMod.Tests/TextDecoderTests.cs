@@ -166,8 +166,10 @@ public class TextDecoderTests
             var ex = Assert.Throws<InvalidDataException>(() => TextDecoder.ReadAllText(temp, TextDecoder.BmsFallback, maxBytes: 18));
             Assert.Contains("19바이트", ex.Message);
             Assert.False(SixtarGateMod.Managers.AtomicFile.IsTransient(ex)); // 재시도·재스캔 대기 대상 아님
-            Assert.Equal(19, TextDecoder.ReadAllBytesShared(temp).Length); // 바이트 읽기(PNG·세이브)는 상한 없음
+            Assert.Equal(19, TextDecoder.ReadAllBytesShared(temp).Length); // 세이브 바이트 읽기는 상한 없음
+            Assert.Equal(19, TextDecoder.ReadImageBytesShared(temp).Length); // 이미지는 64MB 상한(v2.12.20)
             Assert.Equal(32L * 1024 * 1024, TextDecoder.MaxTextBytes);
+            Assert.Equal(64L * 1024 * 1024, TextDecoder.MaxImageBytes);
         }
         finally { File.Delete(temp); }
     }

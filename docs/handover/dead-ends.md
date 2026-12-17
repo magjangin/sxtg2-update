@@ -53,3 +53,4 @@
 - **5x 롱노트 정규화에서 슬롯 충돌을 덮어쓰기로 처리 (v2.12.2 이전):** 5x 토글 채널에서 두 마커가 같은 슬롯에 겹칠 때 덮어쓰면 마커 수가 홀수가 돼 이후 그 레인의 모든 롱노트 시작·끝이 뒤집힌다 → `channel >= 50`은 충돌 시 토글(0길이 쌍 상쇄)로 패리티를 유지한다(v2.12.3).
 - **파괴된 `MonoBehaviour` 래퍼에 C# `??` 연산자 사용 (v2.12.7 이전):** 이전 씬에서 파괴된 `MonoBehaviour` 래퍼는 C# 참조로는 non-null이라 `?? FindObjectOfType<...>()` 폴백을 건너뛴다 → Unity `== null`로 생존성을 확인한 뒤 폴백한다(`KeyViewer.TryBindLabels`, v2.12.8).
 - **위생 검사 정규식을 주석 제거 없이·일부 파일만 대상으로 돌리기 (v2.12.15 이전):** `{` 바로 뒤에 `//` 주석이 있으면 `VoidHook` 정규식이 아예 매칭되지 않았고, 6개 파일만 하드코딩해 나머지 파일의 `try` 밖 `op_Equality`가 빠져나갔다 → `StripCommentsAndStrings` 적용 + `mod/` 전체 자동 스캔(v2.12.16).
+- **이미지 파일을 크기 확인 없이 통째로 읽기 (v2.12.20 이전):** 텍스트에만 32MB 상한을 두고 자켓·노트 스킨은 `ReadAllBytesShared`(상한 없음)로 읽어, 확장자만 `.png`/`.jpg`인 큰 파일이면 작업 스레드가 최대 2GB를 잡았다. `PngDecoder`의 화소 상한은 해독 결과만 막는다 → `TextDecoder.ReadImageBytesShared`(64MB), `SourceHygieneTests.ImageReadersUseTheSizeCappedReader`.
