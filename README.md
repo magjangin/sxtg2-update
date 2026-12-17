@@ -1,3 +1,5 @@
+[한국어](README.md) · [English](README.en.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md)
+
 # SixtarGateMod — Sixtar Gate: STARTRAIL 커스텀 곡 & 플레이 보조 모드
 
 **Sixtar Gate: STARTRAIL**(Steam, Unity IL2CPP)용 [MelonLoader](https://github.com/LavaGang/MelonLoader) 모드입니다.
