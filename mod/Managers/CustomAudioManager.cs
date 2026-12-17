@@ -76,7 +76,7 @@ public static class CustomAudioManager
     /// </param>
     public static void PlayLocal(SoundModuleForFMOD module, string filePath, ISoundModule.SoundChannel channel, float position, bool loop = false)
     {
-        if (module == null || string.IsNullOrEmpty(filePath)) return;
+        if (string.IsNullOrEmpty(filePath) || module == null) return;
         StopLocal(channel);
         module.Stop(channel);
 
@@ -138,8 +138,8 @@ public static class CustomAudioManager
     private static void ApplyVolumes(SoundModuleForFMOD? module)
     {
         // 장면 전환 페이드는 CurrectionVolume setter를 매 프레임 부른다: 커스텀 스트림이 없으면(공식 곡·메뉴)
-        // 보정 볼륨 getter(IL2CPP 호출)도 부르지 않는다.
-        if (module == null || Streams.Count == 0) return;
+        // Unity null 비교·보정 볼륨 getter(IL2CPP 호출)를 아예 부르지 않도록 관리 조건을 먼저 본다.
+        if (Streams.Count == 0 || module == null) return;
         float correction = GetCorrectionVolume(module);
         if (!float.IsFinite(correction)) correction = 1f;
         foreach (var pair in Streams)

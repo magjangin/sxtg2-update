@@ -6,6 +6,12 @@
 
 > 풀코스 5회 반복(136~140차). 1~4회차는 이 항목에 쌓고 5회차에 버전을 붙입니다. 상세는 [REVIEW_2026-12-17.md](docs/03-development/REVIEW_2026-12-17.md).
 
+### 풀코스 3회차 (138차) — 미디어·음원·BGA·스캔 안정성 및 할당 개선 (`Managers/CustomAudioManager.cs`, `Managers/MediaOverrideManager.cs`, `Managers/HwaScan.cs`, `Features/CustomBga.cs`)
+- `CustomAudioManager.ApplyVolumes`·`PlayLocal`이 관리 조건(`Streams.Count == 0`, `string.IsNullOrEmpty`)을 Unity `== null`보다 먼저 검사하도록 바꿔 장면 전환 페이드 중 공식 곡·메뉴의 불필요한 IL2CPP 호출을 제거했습니다.
+- `MediaOverrideManager.TextureFromRgba`가 `LoadRawTextureData`에 넘기는 바이트 길이의 `int` 오버플로 상한을 명시적으로 차단했습니다.
+- `CustomBga.PlayAfter` 코루틴에서 지연 대기 후 `VideoPlayer` 접근(`player != null && player.isActiveAndEnabled`)을 `try` 안으로 옮기고 관리 플래그(`_playSeq`, `IsCustomTrackActive`)를 먼저 확인하도록 보강했습니다.
+- `HwaScan.FindNamedFile`·`FindFirstByExtension`을 `ReadOnlySpan<char>` 기반으로 바꿔 스캔 중 파일명·확장자 문자열 할당을 제거하고, `BuildAlbumInfo`가 폴더 끝 구분자를 정리하도록 수정했습니다. xUnit 672건 통과 — **실기 미확인**.
+
 ### 풀코스 2회차 (137차) — 오프라인 보존·설정 I/O 내성·할당 개선 (`Features/OfflineBypass.Steam.cs`, `Managers/ModConfig*.cs`, `Managers/OfflineSaveStore.cs`)
 - `ClientDataProvider.InitializeModule` Finalizer의 `__instance == null` 검사를 `try` 안으로 옮기고, null일 때 예외를 조용히 삼키지 않고 `Core.WarnOnce`로 기록합니다.
 - `ModConfig.MigrateIfOutdated`가 `config.txt`를 `MaxTextBytes` 상한으로 한 번만 읽어 파싱과 `.bak` 백업에 재사용하도록 바꿔 중복 I/O·TOCTOU·무상한 읽기를 제거했습니다.
