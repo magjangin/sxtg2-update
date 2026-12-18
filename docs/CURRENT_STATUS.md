@@ -1,4 +1,4 @@
-[한국어](CURRENT_STATUS.md) · [English](CURRENT_STATUS.en.md) · [日本語](CURRENT_STATUS.ja.md) · [简体中文](CURRENT_STATUS.zh-CN.md)
+[한국어](CURRENT_STATUS.md) · [English](../docs-en/CURRENT_STATUS.md) · [日本語](../docs-ja/CURRENT_STATUS.md) · [简体中文](../docs-zh-CN/CURRENT_STATUS.md)
 
 # 현재 상태 (2026-12-17, v2.13.0)
 

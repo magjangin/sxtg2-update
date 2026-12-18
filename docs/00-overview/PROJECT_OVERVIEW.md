@@ -1,4 +1,4 @@
-[한국어](PROJECT_OVERVIEW.md) · [English](PROJECT_OVERVIEW.en.md) · [日本語](PROJECT_OVERVIEW.ja.md) · [简体中文](PROJECT_OVERVIEW.zh-CN.md)
+[한국어](PROJECT_OVERVIEW.md) · [English](../../docs-en/00-overview/PROJECT_OVERVIEW.md) · [日本語](../../docs-ja/00-overview/PROJECT_OVERVIEW.md) · [简体中文](../../docs-zh-CN/00-overview/PROJECT_OVERVIEW.md)
 
 # 프로젝트 개요
 

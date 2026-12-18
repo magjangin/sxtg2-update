@@ -1,4 +1,4 @@
-[한국어](AUDIO_SYSTEM.md) · [English](AUDIO_SYSTEM.en.md) · [日本語](AUDIO_SYSTEM.ja.md) · [简体中文](AUDIO_SYSTEM.zh-CN.md)
+[한국어](AUDIO_SYSTEM.md) · [English](../../docs-en/02-systems/AUDIO_SYSTEM.md) · [日本語](../../docs-ja/02-systems/AUDIO_SYSTEM.md) · [简体中文](../../docs-zh-CN/02-systems/AUDIO_SYSTEM.md)
 
 # 오디오 (FMOD Core 스트림)
 

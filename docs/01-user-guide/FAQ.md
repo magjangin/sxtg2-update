@@ -1,4 +1,4 @@
-[한국어](FAQ.md) · [English](FAQ.en.md) · [日本語](FAQ.ja.md) · [简体中文](FAQ.zh-CN.md)
+[한국어](FAQ.md) · [English](../../docs-en/01-user-guide/FAQ.md) · [日本語](../../docs-ja/01-user-guide/FAQ.md) · [简体中文](../../docs-zh-CN/01-user-guide/FAQ.md)
 
 # 자주 묻는 질문
 

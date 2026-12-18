@@ -1,4 +1,4 @@
-[한국어](HANDOVER_NOTES.md) · [English](HANDOVER_NOTES.en.md) · [日本語](HANDOVER_NOTES.ja.md) · [简体中文](HANDOVER_NOTES.zh-CN.md)
+[한국어](HANDOVER_NOTES.md) · [English](../../docs-en/03-development/HANDOVER_NOTES.md) · [日本語](../../docs-ja/03-development/HANDOVER_NOTES.md) · [简体中文](../../docs-zh-CN/03-development/HANDOVER_NOTES.md)
 
 # 상세 기술 노트 & 조사 아카이브
 

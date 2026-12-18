@@ -1,4 +1,4 @@
-[한국어](EVENTS.md) · [English](EVENTS.en.md) · [日本語](EVENTS.ja.md) · [简体中文](EVENTS.zh-CN.md)
+[한국어](EVENTS.md) · [English](../../docs-en/04-game-reference/EVENTS.md) · [日本語](../../docs-ja/04-game-reference/EVENTS.md) · [简体中文](../../docs-zh-CN/04-game-reference/EVENTS.md)
 
 # 이벤트 흔적과 게임 내장 옵션
 

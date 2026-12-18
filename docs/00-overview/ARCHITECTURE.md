@@ -1,4 +1,4 @@
-[한국어](ARCHITECTURE.md) · [English](ARCHITECTURE.en.md) · [日本語](ARCHITECTURE.ja.md) · [简体中文](ARCHITECTURE.zh-CN.md)
+[한국어](ARCHITECTURE.md) · [English](../../docs-en/00-overview/ARCHITECTURE.md) · [日本語](../../docs-ja/00-overview/ARCHITECTURE.md) · [简体中文](../../docs-zh-CN/00-overview/ARCHITECTURE.md)
 
 # 구조
 

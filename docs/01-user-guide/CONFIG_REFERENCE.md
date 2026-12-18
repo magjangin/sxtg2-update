@@ -1,4 +1,4 @@
-[한국어](CONFIG_REFERENCE.md) · [English](CONFIG_REFERENCE.en.md) · [日本語](CONFIG_REFERENCE.ja.md) · [简体中文](CONFIG_REFERENCE.zh-CN.md)
+[한국어](CONFIG_REFERENCE.md) · [English](../../docs-en/01-user-guide/CONFIG_REFERENCE.md) · [日本語](../../docs-ja/01-user-guide/CONFIG_REFERENCE.md) · [简体中文](../../docs-zh-CN/01-user-guide/CONFIG_REFERENCE.md)
 
 # 설정 파일 (`SaveCustomKey\config.txt`)
 

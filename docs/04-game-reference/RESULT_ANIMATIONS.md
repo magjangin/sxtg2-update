@@ -1,4 +1,4 @@
-[한국어](RESULT_ANIMATIONS.md) · [English](RESULT_ANIMATIONS.en.md) · [日本語](RESULT_ANIMATIONS.ja.md) · [简体中文](RESULT_ANIMATIONS.zh-CN.md)
+[한국어](RESULT_ANIMATIONS.md) · [English](../../docs-en/04-game-reference/RESULT_ANIMATIONS.md) · [日本語](../../docs-ja/04-game-reference/RESULT_ANIMATIONS.md) · [简体中文](../../docs-zh-CN/04-game-reference/RESULT_ANIMATIONS.md)
 
 # 결과 화면 연출 (시이 / 특수 곡)
 

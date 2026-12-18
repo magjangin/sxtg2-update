@@ -1,4 +1,4 @@
-[한국어](PLAY_OVERLAY.md) · [English](PLAY_OVERLAY.en.md) · [日本語](PLAY_OVERLAY.ja.md) · [简体中文](PLAY_OVERLAY.zh-CN.md)
+[한국어](PLAY_OVERLAY.md) · [English](../../docs-en/02-systems/PLAY_OVERLAY.md) · [日本語](../../docs-ja/02-systems/PLAY_OVERLAY.md) · [简体中文](../../docs-zh-CN/02-systems/PLAY_OVERLAY.md)
 
 # 판정바와 키뷰어 오버레이
 

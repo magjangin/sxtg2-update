@@ -1,4 +1,4 @@
-[한국어](DLC.md) · [English](DLC.en.md) · [日本語](DLC.ja.md) · [简体中文](DLC.zh-CN.md)
+[한국어](DLC.md) · [English](../../docs-en/04-game-reference/DLC.md) · [日本語](../../docs-ja/04-game-reference/DLC.md) · [简体中文](../../docs-zh-CN/04-game-reference/DLC.md)
 
 # DLC
 

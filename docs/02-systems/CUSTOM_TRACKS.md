@@ -1,4 +1,4 @@
-[한국어](CUSTOM_TRACKS.md) · [English](CUSTOM_TRACKS.en.md) · [日本語](CUSTOM_TRACKS.ja.md) · [简体中文](CUSTOM_TRACKS.zh-CN.md)
+[한국어](CUSTOM_TRACKS.md) · [English](../../docs-en/02-systems/CUSTOM_TRACKS.md) · [日本語](../../docs-ja/02-systems/CUSTOM_TRACKS.md) · [简体中文](../../docs-zh-CN/02-systems/CUSTOM_TRACKS.md)
 
 # 커스텀 곡과 CUSTOM 탭
 
