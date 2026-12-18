@@ -234,9 +234,10 @@ public partial class SourceHygieneTests
         Assert.True(readmeMatch.Success, "docs/README.md에서 '기준 시점: … (vX.Y.Z)'를 찾지 못함");
         Assert.Equal(ver, readmeMatch.Groups[1].Value);
 
-        string status = File.ReadLines(Path.Combine(root, "docs", "CURRENT_STATUS.md")).First();
+        string status = File.ReadLines(Path.Combine(root, "docs", "CURRENT_STATUS.md"))
+            .FirstOrDefault(l => l.StartsWith("# ")) ?? "";
         var statusMatch = Regex.Match(status, @"^# 현재 상태 \(\d{4}-\d{2}-\d{2}, v(\d+\.\d+\.\d+)\)");
-        Assert.True(statusMatch.Success, "docs/CURRENT_STATUS.md 첫 줄이 '# 현재 상태 (YYYY-MM-DD, vX.Y.Z)' 형식이 아님: " + status);
+        Assert.True(statusMatch.Success, "docs/CURRENT_STATUS.md 제목 줄이 '# 현재 상태 (YYYY-MM-DD, vX.Y.Z)' 형식이 아님: " + status);
         Assert.Equal(ver, statusMatch.Groups[1].Value);
     }
 

@@ -1,3 +1,5 @@
+[한국어](MODE_SELECT.md) · [English](MODE_SELECT.en.md) · [日本語](MODE_SELECT.ja.md) · [简体中文](MODE_SELECT.zh-CN.md)
+
 # 모드 선택 화면
 
 게임 데이터(`level5~12`의 `ModeItemController`)와 코드(`ModeItemController.Confirm/OnConfirm/OnDevelop`)를 직접 읽어 정리했습니다.

@@ -1,3 +1,5 @@
+[한국어](INSTALL_AND_LAYOUT.md) · [English](INSTALL_AND_LAYOUT.en.md) · [日本語](INSTALL_AND_LAYOUT.ja.md) · [简体中文](INSTALL_AND_LAYOUT.zh-CN.md)
+
 # 설치와 폴더 배치
 
 ## 설치

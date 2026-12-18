@@ -1,3 +1,5 @@
+[한국어](MEDIA_SYSTEM.md) · [English](MEDIA_SYSTEM.en.md) · [日本語](MEDIA_SYSTEM.ja.md) · [简体中文](MEDIA_SYSTEM.zh-CN.md)
+
 # 자켓과 BGA
 
 코드: `Managers/MediaOverrideManager.cs`, `Loaders/PngDecoder.cs`, `Features/CustomBga.cs`, `Features/CustomJackets.cs`

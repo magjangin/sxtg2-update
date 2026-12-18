@@ -1,3 +1,5 @@
+[한국어](REVERSE_ENGINEERING.md) · [English](REVERSE_ENGINEERING.en.md) · [日本語](REVERSE_ENGINEERING.ja.md) · [简体中文](REVERSE_ENGINEERING.zh-CN.md)
+
 # 게임 분석 방법
 
 게임 코드는 `GameAssembly.dll`(약 70MB) 안에 네이티브로, 게임 데이터는 `Sixtar Gate STARTRAIL_Data\` 아래 Unity 에셋으로 들어 있습니다.

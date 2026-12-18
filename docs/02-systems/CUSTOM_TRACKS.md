@@ -1,3 +1,5 @@
+[한국어](CUSTOM_TRACKS.md) · [English](CUSTOM_TRACKS.en.md) · [日本語](CUSTOM_TRACKS.ja.md) · [简体中文](CUSTOM_TRACKS.zh-CN.md)
+
 # 커스텀 곡과 CUSTOM 탭
 
 코드: `Core.cs`, `Managers/CustomTrackManager.cs`, `Features/CustomMusicSelect.cs`

@@ -1,3 +1,5 @@
+[한국어](AUDIO_SYSTEM.md) · [English](AUDIO_SYSTEM.en.md) · [日本語](AUDIO_SYSTEM.ja.md) · [简体中文](AUDIO_SYSTEM.zh-CN.md)
+
 # 오디오 (FMOD Core 스트림)
 
 코드: `Managers/CustomAudioManager.cs`, `Core.SoundModuleForFMOD_Play_Patch`

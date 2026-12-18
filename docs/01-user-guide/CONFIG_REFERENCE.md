@@ -1,3 +1,5 @@
+[한국어](CONFIG_REFERENCE.md) · [English](CONFIG_REFERENCE.en.md) · [日本語](CONFIG_REFERENCE.ja.md) · [简体中文](CONFIG_REFERENCE.zh-CN.md)
+
 # 설정 파일 (`SaveCustomKey\config.txt`)
 
 - sxtg2와 같은 `키=값` 형식입니다. `#` 또는 `//`로 시작하는 줄은 주석입니다.

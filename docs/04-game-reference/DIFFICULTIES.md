@@ -1,3 +1,5 @@
+[한국어](DIFFICULTIES.md) · [English](DIFFICULTIES.en.md) · [日本語](DIFFICULTIES.ja.md) · [简体中文](DIFFICULTIES.zh-CN.md)
+
 # 난이도
 
 ## 5단계

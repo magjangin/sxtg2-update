@@ -1,3 +1,5 @@
+[한국어](SKINS.md) · [English](SKINS.en.md) · [日本語](SKINS.ja.md) · [简体中文](SKINS.zh-CN.md)
+
 # 기어 스킨과 노트 스킨
 
 `sharedassets0.assets`의 `GearPackage` / `NotePackage`와 옵션 정의(`GearSkin`, `NoteSkin`)를 직접 읽었습니다(`tools/datadump/skin_packages.py`).

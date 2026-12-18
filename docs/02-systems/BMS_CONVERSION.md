@@ -1,3 +1,5 @@
+[한국어](BMS_CONVERSION.md) · [English](BMS_CONVERSION.en.md) · [日本語](BMS_CONVERSION.ja.md) · [简体中文](BMS_CONVERSION.zh-CN.md)
+
 # BMS 변환
 
 코드: `Loaders/SxtgBmsConverter.cs`, `Loaders/GameBmsNormalizer.cs`, `Loaders/BmsParser.cs`, `CustomTrackManager.LoadChartText`
