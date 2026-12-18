@@ -1,4 +1,4 @@
-[한국어](MODE_SELECT.md) · [English](MODE_SELECT.en.md) · [日本語](MODE_SELECT.ja.md) · [简体中文](MODE_SELECT.zh-CN.md)
+[한국어](MODE_SELECT.md) · [English](../../docs-en/04-game-reference/MODE_SELECT.md) · [日本語](../../docs-ja/04-game-reference/MODE_SELECT.md) · [简体中文](../../docs-zh-CN/04-game-reference/MODE_SELECT.md)
 
 # 모드 선택 화면
 

@@ -1,4 +1,4 @@
-[한국어](TROUBLESHOOTING.md) · [English](TROUBLESHOOTING.en.md) · [日本語](TROUBLESHOOTING.ja.md) · [简体中文](TROUBLESHOOTING.zh-CN.md)
+[한국어](TROUBLESHOOTING.md) · [English](../../docs-en/01-user-guide/TROUBLESHOOTING.md) · [日本語](../../docs-ja/01-user-guide/TROUBLESHOOTING.md) · [简体中文](../../docs-zh-CN/01-user-guide/TROUBLESHOOTING.md)
 
 # 문제 해결
 

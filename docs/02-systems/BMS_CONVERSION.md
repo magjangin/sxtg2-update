@@ -1,4 +1,4 @@
-[한국어](BMS_CONVERSION.md) · [English](BMS_CONVERSION.en.md) · [日本語](BMS_CONVERSION.ja.md) · [简体中文](BMS_CONVERSION.zh-CN.md)
+[한국어](BMS_CONVERSION.md) · [English](../../docs-en/02-systems/BMS_CONVERSION.md) · [日本語](../../docs-ja/02-systems/BMS_CONVERSION.md) · [简体中文](../../docs-zh-CN/02-systems/BMS_CONVERSION.md)
 
 # BMS 변환
 

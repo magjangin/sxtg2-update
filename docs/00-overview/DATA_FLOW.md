@@ -1,4 +1,4 @@
-[한국어](DATA_FLOW.md) · [English](DATA_FLOW.en.md) · [日本語](DATA_FLOW.ja.md) · [简体中文](DATA_FLOW.zh-CN.md)
+[한국어](DATA_FLOW.md) · [English](../../docs-en/00-overview/DATA_FLOW.md) · [日本語](../../docs-ja/00-overview/DATA_FLOW.md) · [简体中文](../../docs-zh-CN/00-overview/DATA_FLOW.md)
 
 # 데이터 흐름
 

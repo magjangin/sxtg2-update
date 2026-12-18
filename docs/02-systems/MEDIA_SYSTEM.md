@@ -1,4 +1,4 @@
-[한국어](MEDIA_SYSTEM.md) · [English](MEDIA_SYSTEM.en.md) · [日本語](MEDIA_SYSTEM.ja.md) · [简体中文](MEDIA_SYSTEM.zh-CN.md)
+[한국어](MEDIA_SYSTEM.md) · [English](../../docs-en/02-systems/MEDIA_SYSTEM.md) · [日本語](../../docs-ja/02-systems/MEDIA_SYSTEM.md) · [简体中文](../../docs-zh-CN/02-systems/MEDIA_SYSTEM.md)
 
 # 자켓과 BGA
 

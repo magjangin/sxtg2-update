@@ -1,4 +1,4 @@
-[한국어](REVERSE_ENGINEERING.md) · [English](REVERSE_ENGINEERING.en.md) · [日本語](REVERSE_ENGINEERING.ja.md) · [简体中文](REVERSE_ENGINEERING.zh-CN.md)
+[한국어](REVERSE_ENGINEERING.md) · [English](../../docs-en/03-development/REVERSE_ENGINEERING.md) · [日本語](../../docs-ja/03-development/REVERSE_ENGINEERING.md) · [简体中文](../../docs-zh-CN/03-development/REVERSE_ENGINEERING.md)
 
 # 게임 분석 방법
 

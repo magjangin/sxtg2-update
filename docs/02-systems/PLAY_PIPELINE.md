@@ -1,4 +1,4 @@
-[한국어](PLAY_PIPELINE.md) · [English](PLAY_PIPELINE.en.md) · [日本語](PLAY_PIPELINE.ja.md) · [简体中文](PLAY_PIPELINE.zh-CN.md)
+[한국어](PLAY_PIPELINE.md) · [English](../../docs-en/02-systems/PLAY_PIPELINE.md) · [日本語](../../docs-ja/02-systems/PLAY_PIPELINE.md) · [简体中文](../../docs-zh-CN/02-systems/PLAY_PIPELINE.md)
 
 # 플레이 진입과 곡 종료
 

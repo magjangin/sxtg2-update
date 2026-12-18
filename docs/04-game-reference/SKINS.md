@@ -1,4 +1,4 @@
-[한국어](SKINS.md) · [English](SKINS.en.md) · [日本語](SKINS.ja.md) · [简体中文](SKINS.zh-CN.md)
+[한국어](SKINS.md) · [English](../../docs-en/04-game-reference/SKINS.md) · [日本語](../../docs-ja/04-game-reference/SKINS.md) · [简体中文](../../docs-zh-CN/04-game-reference/SKINS.md)
 
 # 기어 스킨과 노트 스킨
 

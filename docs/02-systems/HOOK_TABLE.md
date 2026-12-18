@@ -1,4 +1,4 @@
-[한국어](HOOK_TABLE.md) · [English](HOOK_TABLE.en.md) · [日本語](HOOK_TABLE.ja.md) · [简体中文](HOOK_TABLE.zh-CN.md)
+[한국어](HOOK_TABLE.md) · [English](../../docs-en/02-systems/HOOK_TABLE.md) · [日本語](../../docs-ja/02-systems/HOOK_TABLE.md) · [简体中文](../../docs-zh-CN/02-systems/HOOK_TABLE.md)
 
 # 훅 전체 표
 

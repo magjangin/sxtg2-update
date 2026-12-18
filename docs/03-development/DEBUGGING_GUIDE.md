@@ -1,4 +1,4 @@
-[한국어](DEBUGGING_GUIDE.md) · [English](DEBUGGING_GUIDE.en.md) · [日本語](DEBUGGING_GUIDE.ja.md) · [简体中文](DEBUGGING_GUIDE.zh-CN.md)
+[한국어](DEBUGGING_GUIDE.md) · [English](../../docs-en/03-development/DEBUGGING_GUIDE.md) · [日本語](../../docs-ja/03-development/DEBUGGING_GUIDE.md) · [简体中文](../../docs-zh-CN/03-development/DEBUGGING_GUIDE.md)
 
 # 디버깅
 

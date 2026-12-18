@@ -1,4 +1,4 @@
-[한국어](IL2CPP_PITFALLS.md) · [English](IL2CPP_PITFALLS.en.md) · [日本語](IL2CPP_PITFALLS.ja.md) · [简体中文](IL2CPP_PITFALLS.zh-CN.md)
+[한국어](IL2CPP_PITFALLS.md) · [English](../../docs-en/03-development/IL2CPP_PITFALLS.md) · [日本語](../../docs-ja/03-development/IL2CPP_PITFALLS.md) · [简体中文](../../docs-zh-CN/03-development/IL2CPP_PITFALLS.md)
 
 # IL2CPP 함정 목록
 

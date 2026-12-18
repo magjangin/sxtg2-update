@@ -1,4 +1,4 @@
-[한국어](NOTE_EFFECTS_AND_SKINS.md) · [English](NOTE_EFFECTS_AND_SKINS.en.md) · [日本語](NOTE_EFFECTS_AND_SKINS.ja.md) · [简体中文](NOTE_EFFECTS_AND_SKINS.zh-CN.md)
+[한국어](NOTE_EFFECTS_AND_SKINS.md) · [English](../../docs-en/02-systems/NOTE_EFFECTS_AND_SKINS.md) · [日本語](../../docs-ja/02-systems/NOTE_EFFECTS_AND_SKINS.md) · [简体中文](../../docs-zh-CN/02-systems/NOTE_EFFECTS_AND_SKINS.md)
 
 # 노트 효과와 노트 스킨
 

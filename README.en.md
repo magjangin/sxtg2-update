@@ -147,7 +147,7 @@ tools/lambdascan/           Offline test of lambda machine code comparison
 tools/release.ps1           Version check, build, tests, sigcheck, DLL preparation, GitHub release publishing
 ```
 
-If you have questions, check the [FAQ](docs/01-user-guide/FAQ.en.md) first. More detailed documentation is in [docs/](docs/README.en.md). It is split by topic: the full list of config keys, how each feature works, the hook table, IL2CPP pitfalls, and information about the game itself (mode select, result screen sequences, skins, DLC). The original technical handover document is [AGENTS.md](AGENTS.md) (in Korean).
+If you have questions, check the [FAQ](docs-en/01-user-guide/FAQ.md) first. More detailed documentation is in [docs-en/](docs-en/README.md). It is split by topic: the full list of config keys, how each feature works, the hook table, IL2CPP pitfalls, and information about the game itself (mode select, result screen sequences, skins, DLC). The original technical handover document is [AGENTS.md](AGENTS.md) (in Korean).
 
 ## Notes
 

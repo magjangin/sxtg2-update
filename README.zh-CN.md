@@ -147,7 +147,7 @@ tools/lambdascan/           Lambda 机器码比对的离线测试
 tools/release.ps1           版本确认、构建、测试、sigcheck、DLL 准备、发布 GitHub Release
 ```
 
-有疑问时，请先查看[常见问题](docs/01-user-guide/FAQ.zh-CN.md)。更详细的文档位于 [docs/](docs/README.zh-CN.md)，按主题整理了全部设置键、各功能的工作原理、Hook 表、IL2CPP 陷阱，以及游戏本身的信息（模式选择、结算界面演出、皮肤、DLC）。技术交接的原始文档是 [AGENTS.md](AGENTS.md)（韩文）。
+有疑问时，请先查看[常见问题](docs-zh-CN/01-user-guide/FAQ.md)。更详细的文档位于 [docs-zh-CN/](docs-zh-CN/README.md)，按主题整理了全部设置键、各功能的工作原理、Hook 表、IL2CPP 陷阱，以及游戏本身的信息（模式选择、结算界面演出、皮肤、DLC）。技术交接的原始文档是 [AGENTS.md](AGENTS.md)（韩文）。
 
 ## 注意
 

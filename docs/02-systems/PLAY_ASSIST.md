@@ -1,4 +1,4 @@
-[한국어](PLAY_ASSIST.md) · [English](PLAY_ASSIST.en.md) · [日本語](PLAY_ASSIST.ja.md) · [简体中文](PLAY_ASSIST.zh-CN.md)
+[한국어](PLAY_ASSIST.md) · [English](../../docs-en/02-systems/PLAY_ASSIST.md) · [日本語](../../docs-ja/02-systems/PLAY_ASSIST.md) · [简体中文](../../docs-zh-CN/02-systems/PLAY_ASSIST.md)
 
 # 플레이 보조
 

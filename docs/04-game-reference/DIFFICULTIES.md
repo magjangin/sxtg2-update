@@ -1,4 +1,4 @@
-[한국어](DIFFICULTIES.md) · [English](DIFFICULTIES.en.md) · [日本語](DIFFICULTIES.ja.md) · [简体中文](DIFFICULTIES.zh-CN.md)
+[한국어](DIFFICULTIES.md) · [English](../../docs-en/04-game-reference/DIFFICULTIES.md) · [日本語](../../docs-ja/04-game-reference/DIFFICULTIES.md) · [简体中文](../../docs-zh-CN/04-game-reference/DIFFICULTIES.md)
 
 # 난이도
 

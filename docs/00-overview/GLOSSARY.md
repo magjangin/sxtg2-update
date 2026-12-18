@@ -1,4 +1,4 @@
-[한국어](GLOSSARY.md) · [English](GLOSSARY.en.md) · [日本語](GLOSSARY.ja.md) · [简体中文](GLOSSARY.zh-CN.md)
+[한국어](GLOSSARY.md) · [English](../../docs-en/00-overview/GLOSSARY.md) · [日本語](../../docs-ja/00-overview/GLOSSARY.md) · [简体中文](../../docs-zh-CN/00-overview/GLOSSARY.md)
 
 # 용어집
 
