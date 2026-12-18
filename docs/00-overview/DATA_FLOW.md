@@ -1,3 +1,5 @@
+[한국어](DATA_FLOW.md) · [English](DATA_FLOW.en.md) · [日本語](DATA_FLOW.ja.md) · [简体中文](DATA_FLOW.zh-CN.md)
+
 # 데이터 흐름
 
 ## 1. 게임 시작

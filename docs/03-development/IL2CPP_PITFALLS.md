@@ -1,3 +1,5 @@
+[한국어](IL2CPP_PITFALLS.md) · [English](IL2CPP_PITFALLS.en.md) · [日本語](IL2CPP_PITFALLS.ja.md) · [简体中文](IL2CPP_PITFALLS.zh-CN.md)
+
 # IL2CPP 함정 목록
 
 코드를 고치기 전에 읽으세요. 전부 이 프로젝트에서 실제로 밟은 것입니다.

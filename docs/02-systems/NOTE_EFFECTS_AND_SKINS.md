@@ -1,3 +1,5 @@
+[한국어](NOTE_EFFECTS_AND_SKINS.md) · [English](NOTE_EFFECTS_AND_SKINS.en.md) · [日本語](NOTE_EFFECTS_AND_SKINS.ja.md) · [简体中文](NOTE_EFFECTS_AND_SKINS.zh-CN.md)
+
 # 노트 효과와 노트 스킨
 
 코드: `Features/NoteEffects.cs`, `CustomNoteSkin.cs`, `RandomNoteSkin.cs`

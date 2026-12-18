@@ -1,6 +1,6 @@
 [한국어](README.md) · [English](README.en.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md)
 
-> この文書は韓国語 README の翻訳です。リンク先のドキュメントは韓国語で書かれています。
+> この文書は韓国語 README の翻訳です。
 
 # SixtarGateMod — Sixtar Gate: STARTRAIL カスタム楽曲 & プレイ補助 MOD
 
@@ -147,7 +147,7 @@ tools/lambdascan/           ラムダの機械語照合のオフラインテス�
 tools/release.ps1           バージョン確認・ビルド・テスト・sigcheck・DLL の準備・GitHub リリースの公開
 ```
 
-わからないことがあれば、まず[よくある質問](docs/01-user-guide/FAQ.md)を確認してください。より詳しいドキュメントは [docs/](docs/README.md) にあります。設定キーの全一覧、機能ごとの動作原理、フック表、IL2CPP の落とし穴、ゲーム自体の情報（モード選択、リザルト画面の演出、スキン、DLC）をトピック別に分けています。技術引き継ぎの原本は [AGENTS.md](AGENTS.md) です。
+わからないことがあれば、まず[よくある質問](docs/01-user-guide/FAQ.ja.md)を確認してください。より詳しいドキュメントは [docs/](docs/README.ja.md) にあります。設定キーの全一覧、機能ごとの動作原理、フック表、IL2CPP の落とし穴、ゲーム自体の情報（モード選択、リザルト画面の演出、スキン、DLC）をトピック別に分けています。技術引き継ぎの原本は [AGENTS.md](AGENTS.md)（韓国語）です。
 
 ## 注意
 

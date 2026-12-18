@@ -1,3 +1,5 @@
+[한국어](GLOSSARY.md) · [English](GLOSSARY.en.md) · [日本語](GLOSSARY.ja.md) · [简体中文](GLOSSARY.zh-CN.md)
+
 # 용어집
 
 | 용어 | 뜻 |

@@ -1,3 +1,5 @@
+[한국어](HANDOVER_NOTES.md) · [English](HANDOVER_NOTES.en.md) · [日本語](HANDOVER_NOTES.ja.md) · [简体中文](HANDOVER_NOTES.zh-CN.md)
+
 # 상세 기술 노트 & 조사 아카이브
 
 `AGENTS.md`를 간결하게 유지하기 위해 분리한 상세 기술 기록입니다.

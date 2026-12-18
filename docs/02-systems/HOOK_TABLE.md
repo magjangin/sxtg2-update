@@ -1,3 +1,5 @@
+[한국어](HOOK_TABLE.md) · [English](HOOK_TABLE.en.md) · [日本語](HOOK_TABLE.ja.md) · [简体中文](HOOK_TABLE.zh-CN.md)
+
 # 훅 전체 표
 
 `mod/` 소스의 `[HarmonyPatch]`를 읽어 만든 표입니다(2026-10-31, 2026-11-07·2026-11-14·2026-11-19·2026-11-30·2026-12-05 갱신: 정적 패치 클래스 137개 + `NoteEffects.cs` 동적 훅 2개 = 총 139개. 12-05 Unlock 3개·RecordAdventurePlayData 1개·OfflineBypass 10개 추가). 빌드 `26455233`·`26945073`에서도 RVA 동일 확인. RVA는 `il2cpp_dump/script.json` 기준입니다.

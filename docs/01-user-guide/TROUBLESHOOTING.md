@@ -1,3 +1,5 @@
+[한국어](TROUBLESHOOTING.md) · [English](TROUBLESHOOTING.en.md) · [日本語](TROUBLESHOOTING.ja.md) · [简体中文](TROUBLESHOOTING.zh-CN.md)
+
 # 문제 해결
 
 먼저 볼 로그 두 개:

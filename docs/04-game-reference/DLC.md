@@ -1,3 +1,5 @@
+[한국어](DLC.md) · [English](DLC.en.md) · [日本語](DLC.ja.md) · [简体中文](DLC.zh-CN.md)
+
 # DLC
 
 Steam 상점 API(`appdetails?appids=1802720`)의 DLC 목록과 상점 설명, 게임 데이터를 맞춰 봤습니다(2026-10-30).

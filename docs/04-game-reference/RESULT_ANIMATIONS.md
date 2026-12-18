@@ -1,3 +1,5 @@
+[한국어](RESULT_ANIMATIONS.md) · [English](RESULT_ANIMATIONS.en.md) · [日本語](RESULT_ANIMATIONS.ja.md) · [简体中文](RESULT_ANIMATIONS.zh-CN.md)
+
 # 결과 화면 연출 (시이 / 특수 곡)
 
 ## 결론

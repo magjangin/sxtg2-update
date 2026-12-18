@@ -1,3 +1,5 @@
+[한국어](PLAY_OVERLAY.md) · [English](PLAY_OVERLAY.en.md) · [日本語](PLAY_OVERLAY.ja.md) · [简体中文](PLAY_OVERLAY.zh-CN.md)
+
 # 판정바와 키뷰어 오버레이
 
 코드: `Features/Overlay.cs`, `JudgmentBar.cs`, `KeyViewer.cs`, `PauseWatch.cs`, `CustomMarathon.Draw`

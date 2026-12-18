@@ -1,3 +1,5 @@
+[한국어](OFFLINE_AND_UNLOCK.md) · [English](OFFLINE_AND_UNLOCK.en.md) · [日本語](OFFLINE_AND_UNLOCK.ja.md) · [简体中文](OFFLINE_AND_UNLOCK.zh-CN.md)
+
 # 오프라인·서버 종료 우회, 전곡 해금, 출석 창
 
 코드: `Features/OfflineBypass.cs`, `Features/Unlock.cs`, `Features/AttendancePopup.cs`

@@ -1,3 +1,5 @@
+[한국어](BUILD_AND_DEPLOY.md) · [English](BUILD_AND_DEPLOY.en.md) · [日本語](BUILD_AND_DEPLOY.ja.md) · [简体中文](BUILD_AND_DEPLOY.zh-CN.md)
+
 # 빌드와 배포
 
 ## 준비물

@@ -1,3 +1,5 @@
+[한국어](PLAY_ASSIST.md) · [English](PLAY_ASSIST.en.md) · [日本語](PLAY_ASSIST.ja.md) · [简体中文](PLAY_ASSIST.zh-CN.md)
+
 # 플레이 보조
 
 코드: `Features/PlayAssist.cs`
