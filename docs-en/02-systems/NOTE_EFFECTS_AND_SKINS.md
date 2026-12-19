@@ -27,7 +27,7 @@ Because `head` is the distance to the judgment line, multiplying `head` and `tai
 ## Hidden / Fade
 
 - Converts `head` into a percentage of `renderRange` height (judgment line 0, spawn edge 100) and sets the note's `CanvasGroup.alpha`.
-- Long notes fade together with their head.
+- Long notes fade with their head while falling. Once the head reaches the judgment line the game keeps it at 0 until the note ends, so from then on Fade In follows the head while Hidden / Fade Out follow the tail (v2.13.1).
 
 ## Why Hooks Are Attached Only When Used
 

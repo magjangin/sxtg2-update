@@ -27,7 +27,7 @@ tail = (tailWeight - weight) * _scrollSpeed * _noteDistanceInterval   → NoteOb
 ## 下隐 / 渐显渐隐
 
 - 将 head 换算为 renderRange 高度的百分比（判定线 0，出现端 100），设置音符的 `CanvasGroup.alpha`。
-- 长条音符以头部为基准一起消失。
+- 长条音符下落时以头部为基准一起变淡。头部到达判定线后，游戏会把头部固定在 0 直到音符结束，因此此后淡入按头部计算，下隐与淡出按尾部计算 (v2.13.1)。
 
 ## 仅在使用时挂载 Hook 的原因
 
