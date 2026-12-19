@@ -19,7 +19,8 @@ namespace SixtarGateMod.Features;
 /// and spawns a note once headWeight &lt;= weight + renderRange. Scaling head and tail by one factor changes a note's
 /// fall speed while it still reaches 0 at its timing; renderRange is widened by 1/Min so slow notes don't pop in.
 /// Hidden / Fade map head to a percentage of renderRange's height (judgement line 0, spawn edge 100) and fade the
-/// note through a CanvasGroup. Long notes fade with their head.
+/// note through a CanvasGroup. Long notes fade with their head while falling; PositioningNote then pins the head at 0
+/// until the note ends, so from there on Hidden / FadeOut follow the tail (otherwise a held note is invisible).
 /// </summary>
 public static class NoteEffects
 {
@@ -314,6 +315,22 @@ public static class NoteEffects
     {
         public CanvasGroup Group = null!; // cleared with Covers on every Register (pooled notes live for one play)
         public float Alpha = -1f;
+        public RectTransform? Tail; // resolved the first time the head reaches the judgement line
+        public bool TailResolved;
+
+        /// <summary>
+        /// 머리가 판정선에 있을 때의 꼬리 위치. set_NoteLength가 tailImage.y = 꼬리 - 머리(머리 0이면 꼬리 그대로)로 쓴 값이라
+        /// 한 프레임 전 것이다. 단타는 0. 레인 가림만 쓸 때 NoteLength 훅을 새로 붙이지 않으려고 여기서 읽는다(v2.4.5 원칙).
+        /// </summary>
+        public float ReadTail(NoteObject note)
+        {
+            if (!TailResolved)
+            {
+                TailResolved = true;
+                Tail = note.tailImage;
+            }
+            return Tail is null ? 0f : Tail.anchoredPosition.y;
+        }
     }
 
     private static void ApplyLaneCover(NoteObject note, IntPtr notePtr, float head)
@@ -332,19 +349,37 @@ public static class NoteEffects
             Covers[notePtr] = cover = new Cover { Group = group };
         }
 
-        float alpha = active
-            ? NoteCoverMath.ComputeAlpha(
-                head,
-                _baseRenderRange * _laneScale,
-                ModConfig.Hidden,
-                ModConfig.LaneCoverSoftness,
-                ModConfig.FadeIn,
-                ModConfig.FadeInStart,
-                ModConfig.FadeInLength,
-                ModConfig.FadeOut,
-                ModConfig.FadeOutStart,
-                ModConfig.FadeOutLength)
-            : 1f;
+        float alpha = 1f;
+        if (active)
+        {
+            float fullRange = _baseRenderRange * _laneScale;
+            // 머리가 판정선에 붙은 노트만 꼬리를 읽는다(내려오는 노트는 추가 IL2CPP 호출 없음)
+            float tail = head <= 0f ? cover.ReadTail(note) : 0f;
+            alpha = tail > 0f
+                ? NoteCoverMath.ComputeHeldAlpha(
+                    head,
+                    tail,
+                    fullRange,
+                    ModConfig.Hidden,
+                    ModConfig.LaneCoverSoftness,
+                    ModConfig.FadeIn,
+                    ModConfig.FadeInStart,
+                    ModConfig.FadeInLength,
+                    ModConfig.FadeOut,
+                    ModConfig.FadeOutStart,
+                    ModConfig.FadeOutLength)
+                : NoteCoverMath.ComputeAlpha(
+                    head,
+                    fullRange,
+                    ModConfig.Hidden,
+                    ModConfig.LaneCoverSoftness,
+                    ModConfig.FadeIn,
+                    ModConfig.FadeInStart,
+                    ModConfig.FadeInLength,
+                    ModConfig.FadeOut,
+                    ModConfig.FadeOutStart,
+                    ModConfig.FadeOutLength);
+        }
 
         if (cover.Alpha == alpha) return; // most notes sit fully visible or fully hidden: skip the IL2CPP call
         cover.Group.alpha = alpha;

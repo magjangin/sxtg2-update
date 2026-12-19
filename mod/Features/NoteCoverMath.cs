@@ -54,4 +54,27 @@ public static class NoteCoverMath
 
         return alpha;
     }
+
+    /// <summary>
+    /// 머리가 판정선에 닿은 롱노트(누르는 중)의 알파. 게임은 이때부터 끝날 때까지 머리를 0에 붙잡아 두므로 머리 하나로 재면
+    /// 히든·페이드 아웃에서 누르는 내내 안 보인다. 나타나는 효과(페이드 인)는 머리로, 사라지는 효과(히든·페이드 아웃)는
+    /// 아직 내려오는 꼬리로 재고 더 옅은 쪽을 쓴다.
+    /// </summary>
+    public static float ComputeHeldAlpha(
+        float head,
+        float tail,
+        float fullRange,
+        float hiddenPct,
+        float softness,
+        bool fadeIn,
+        float fadeInStart,
+        float fadeInLength,
+        bool fadeOut,
+        float fadeOutStart,
+        float fadeOutLength)
+    {
+        float entering = ComputeAlpha(head, fullRange, 0f, softness, fadeIn, fadeInStart, fadeInLength, false, 0f, 0f);
+        float leaving = ComputeAlpha(tail, fullRange, hiddenPct, softness, false, 0f, 0f, fadeOut, fadeOutStart, fadeOutLength);
+        return Math.Min(entering, leaving);
+    }
 }

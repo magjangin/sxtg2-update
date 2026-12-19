@@ -2,6 +2,15 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.13.1] - 2026-12-19
+
+> 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 677건, `bodycheck`, `sigcheck`, `docs_sync --check`), **실기 미확인**. GitHub 릴리즈는 만들지 않았습니다.
+
+### 수정 — 누르는 롱노트가 히든·페이드 아웃에서 안 보이던 문제 (`Features/NoteEffects.cs`, `Features/NoteCoverMath.cs`)
+- 게임(`PositioningNote`)은 머리가 판정선을 지난 롱노트의 머리를 끝날 때까지 0에 고정합니다. 투명도를 머리 하나로 재고 있어서 `Hidden`/`FadeOut`을 켜면 롱노트가 **누르는 내내** 투명했습니다.
+- 머리가 판정선에 닿은 뒤로는 나타나는 효과(`FadeIn`)만 머리로, 사라지는 효과(`Hidden`·`FadeOut`)는 아직 내려오는 꼬리로 재고 더 옅은 쪽을 씁니다(`NoteCoverMath.ComputeHeldAlpha`). 내려오는 동안과 단타는 전과 같습니다.
+- 꼬리 위치는 `NoteLength` 훅을 새로 붙이지 않고 `tailImage`에서 읽습니다(머리가 판정선에 닿은 노트만).
+
 ## [2.13.0] - 2026-12-17
 
 > 패치 번호 20 이상(`v2.12.20`) 마이너 버전 승격 재배포. 코드·동작 변경은 `v2.12.20`(풀코스 136~140차)과 동일합니다. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 674건, `bodycheck`, `sigcheck`, `docs_sync --check`), **실기 미확인**.

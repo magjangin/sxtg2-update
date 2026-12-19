@@ -38,6 +38,32 @@ public class NoteCoverMathTests
         Assert.Equal(1f, NoteCoverMath.ComputeAlpha(50f, 100f, 0f, 0f, false, 0f, 0f, true, 40f, 20f), precision: 4);
     }
 
+    [Fact]
+    public void HeldLongNote_StaysVisible_WhileTailIsStillAbove()
+    {
+        // 누르는 동안 게임은 머리를 0에 고정한다. 머리로만 재면 끝날 때까지 투명하다.
+        Assert.Equal(0f, NoteCoverMath.ComputeAlpha(0f, 100f, 30f, 0f, false, 0f, 0f, false, 0f, 0f), precision: 4);
+        Assert.Equal(1f, NoteCoverMath.ComputeHeldAlpha(0f, 80f, 100f, 30f, 0f, false, 0f, 0f, false, 0f, 0f), precision: 4);
+        Assert.Equal(1f, NoteCoverMath.ComputeHeldAlpha(0f, 80f, 100f, 0f, 0f, false, 0f, 0f, true, 40f, 20f), precision: 4);
+    }
+
+    [Fact]
+    public void HeldLongNote_Disappears_WhenTailEntersTheCover()
+    {
+        Assert.Equal(0f, NoteCoverMath.ComputeHeldAlpha(0f, 20f, 100f, 30f, 0f, false, 0f, 0f, false, 0f, 0f), precision: 4);
+        // FadeOut: start=40, length=20 -> 꼬리 30에서 0.5, 20 이하에서 0
+        Assert.Equal(0.5f, NoteCoverMath.ComputeHeldAlpha(0f, 30f, 100f, 0f, 0f, false, 0f, 0f, true, 40f, 20f), precision: 4);
+        Assert.Equal(0f, NoteCoverMath.ComputeHeldAlpha(0f, 10f, 100f, 0f, 0f, false, 0f, 0f, true, 40f, 20f), precision: 4);
+    }
+
+    [Fact]
+    public void HeldLongNote_FadeIn_FollowsHeadNotTail()
+    {
+        // 꼬리가 아직 위쪽(페이드 인 구간 밖)에 있어도 이미 나타난 노트가 다시 사라지지 않는다.
+        Assert.Equal(1f, NoteCoverMath.ComputeHeldAlpha(0f, 95f, 100f, 0f, 0f, true, 60f, 20f, false, 0f, 0f), precision: 4);
+        Assert.Equal(1f, NoteCoverMath.ComputeHeldAlpha(0f, float.PositiveInfinity, 100f, 30f, 10f, true, 60f, 20f, true, 40f, 20f), precision: 4);
+    }
+
     [Theory]
     [InlineData(float.NaN, 100f, 20f)]
     [InlineData(50f, float.NaN, 20f)]
