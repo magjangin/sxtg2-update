@@ -2,6 +2,16 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.13.2] - 2026-12-21
+
+> 풀코스 5회차 점검(최소 침습). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 677건, `bodycheck`, `sigcheck`, `docs_sync --check`), **실기 미확인**.
+
+### 수정 · 최적화
+- **노트 효과 (`Features/NoteEffects.cs`):** `ApplyLaneCover`에서 `CanvasGroup` 조회·추가 시 C# `??` 대신 Unity `== null` 비교를 쓰고 `note.gameObject` 프로퍼티를 1회만 읽도록 정리했습니다. 또한 `Hidden`·`FadeOut`이 모두 꺼진 경우(`FadeIn` 전용)에는 머리가 판정선에 닿아도 불필요한 `Cover.ReadTail`(`tailImage.anchoredPosition.y` IL2CPP 호출)을 건너뜁니다.
+- **커스텀 노트 스킨 (`Features/CustomNoteSkin.cs`):** `EnsureLoadedCore`에서 대소문자만 다른 동일 이름 스프라이트가 덮어써질 때 기존 `Sprite`/`Texture2D`를 먼저 해제하도록 누수 방어를 추가했습니다.
+- **ICF 스캐너 (`Managers/IcfScanner.cs`):** `Scan` 결과 기록 시 `IntPtr.Zero` 주소를 건너뛰어 잘못된 `-_base` RVA 항목이 캐시에 들어가지 않도록 방어했습니다.
+- **업데이트 감시 (`Managers/UpdateGuard.cs`):** `OnUnityLog`의 예외 상한 도달 플래그(`_suppressed`) 쓰기를 `Volatile.Write`로 명시해 상한 초과 후 고속 경로의 `Volatile.Read`와 획득·해제 짝을 맞췄습니다.
+
 ## [2.13.1] - 2026-12-19
 
 > 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 677건, `bodycheck`, `sigcheck`, `docs_sync --check`), **실기 미확인**. GitHub 릴리즈는 만들지 않았습니다.

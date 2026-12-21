@@ -200,7 +200,16 @@ public static class CustomNoteSkin
                     if (sprite == null) UnityEngine.Object.Destroy(tex);
                 }
                 sprite ??= MediaOverrideManager.LoadSpriteFromFile(d.Path);
-                if (sprite != null) nextSprites[d.Name] = sprite;
+                if (sprite != null)
+                {
+                    if (nextSprites.TryGetValue(d.Name, out var prevSprite) && prevSprite != null)
+                    {
+                        var prevTex = prevSprite.texture;
+                        UnityEngine.Object.Destroy(prevSprite);
+                        if (prevTex != null) UnityEngine.Object.Destroy(prevTex);
+                    }
+                    nextSprites[d.Name] = sprite;
+                }
                 else if (d.IoError) anyFailed = true;
             }
         }

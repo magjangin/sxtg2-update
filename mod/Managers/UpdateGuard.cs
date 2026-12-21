@@ -448,8 +448,9 @@ public static class UpdateGuard
                 if (_seen.Count > MaxForwardedMessages)
                 {
                     _seen.Remove(key);
-                    hitLimit = _suppressed++ == 0;
+                    hitLimit = _suppressed == 0;
                     if (!hitLimit) return;
+                    System.Threading.Volatile.Write(ref _suppressed, 1);
                 }
             }
             if (hitLimit)

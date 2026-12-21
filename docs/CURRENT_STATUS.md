@@ -1,6 +1,6 @@
 [한국어](CURRENT_STATUS.md) · [English](../docs-en/CURRENT_STATUS.md) · [日本語](../docs-ja/CURRENT_STATUS.md) · [简体中文](../docs-zh-CN/CURRENT_STATUS.md)
 
-# 현재 상태 (2026-12-19, v2.13.1)
+# 현재 상태 (2026-12-21, v2.13.2)
 
 게임 Steam Build `26945073`(`Release 1 (1028)`, v2.4.3 커스텀 곡 플레이~결과 화면 실기 검증), MelonLoader 0.7.3, 정적 패치 클래스 137개 + 동적 훅 2개 = 139개(`[Harmony] 패치 137개 모두 적용 완료`). v2.4.4 이후 변경분(현재 버전까지)은 오프라인 검증 완료(실기 미확인). 시작 로그의 `[UpdateGuard] 게임 빌드 … (실기 검증된 빌드)`로 빌드 확인.
 
@@ -140,6 +140,7 @@
 94. 116~135차·20회 연속 감사·v2.12.0~v2.12.19 (2026-12-16, [상세](03-development/REVIEW_2026-12-16.md) 116~135장): 버전 롤오버 규칙(`patch >= 50` 마이너 올림·`docs_sync --next`·`--check` 버전 5곳 대조 수정), 오프라인(`FSForSteam` `BlockSave=0` 강제종료 수정·`OfflineBypass*` 14개 훅 격리), 로더(`TextDecoder` GBK 모지바케 수정·`GameBmsNormalizer` 5x 토글 패리티/극소 BPM 클램프·`SxtgBmsConverter` 빈 16번 줄 오판·`BmsParser` 고립 마커/50·57 제외), 업데이트 내성(`OfflineCandidates` 제네릭 시그니처·`LambdaTranslator` 미검증 집계·`ScanLoose` 경계·`IcfScanner` 빈 캐시/음수 RVA·`PatchResilience` 예외/폴백), 안정성·성능(`Overlay` 부분 초기화 누수·`KeyViewer` 파괴 `MonoBehaviour`·`CustomNoteSkin`/`NoteEffects`/`Core`/`CustomMusicSelect` 격리·`JudgmentBar` 12회 IL2CPP 호출 제거·`MediaOverrideManager` 값 키/GPU 회수·`HwaStamp`/`ModConfig`/`UpdateGuard` I/O 내성·`PngDecoder`/`OfflineSaveStore` 할당 제거), 도구·CI·문서(`lambdascan`·`sigcheck`·CI PS 구문 검사·전 파일 `void` 훅 위생 검사·퍼즈 확장·handover 색인·`git gc`·`dead-ends`). xUnit 657 → **669건**. 모드 동작 변경은 **실기 미확인**. 게임 빌드 변화 없음(`26945073`).
 95. 136~140차·풀코스 5회 반복·v2.12.20 (2026-12-17, [상세](03-development/REVIEW_2026-12-17.md) 136~140장): 1회차(이미지 64MB 상한·`Stopwatch`·업데이트 점검), 2회차(`ClientDataProvider` Finalizer 격리·`ModConfig` 단일 읽기/키 캐시/`stackalloc`·`OfflineSaveStore` 64MB 상한), 3회차(`CustomAudioManager` 관리 조건 선행·`TextureFromRgba` 오버플로 가드·`CustomBga.PlayAfter` 격리·`HwaScan` Span 무할당/끝 구분자 정리), 4회차(`ScoreProcessor` Finalizer 조기 반환·`UpdateGuard.OnUnityLog` `Volatile.Read` 고속 경로·`SteamManifest.SteamAppsDir` 연속 구분자 정리·`PatchSignatureCheck.CompareResult` `ref object` 통일), 5회차(`TrackInfoParser` AppleDouble 필터·Span 무할당·전 도구 자체 검증·v2.12.20 배포). xUnit 669 → **674건**. **실기 미확인**.
 96. 누르는 롱노트 가림·v2.13.1 (2026-12-19): 머리가 판정선에 고정된 롱노트를 머리로만 재서 히든·페이드 아웃에서 누르는 내내 투명하던 것을 꼬리 기준으로 수정(`NoteCoverMath.ComputeHeldAlpha`). xUnit 677건, **실기 미확인**.
+97. 풀코스 5회차 점검·v2.13.2 (2026-12-21): `NoteEffects.ApplyLaneCover` Unity `== null`·`note.gameObject` 1회 조회 및 `FadeIn` 전용 시 `ReadTail` IL2CPP 호출 생략, `CustomNoteSkin` 중복 키 스프라이트 해제, `IcfScanner` `IntPtr.Zero` 가드, `UpdateGuard` `_suppressed` `Volatile.Write` 짝 맞춤. **실기 미확인**.
 
 ## 알려진 한계
 

@@ -343,7 +343,9 @@ public static class NoteEffects
         if (!Covers.TryGetValue(notePtr, out cover))
         {
             if (!active) return; // never touched, nothing to restore
-            var group = note.gameObject.GetComponent<CanvasGroup>() ?? note.gameObject.AddComponent<CanvasGroup>();
+            var go = note.gameObject;
+            var group = go.GetComponent<CanvasGroup>();
+            if (group == null) group = go.AddComponent<CanvasGroup>();
             group.interactable = false;
             group.blocksRaycasts = false;
             Covers[notePtr] = cover = new Cover { Group = group };
@@ -353,8 +355,8 @@ public static class NoteEffects
         if (active)
         {
             float fullRange = _baseRenderRange * _laneScale;
-            // 머리가 판정선에 붙은 노트만 꼬리를 읽는다(내려오는 노트는 추가 IL2CPP 호출 없음)
-            float tail = head <= 0f ? cover.ReadTail(note) : 0f;
+            // 머리가 판정선에 붙었고 사라지는 효과(Hidden/FadeOut)가 켜진 노트만 꼬리를 읽는다(FadeIn 전용·내려오는 노트는 추가 IL2CPP 호출 없음)
+            float tail = head <= 0f && (ModConfig.Hidden > 0f || ModConfig.FadeOut) ? cover.ReadTail(note) : 0f;
             alpha = tail > 0f
                 ? NoteCoverMath.ComputeHeldAlpha(
                     head,

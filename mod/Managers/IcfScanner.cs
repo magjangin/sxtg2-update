@@ -150,6 +150,7 @@ public static class IcfScanner
 
         foreach (var code in wanted)
         {
+            if (code == IntPtr.Zero) continue;
             counts.TryGetValue(code, out int n);
             names.TryGetValue(code, out var list);
             // il2cpp_image_get_class 루프에서 한 번도 안 나온 주소(예: 닫힌 제네릭 클래스의 메서드)는
