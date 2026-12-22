@@ -4,7 +4,7 @@
 
 ## [2.13.2] - 2026-12-21
 
-> 풀코스 5회차 점검(최소 침습). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 677건, `bodycheck`, `sigcheck`, `docs_sync --check`), **실기 미확인**.
+> 풀코스 5회차 점검(최소 침습). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 677건, `bodycheck`, `sigcheck`, `docs_sync --check`), 실기 부팅 확인(2026-12-22, Build `26945073`: 패치 137개 모두 적용·커스텀 곡 15곡 인식), **플레이는 미확인**.
 
 ### 수정 · 최적화
 - **노트 효과 (`Features/NoteEffects.cs`):** `ApplyLaneCover`에서 `CanvasGroup` 조회·추가 시 C# `??` 대신 Unity `== null` 비교를 쓰고 `note.gameObject` 프로퍼티를 1회만 읽도록 정리했습니다. 또한 `Hidden`·`FadeOut`이 모두 꺼진 경우(`FadeIn` 전용)에는 머리가 판정선에 닿아도 불필요한 `Cover.ReadTail`(`tailImage.anchoredPosition.y` IL2CPP 호출)을 건너뜁니다.

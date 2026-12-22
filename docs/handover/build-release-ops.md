@@ -33,6 +33,7 @@
   버전 기준은 csproj `<Version>`이며 `Core.cs` `MelonInfo`·`PROJECT_OVERVIEW.md`·`CHANGELOG.md` `## [<버전>]`이 다르면 중단. 릴리즈 노트 = CHANGELOG 해당 항목 + 설치 안내(게임 빌드는 `AGENTS.md` 머릿말에서 읽음) + SHA256. 이미 있는 태그면 중단하므로 먼저 `docs_sync.py --next`와 `CHANGELOG.md`로 버전을 올릴 것.
 - **로그:** `{GameDir}\MelonLoader\Latest.log` (정상 기동: `[Harmony] 패치 137개 모두 적용 완료`), Unity 예외는 `%USERPROFILE%\AppData\LocalLow\Lyrebird Studio\Sixtar Gate STARTRAIL\Player.log`.
   - 부팅 첫머리 `[Boot] 실행 환경: .NET …, MelonLoader …, 모드 파일 SixtarGateMod.dll (시각, 크기)`로 실제 로드된 DLL·런타임을, `[UpdateGuard]` 줄로 게임 빌드를 가른다(v2.11.54). 다른 모드가 같은 메서드를 패치하면 `[Harmony/Owners]` 경고(v2.11.53). 접두어 전체 표: [`DEBUGGING_GUIDE.md`](../03-development/DEBUGGING_GUIDE.md).
+  - 창 없이 부팅만 확인하려면 `-batchmode -nographics --melonloader.hideconsole`로 띄운다(2026-12-22 확인: 패치 137개 적용·곡 검색·`Splash` 씬까지 진행됨). 소리는 나므로 볼륨 믹서에서 그 프로세스를 음소거할 것.
 - **오프라인 세이브 백업:** Steam 없이 플레이한 세이브는 `{GameDir}\UserData\SixtarGateMod.OfflineSave\`, 덮어쓰기·삭제 직전 상태는 `SixtarGateMod.OfflineSave.backup\yyyy-MM-dd\`에 하루 한 번·7일(v2.11.59·v2.11.60) — 되돌리기는 게임을 끄고 복사.
 
 ## GitHub 릴리스 배포 규칙
