@@ -268,11 +268,41 @@ public class SxtgBmsConverterTests
     [Fact]
     public void NormalizeValueWidth_RewritesBpm3CharHeadersAndChannel03()
     {
-        string sxtg3 = "#WAV001 hit.wav\n#BPM00A 200\n#00103:0010F0\n#00116:001000\n";
+        // 2로 나눠떨어지지 않는 03 줄만 3자리로 본다. 짝수 길이는 규격대로 2자리(16진)다.
+        string sxtg3 = "#WAV001 hit.wav\n#BPM00A 200\n#00103:0000F0000\n#00108:00000A\n#00116:001000\n";
         string normalized = SxtgBmsConverter.NormalizeValueWidth(sxtg3, out bool changed);
         Assert.True(changed);
         Assert.Contains("#BPM0A 200", normalized);
-        Assert.Contains("#00103:01F0", normalized);
+        Assert.Contains("#00103:00F000", normalized);
+        Assert.Contains("#00108:000A", normalized);
+    }
+
+    [Fact]
+    public void NormalizeValueWidth_KeepsTwoCharBpmLinesOfThreeCharChart()
+    {
+        // iBMSC 계열 편집기는 #WAV001 차트에서도 03/08을 두 글자로 저장한다. 길이가 6의 배수면 세 글자로도 나눠떨어져 다른 자리로 바뀌었다(v2.13.3).
+        string sxtg3 = "#WAV001 hit.wav\n#BPM 120\n#BPM01 240\n#00103:000078\n#00208:000001\n#00316:001000\n";
+        string normalized = SxtgBmsConverter.NormalizeValueWidth(sxtg3, out bool changed);
+        Assert.True(changed);
+        Assert.Contains("#00103:000078\n", normalized);
+        Assert.Contains("#00208:000001\n", normalized);
+        Assert.Contains("#00316:0100", normalized);
+
+        // 3자리 이름(#BPM001)으로 적은 차트의 08 줄은 그대로 3자리로 읽는다
+        string wide = SxtgBmsConverter.NormalizeValueWidth("#WAV001 a.wav\n#BPM001 240\n#00208:000001\n", out _);
+        Assert.Contains("#00208:0001", wide);
+    }
+
+    [Theory]
+    [InlineData("#WAVCMD 00 01 60")]
+    [InlineData("#WAVVOL 100")]
+    [InlineData("#wavpan 01 20")]
+    public void WavCommands_DoNotMakeThreeCharChart(string command)
+    {
+        string bms = "#BPM 120\n" + command + "\n#WAV01 a.wav\n#00116:0100\n#00211:0001\n";
+        Assert.Equal(bms, SxtgBmsConverter.NormalizeValueWidth(bms, out bool changed));
+        Assert.False(changed);
+        Assert.Equal(5.0f, BmsParser.Parse(bms.Split('\n')).MaxTime, 3);
     }
 
     [Fact]

@@ -151,7 +151,8 @@ public static class SteamManifest
     {
         if (string.IsNullOrWhiteSpace(gameRoot)) return null;
         string trimmed = gameRoot!.Trim().TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-        if (trimmed.Length == 0) return null;
+        // "C:"처럼 드라이브 이름만 남으면 부모를 찾을 때 그 드라이브의 '현재 폴더'가 끼어들어 엉뚱한 경로가 나온다(v2.13.3)
+        if (trimmed.Length == 0 || trimmed[trimmed.Length - 1] == Path.VolumeSeparatorChar) return null;
         return Directory.GetParent(trimmed)?.Parent?.FullName;
     }
 

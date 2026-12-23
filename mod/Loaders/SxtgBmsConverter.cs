@@ -40,7 +40,7 @@ public static class SxtgBmsConverter
     {
         changed = false;
         if (string.IsNullOrEmpty(content)) return content ?? "";
-        if (!HasThreeCharWavHeader(content)) return content;
+        if (!HasThreeCharWavHeader(content, out bool twoCharBpmOnly)) return content;
 
         changed = true;
         var output = new StringBuilder(content.Length);
@@ -62,7 +62,7 @@ public static class SxtgBmsConverter
                 output.Append(line.Slice(headerRestAt)).Append('\n');
             }
             else if (!TryParseDataSpan(line, out int ch, out var data, out _) || ch == 2 || data.Length < 3 || data.Length % 3 != 0
-                || (ch == 3 && !AllThreeCharTokensStartWithZero(data)))
+                || (ch is 3 or 8 && BpmTokenWidth(ch == 3, data.Length, twoCharBpmOnly) == 2))
             {
                 output.Append(raw).Append('\n');
             }
@@ -91,7 +91,7 @@ public static class SxtgBmsConverter
         if (line.Length < 7 || !line.StartsWith("#WAV", StringComparison.OrdinalIgnoreCase)) return false;
         if (!IsAsciiAlphaNum(line[4]) || !IsAsciiAlphaNum(line[5]) || !IsAsciiAlphaNum(line[6])) return false;
         if (line.Length > 7 && !char.IsWhiteSpace(line[7])) return false;
-        if (line.Slice(0, 7).Equals("#WAVCMD", StringComparison.OrdinalIgnoreCase)) return false;
+        if (IsWavCommand(line)) return false;
         key = line.Slice(4, 3);
         restAt = 7;
         return true;
@@ -103,29 +103,62 @@ public static class SxtgBmsConverter
         restAt = 0;
         if (line.Length < 8 || !line.StartsWith("#BPM", StringComparison.OrdinalIgnoreCase)) return false;
         if (!IsAsciiAlphaNum(line[4]) || !IsAsciiAlphaNum(line[5]) || !IsAsciiAlphaNum(line[6])) return false;
-        if (!char.IsWhiteSpace(line[7])) return false;
+        if (!char.IsWhiteSpace(line[7]) || IsBpmRangeCommand(line)) return false;
         key = line.Slice(4, 3);
         restAt = 7;
         return true;
     }
 
-    private static bool AllThreeCharTokensStartWithZero(ReadOnlySpan<char> data)
+    /// <summary>키음 정의(<c>#WAV001</c>)와 모양만 같은 명령(<c>#WAVCMD</c>·<c>#WAVVOL</c>·<c>#WAVPAN</c>). 3자리 차트로 오인하면 노트가 거의 다 사라진다.</summary>
+    internal static bool IsWavCommand(ReadOnlySpan<char> line)
     {
-        for (int i = 0; i + 3 <= data.Length; i += 3)
-            if (data[i] != '0') return false;
-        return data.Length >= 3;
+        if (line.Length < 7 || (line.Length > 7 && !char.IsWhiteSpace(line[7]))) return false;
+        var head = line.Slice(0, 7);
+        return head.Equals("#WAVCMD", StringComparison.OrdinalIgnoreCase)
+            || head.Equals("#WAVVOL", StringComparison.OrdinalIgnoreCase)
+            || head.Equals("#WAVPAN", StringComparison.OrdinalIgnoreCase);
     }
 
-    private static bool HasThreeCharWavHeader(string content)
+    /// <summary>표시용 BPM 범위(<c>#BPMMAX</c>·<c>#BPMMIN</c>)라 <c>#BPMxxx</c> 정의가 아닌 줄.</summary>
+    internal static bool IsBpmRangeCommand(ReadOnlySpan<char> line)
+        => line.StartsWith("#BPMMAX", StringComparison.OrdinalIgnoreCase) || line.StartsWith("#BPMMIN", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// 3자리 차트에서 변속 줄(채널 03·08)의 값이 몇 글자씩인가. 03은 16진 두 글자가 규격이고, iBMSC 계열 편집기는 <c>#WAV001</c> 차트에서도
+    /// 03·08을 늘 두 글자로 저장한다. 길이가 6의 배수인 줄은 세 글자로도 나눠떨어져, 길이만 보면 변속이 다른 자리·다른 값으로 읽혔다(v2.13.3).
+    /// </summary>
+    internal static int BpmTokenWidth(bool hexChannel, int dataLength, bool twoCharBpmOnly)
     {
+        if (dataLength % 3 != 0) return 2;
+        return dataLength % 2 == 0 && (hexChannel || twoCharBpmOnly) ? 2 : 3;
+    }
+
+    /// <summary><c>#BPMxx</c>(2글자)·<c>#BPMxxx</c>(3글자) 정의의 이름 길이. 정의가 아니면 0.</summary>
+    internal static int BpmKeyLength(ReadOnlySpan<char> line)
+    {
+        if (line.Length < 7 || !line.StartsWith("#BPM", StringComparison.OrdinalIgnoreCase) || IsBpmRangeCommand(line)) return 0;
+        int end = 4;
+        while (end < line.Length && IsAsciiAlphaNum(line[end])) end++;
+        return end < line.Length && char.IsWhiteSpace(line[end]) && end - 4 is 2 or 3 ? end - 4 : 0;
+    }
+
+    /// <param name="twoCharBpmOnly"><c>#BPM</c> 정의의 이름이 전부 두 글자인가(<see cref="BpmTokenWidth"/>).</param>
+    private static bool HasThreeCharWavHeader(string content, out bool twoCharBpmOnly)
+    {
+        bool found = false, two = false, three = false;
         int pos = 0;
         while (true)
         {
             var raw = NextLineSpan(content, ref pos, out bool hasMore);
-            if (TryParseThreeCharWavHeader(raw.Trim(), out _, out _))
-                return true;
-            if (!hasMore) return false;
+            var line = raw.Trim();
+            found = found || TryParseThreeCharWavHeader(line, out _, out _);
+            int keyLength = BpmKeyLength(line);
+            two |= keyLength == 2;
+            three |= keyLength == 3;
+            if (!hasMore) break;
         }
+        twoCharBpmOnly = two && !three;
+        return found;
     }
 
     private static bool IsAsciiAlphaNum(char c)

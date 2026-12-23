@@ -56,5 +56,6 @@ PlayBGA / PauseBGA / IsVideoPlayable: clip == null 이면 바로 return
 - `Initialize` Postfix와 `b__2` Postfix에서 `clip = null` → `source = Url` → `url = 절대경로` 순서로 다시 설정 (`OverrideBGA`)
 - `IsVideoPlayable` getter Postfix: true
 - `PlayBGA` / `PauseBGA` Prefix: 원본 로직(시작 예약, 일시정지 예약, 지연, 자켓 숨김)을 clip 검사만 빼고 그대로 재현. 지연 재생 코루틴은 세대 번호(`_playSeq`)로 무효화해, 대기 중 일시정지·재초기화되면 깨어나도 재생하지 않음(v2.3.5)
+- 영상이 노래보다 짧아 먼저 끝난 뒤 일시정지했다가 풀면 마지막 화면을 그대로 둠(v2.13.3). 게임은 재개할 때도 `PlayBGA`를 부르는데, `VideoPlayer.Play()`는 끝난 영상을 처음부터 다시 틀기 때문. "재생을 시켰고 준비도 됐는데 `isPlaying`이 거짓"이면 끝난 것으로 보고, `Initialize`에서 기록을 지움
 
 경로는 반드시 절대경로입니다. 상대경로면 VideoPlayer가 `*_Data\hwa\…`에서 찾고 `WindowsMediaFoundation received empty file`을 냅니다.

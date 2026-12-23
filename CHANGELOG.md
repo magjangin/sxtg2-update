@@ -2,6 +2,16 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.13.3] - 2026-12-23
+
+> 풀코스 5회차: 같은 무작위 차트를 다른 모드들의 파서와 독립 기준 계산에 함께 넣어 대조. 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 682건, `bodycheck`, `sigcheck`, `docs_sync --check`), **실기 미확인**.
+
+### 수정
+- **3자리 차트의 변속 줄 (`Loaders/SxtgBmsConverter.cs`, `Loaders/BmsParser.cs`):** `#WAV001`처럼 키음 이름이 3자리인 차트에서 채널 `03`·`08` 줄의 길이가 6의 배수면 값을 세 글자씩 읽어 변속이 다른 자리·다른 값으로 바뀌었습니다(무작위 차트에서 곡 끝 시각이 최대 0.7초 어긋남). 채널 `03`은 규격대로 16진 두 글자, 채널 `08`은 `#BPM` 정의 이름이 전부 두 글자면 두 글자씩 읽습니다. iBMSC 계열 편집기는 3자리 차트에서도 이 줄들을 두 글자로 저장합니다. 변속이 없는 차트는 결과가 그대로입니다.
+- **명령 줄 오인 (`SxtgBmsConverter.IsWavCommand`):** `#WAVVOL`·`#WAVPAN` 줄이 있는 2자리 차트를 3자리 차트로 읽어 노트가 거의 다 사라지던 문제를 고쳤습니다(`#WAVCMD`는 v2.4.6에서 제외). `#BPMMAX`·`#BPMMIN`도 `#BPM` 정의로 세지 않습니다.
+- **먼저 끝난 BGA (`Features/CustomBga.cs`):** 영상이 노래보다 짧아 먼저 끝난 뒤 일시정지했다가 풀면 영상이 처음부터 다시 나오던 문제를 고쳤습니다. 이제 마지막 화면을 그대로 둡니다(STARGAZER 모드 v1.6.4와 같은 문제).
+- **Steam 폴더 찾기 (`Managers/SteamManifest.cs`):** 게임 경로가 `C:\`처럼 드라이브 이름뿐이면 그 드라이브의 '현재 폴더'가 끼어들어 엉뚱한 경로가 나오던 것을 막았습니다. 저장소를 다른 드라이브로 복사해 테스트하다 찾았습니다.
+
 ## [2.13.2] - 2026-12-21
 
 > 풀코스 5회차 점검(최소 침습). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 677건, `bodycheck`, `sigcheck`, `docs_sync --check`), 실기 부팅 확인(2026-12-22, Build `26945073`: 패치 137개 모두 적용·커스텀 곡 15곡 인식), **플레이는 미확인**.

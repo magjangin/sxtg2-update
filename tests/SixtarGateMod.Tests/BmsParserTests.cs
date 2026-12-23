@@ -159,7 +159,7 @@ public class BmsParserTests
         {
             "#WAV001 hit.wav",
             "#BPM 120",        // 2.0s per measure
-            "#00003:0000F0",   // measure 0.5에서 0xF0 = 240 BPM (1.0s per measure)
+            "#00003:00F0",     // measure 0.5에서 0xF0 = 240 BPM (1.0s per measure). 03은 3자리 차트에서도 16진 두 글자다
             "#00116:001000",   // m0 전반 1.0s + m0 후반 0.5s = 1.5s
         });
 
@@ -314,6 +314,18 @@ public class BmsParserTests
             "#00116:001000", // 전반 1.0s + 후반 0.5s = 1.5s
         });
         Assert.Equal(1.5f, bpm3.MaxTime, 3);
+    }
+
+    [Fact]
+    public void Parse_ThreeCharChartWithTwoCharBpmKeys_ReadsBpmLinesTwoWide()
+    {
+        // 0~2/3마디 120 BPM(4/3초), 2/3~1마디 240 BPM(1/3초), 1마디 240 BPM(1초) → 2마디 첫 노트는 8/3초.
+        // 예전에는 08 줄을 세 글자씩 읽어 1/2마디에서 바뀐 것으로 계산했다(v2.13.3). 표시용 #BPMMAX는 3자리 이름으로 세지 않는다.
+        foreach (string change in new[] { "#00008:000001", "#00003:0000F0" })
+        {
+            var result = BmsParser.Parse(new[] { "#WAV001 hit.wav", "#BPM 120", "#BPMMAX 240", "#BPM01 240", change, "#00216:001000" });
+            Assert.Equal(8f / 3f, result.MaxTime, 3);
+        }
     }
 
     [Fact]

@@ -59,6 +59,7 @@ public static class BmsParser
         float baseBpm = 0f;
         int width = 2;
         bool isNativeChart = false;
+        bool twoCharBpm = false, threeCharBpm = false;
         string title = "";
         string artist = "";
         Dictionary<string, float>? extBpms = null;
@@ -84,8 +85,12 @@ public static class BmsParser
                 if (width == 2 && line.Length >= 7 && line.StartsWith("#WAV", StringComparison.OrdinalIgnoreCase)
                     && FirstTokenLength(line) == 7
                     && IsAlphaNum(line[4]) && IsAlphaNum(line[5]) && IsAlphaNum(line[6])
-                    && !line.Slice(0, 7).Equals("#WAVCMD", StringComparison.OrdinalIgnoreCase))
+                    && !SxtgBmsConverter.IsWavCommand(line))
                     width = 3;
+
+                int bpmKeyLength = SxtgBmsConverter.BpmKeyLength(line);
+                twoCharBpm |= bpmKeyLength == 2;
+                threeCharBpm |= bpmKeyLength == 3;
 
                 if (title.Length == 0 && line.Length > 6 && line.StartsWith("#TITLE", StringComparison.OrdinalIgnoreCase) && (line[6] == ' ' || line[6] == '\t'))
                 {
@@ -147,12 +152,7 @@ public static class BmsParser
             bool isExtBpm = ch.Equals("08", StringComparison.Ordinal);
             if (isHexBpm || isExtBpm)
             {
-                int bpmWidth = width == 3
-                    && (data.Length == 2
-                        || (data.Length % 3 != 0 && data.Length % 2 == 0)
-                        || (isHexBpm && data.Length % 2 == 0 && !AllThreeCharTokensStartWithZero(data)))
-                    ? 2
-                    : width;
+                int bpmWidth = width == 3 ? SxtgBmsConverter.BpmTokenWidth(isHexBpm, data.Length, twoCharBpm && !threeCharBpm) : width;
                 int count = data.Length / bpmWidth;
                 for (int i = 0; i < count; i++)
                 {
@@ -409,14 +409,6 @@ public static class BmsParser
             '8' => 6,
             _ => -1,
         };
-    }
-
-    private static bool AllThreeCharTokensStartWithZero(ReadOnlySpan<char> data)
-    {
-        if (data.Length < 3 || data.Length % 3 != 0) return false;
-        for (int i = 0; i < data.Length; i += 3)
-            if (data[i] != '0') return false;
-        return true;
     }
 
     private static bool IsNativeNoteChannel(ReadOnlySpan<char> ch)

@@ -1,6 +1,6 @@
 [한국어](CURRENT_STATUS.md) · [English](../docs-en/CURRENT_STATUS.md) · [日本語](../docs-ja/CURRENT_STATUS.md) · [简体中文](../docs-zh-CN/CURRENT_STATUS.md)
 
-# 현재 상태 (2026-12-21, v2.13.2)
+# 현재 상태 (2026-12-23, v2.13.3)
 
 게임 Steam Build `26945073`(`Release 1 (1028)`, v2.4.3 커스텀 곡 플레이~결과 화면 실기 검증), MelonLoader 0.7.3, 정적 패치 클래스 137개 + 동적 훅 2개 = 139개(`[Harmony] 패치 137개 모두 적용 완료`). v2.4.4 이후 변경분(현재 버전까지)은 오프라인 검증 완료(실기 미확인). 시작 로그의 `[UpdateGuard] 게임 빌드 … (실기 검증된 빌드)`로 빌드 확인.
 
