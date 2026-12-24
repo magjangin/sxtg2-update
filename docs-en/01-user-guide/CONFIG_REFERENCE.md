@@ -33,6 +33,8 @@
 | `JudgmentBarRangeShape` | -1 | Inner judgment range box shape. `-1` = match judgment bar shape |
 | `JudgmentBarSide` | Center | `Left` / `Right` / `Center` (default is Left for vertical, Center for horizontal). Other values warn and fall back to `Center` (v2.6.6) |
 
+The newest judgment is brighter and longer for 0.12 s, then returns to its grade color (v2.15.0). Its position never moves.
+
 ## [Key Viewer]
 
 | Key | Default | Description |
@@ -41,6 +43,8 @@
 | `KeyViewerPressedColor` | `#26BFD9D9` | Color when normal keys are pressed |
 | `KeyViewerNormalColor` | `#141414A6` | Color when not pressed |
 | `KeyViewerGatePressedColor` | `#FF4081E6` | Color when GATE key is pressed |
+
+A key lights up at once when pressed. On release it dims at once, then the rest of the glow fades over 0.12 s (v2.15.0).
 
 Color formats: `#RRGGBB`, `#RRGGBBAA`, `R,G,B,A` (0~1 or 0~255), or color names (Korean: 시안, 마젠타, 노랑, 빨강, 파랑, 초록, 흰색, 검정, 주황, 보라, 분홍, 하늘, 민트 / English color names).
 

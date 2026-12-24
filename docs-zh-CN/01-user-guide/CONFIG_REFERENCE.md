@@ -33,6 +33,8 @@
 | `JudgmentBarRangeShape` | -1 | 内部判定范围框形状。`-1` = 跟随判定条形状 |
 | `JudgmentBarSide` | Center | `Left` / `Right` / `Center`（纵向默认左侧，横向默认正中）。其他值警告后回退为 `Center` (v2.6.6) |
 
+刚产生的判定会在 0.12 秒内更亮、更长，随后恢复为等级颜色（v2.15.0）。位置不会移动。
+
 ## [按键显示]
 
 | 键 | 默认 | 说明 |
@@ -41,6 +43,8 @@
 | `KeyViewerPressedColor` | `#26BFD9D9` | 按下普通按键时 |
 | `KeyViewerNormalColor` | `#141414A6` | 未按下时 |
 | `KeyViewerGatePressedColor` | `#FF4081E6` | 按下 GATE 按键时 |
+
+按下时立即点亮；松开时立即变暗，余光在 0.12 秒内消失（v2.15.0）。
 
 颜色格式：`#RRGGBB`、`#RRGGBBAA`、`R,G,B,A` (0~1 或 0~255)、颜色名称（韩文：시안, 마젠타, 노랑, 빨강, 파랑, 초록, 흰색, 검정, 주황, 보라, 분홍, 하늘, 민트 / 英文颜色名称）。
 

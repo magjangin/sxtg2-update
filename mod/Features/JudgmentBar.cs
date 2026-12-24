@@ -125,8 +125,12 @@ public static class JudgmentBar
         {
             var tick = HitHistory[i];
             float off = Math.Clamp(tick.OffsetMs, -maxMs, maxMs) * pxPerMs;
-            var c = Overlay.WithAlpha(tick.Color, Overlay.Clamp01(1f - (now - tick.TimeAdded) / Duration) * 0.9f);
-            Overlay.Rect(vertical ? new Box(cx - barW / 2f - 1f, cy - off - 1f, barW + 2f, 2f) : new Box(cx + off - 1f, cy - barH / 2f - 1f, 2f, barH + 2f), c);
+            // 방금 난 판정은 잠깐 밝고 길게 보인다. 위치(오차)는 그대로다.
+            float age = now - tick.TimeAdded, pop = HudMotion.Pop(age), extend = 1f + HudMotion.PopLength * pop;
+            var c = Highlight(tick.Color, Overlay.Clamp01(1f - age / Duration) * 0.9f, pop);
+            Overlay.Rect(vertical
+                ? new Box(cx - barW / 2f - extend, cy - off - 1f, barW + extend * 2f, 2f)
+                : new Box(cx + off - 1f, cy - barH / 2f - extend, 2f, barH + extend * 2f), c);
         }
 
         float sinceLast = now - _lastHitTime;
@@ -146,9 +150,14 @@ public static class JudgmentBar
         var label = !vertical ? new Box(cx - 90f, cy - barH / 2f - 28f, 260f, 24f)
                   : labelOnLeft ? new Box(cx - barW / 2f - 270f, cy - 12f, 260f, 24f)
                   : new Box(cx + barW / 2f + 10f, cy - 12f, 260f, 24f);
-        Overlay.Label(label, _lastHitText, Overlay.WithAlpha(_lastHitColor, Overlay.Clamp01(1f - sinceLast / Duration)), 16,
+        Overlay.Label(label, _lastHitText, Highlight(_lastHitColor, Overlay.Clamp01(1f - sinceLast / Duration), HudMotion.Pop(sinceLast)), 16,
             labelOnLeft ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft, outline: true);
     }
+
+    /// <summary>등급 색에 pop(1 → 0)만큼 흰빛을 섞는다.</summary>
+    private static Color Highlight(Color c, float alpha, float pop)
+        => pop <= 0f ? Overlay.WithAlpha(c, alpha)
+            : Overlay.Rgba(HudMotion.Whiten(c.r, pop), HudMotion.Whiten(c.g, pop), HudMotion.Whiten(c.b, pop), alpha);
 
     private static void DrawRangeBox(float cx, float cy, float barW, float barH, bool vertical, float size, Color color, int shape)
         => DrawShape(shape, vertical ? new Box(cx - barW / 2f + 1f, cy - size / 2f, barW - 2f, size) : new Box(cx - size / 2f, cy - barH / 2f + 1f, size, barH - 2f), color);

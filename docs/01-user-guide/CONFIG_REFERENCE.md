@@ -31,6 +31,8 @@
 | `JudgmentBarRangeShape` | -1 | 안쪽 판정 범위 상자 모양. -1 = 판정바 모양 따라감 |
 | `JudgmentBarSide` | Center | `Left` / `Right` / `Center` (세로는 왼쪽, 가로는 정중앙이 기본). 그 밖의 값은 경고 후 `Center`(v2.6.6) |
 
+방금 난 판정은 0.12초 동안 밝고 길게 보인 뒤 등급 색으로 돌아옵니다(v2.15.0). 위치는 움직이지 않습니다.
+
 ## [키뷰어]
 
 | 키 | 기본 | 설명 |
@@ -39,6 +41,8 @@
 | `KeyViewerPressedColor` | `#26BFD9D9` | 일반 키 눌렀을 때 |
 | `KeyViewerNormalColor` | `#141414A6` | 안 눌렀을 때 |
 | `KeyViewerGatePressedColor` | `#FF4081E6` | GATE 키 눌렀을 때 |
+
+누르면 바로 켜지고, 떼면 바로 어두워진 뒤 남은 빛이 0.12초 동안 빠집니다(v2.15.0).
 
 색 형식: `#RRGGBB`, `#RRGGBBAA`, `R,G,B,A`(0~1 또는 0~255), 색 이름(시안, 마젠타, 노랑, 빨강, 파랑, 초록, 흰색, 검정, 주황, 보라, 분홍, 하늘, 민트 / 영어 이름).
 

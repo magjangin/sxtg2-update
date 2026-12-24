@@ -20,6 +20,7 @@ public static class KeyViewer
     private const int GateLane = 4;
 
     private static readonly string[] Labels = new string[7];
+    private static readonly KeyGlow[] Glow = new KeyGlow[7];
     private static bool _bound;
 
     public static void ResetBindings()
@@ -28,6 +29,7 @@ public static class KeyViewer
         _bindAttempts = 0;
         _frame = 0;
         Array.Clear(Labels, 0, Labels.Length);
+        Array.Clear(Glow, 0, Glow.Length);
     }
 
     private static bool _bindingsLogged;
@@ -46,6 +48,7 @@ public static class KeyViewer
         float total = order.Length * size + (order.Length - 1) * gap;
         float x0 = (Overlay.ScreenWidth - total) / 2f;
         float y = Overlay.ScreenHeight - 56f - size;
+        double now = HudMotion.Now();
 
         for (int i = 0; i < order.Length; i++)
         {
@@ -54,11 +57,16 @@ public static class KeyViewer
             bool pressed = PlayAssist.LanePressed[lane];
             Color down = lane == GateLane ? ModConfig.KeyViewerGatePressedColor : ModConfig.KeyViewerPressedColor;
 
-            Overlay.Rect(box, pressed ? down : ModConfig.KeyViewerNormalColor);
+            Overlay.Rect(box, KeyColor(ModConfig.KeyViewerNormalColor, down, Glow[lane].Step(pressed, now)));
             DrawBorder(box, pressed ? BorderDown : BorderUp);
             Overlay.Label(box, Labels[lane] ?? "-", pressed ? TextDown : TextUp, 15, TextAnchor.MiddleCenter, outline: false);
         }
     }
+
+    /// <summary>누르는 동안은 눌린 색, 떼면 잠깐 남은 빛이 빠지며 평소 색으로.</summary>
+    private static Color KeyColor(Color normal, Color pressed, int step) => Overlay.Rgba(
+        HudMotion.KeyMix(normal.r, pressed.r, step), HudMotion.KeyMix(normal.g, pressed.g, step),
+        HudMotion.KeyMix(normal.b, pressed.b, step), HudMotion.KeyMix(normal.a, pressed.a, step));
 
     private static readonly string[] LaneNames = { "LL", "L", "R", "RR", "GATE", "LT", "RT" };
     private static int _bindAttempts, _frame;
