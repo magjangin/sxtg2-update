@@ -142,6 +142,7 @@ docs/                       Documentation by topic (start from docs/README.md)
 tools/datadump/             UnityPy scripts for inspecting game data
 tools/version_diff/         Change checks after a game update (check_update.ps1, icf_check.py, dis.py, xrefs.py)
 tools/bodycheck/            net6 compile check of the mod itself without game DLLs (CI integrated)
+tools/playtest/             In-game auto check: plays a test song and compares note timings (`run.py`)
 tools/sigcheck/             Offline comparison of patch arguments ↔ new interop signatures + IL tokens (`CheckTokens`)
 tools/lambdascan/           Offline test of lambda machine code comparison
 tools/release.ps1           Version check, build, tests, sigcheck, DLL preparation, GitHub release publishing

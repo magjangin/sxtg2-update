@@ -16,11 +16,12 @@ Unity `2022.3.50f1` IL2CPP(x64) 타깃이며, 2026-11-30 기준 실기 검증(`s
   ```powershell
   dotnet build mod/SixtarGateMod.csproj
   ```
-- **단위 테스트 (29개 테스트 파일 682건, 게임 DLL 불필요, `InvariantGlobalization` 실행):**
+- **단위 테스트 (29개 테스트 파일 686건, 게임 DLL 불필요, `InvariantGlobalization` 실행):**
   ```powershell
   dotnet test tests/SixtarGateMod.Tests/SixtarGateMod.Tests.csproj
   ```
 - **오프라인 검증 & 릴리스:** `dotnet run --project tools/bodycheck -c Release` · `dotnet run --project tools/sigcheck` · `.\tools\release.ps1 [-Publish [-Deploy]]` · `python -I tools/docs_sync.py --check`
+- **실기 자동 점검(약 2분, 무음):** `python tools/playtest/run.py --dll mod/bin/Release/net6.0/SixtarGateMod.dll` — 연음·변박·변속·정지가 섞인 시험 곡을 자동 연주해 노트 시각을 대조하고, 끝나면 시험 곡·설정을 되돌린다. 도는 동안 다른 창을 누르면 게임이 일시정지한다.
 - **로그:** `{GameDir}\MelonLoader\Latest.log` (`[Boot]`, `[UpdateGuard]`, `[Harmony]`), Unity 예외 `%USERPROFILE%\AppData\LocalLow\Lyrebird Studio\Sixtar Gate STARTRAIL\Player.log`
 
 ## 상세 문서 라우팅 (docs/handover/)

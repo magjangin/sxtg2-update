@@ -40,7 +40,7 @@ public static class SxtgBmsConverter
     {
         changed = false;
         if (string.IsNullOrEmpty(content)) return content ?? "";
-        if (!HasThreeCharWavHeader(content, out bool twoCharBpmOnly)) return content;
+        if (!HasThreeCharWavHeader(content, out bool twoCharBpmOnly, out bool twoCharStopOnly)) return content;
 
         changed = true;
         var output = new StringBuilder(content.Length);
@@ -61,8 +61,12 @@ public static class SxtgBmsConverter
                 output.Append(bpmKey[0] == '0' ? bpmKey.Slice(1) : bpmKey);
                 output.Append(line.Slice(headerRestAt)).Append('\n');
             }
+            else if (StopKeyLength(line) == 3)
+            {
+                output.Append("#STOP").Append(line[5] == '0' ? line.Slice(6, 2) : line.Slice(5, 3)).Append(line.Slice(8)).Append('\n');
+            }
             else if (!TryParseDataSpan(line, out int ch, out var data, out _) || ch == 2 || data.Length < 3 || data.Length % 3 != 0
-                || (ch is 3 or 8 && BpmTokenWidth(ch == 3, data.Length, twoCharBpmOnly) == 2))
+                || (ch is 3 or 8 or 9 && BpmTokenWidth(ch == 3, data.Length, ch == 9 ? twoCharStopOnly : twoCharBpmOnly) == 2))
             {
                 output.Append(raw).Append('\n');
             }
@@ -124,28 +128,52 @@ public static class SxtgBmsConverter
         => line.StartsWith("#BPMMAX", StringComparison.OrdinalIgnoreCase) || line.StartsWith("#BPMMIN", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
-    /// 3자리 차트에서 변속 줄(채널 03·08)의 값이 몇 글자씩인가. 03은 16진 두 글자가 규격이고, iBMSC 계열 편집기는 <c>#WAV001</c> 차트에서도
-    /// 03·08을 늘 두 글자로 저장한다. 길이가 6의 배수인 줄은 세 글자로도 나눠떨어져, 길이만 보면 변속이 다른 자리·다른 값으로 읽혔다(v2.13.3).
+    /// 3자리 차트에서 변속·정지 줄(채널 03·08·09)의 값이 몇 글자씩인가. 03은 16진 두 글자가 규격이고, iBMSC 계열 편집기는 <c>#WAV001</c> 차트에서도
+    /// 03·08·09를 늘 두 글자로 저장한다. 길이가 6의 배수인 줄은 세 글자로도 나눠떨어져, 길이만 보면 변속이 다른 자리·다른 값으로 읽혔다(v2.13.3).
     /// </summary>
-    internal static int BpmTokenWidth(bool hexChannel, int dataLength, bool twoCharBpmOnly)
+    /// <param name="twoCharKeysOnly">그 채널이 참조하는 정의(<c>#BPMxx</c>·<c>#STOPxx</c>)의 이름이 전부 두 글자인가.</param>
+    internal static int BpmTokenWidth(bool hexChannel, int dataLength, bool twoCharKeysOnly)
     {
         if (dataLength % 3 != 0) return 2;
-        return dataLength % 2 == 0 && (hexChannel || twoCharBpmOnly) ? 2 : 3;
+        return dataLength % 2 == 0 && (hexChannel || twoCharKeysOnly) ? 2 : 3;
     }
 
     /// <summary><c>#BPMxx</c>(2글자)·<c>#BPMxxx</c>(3글자) 정의의 이름 길이. 정의가 아니면 0.</summary>
     internal static int BpmKeyLength(ReadOnlySpan<char> line)
     {
-        if (line.Length < 7 || !line.StartsWith("#BPM", StringComparison.OrdinalIgnoreCase) || IsBpmRangeCommand(line)) return 0;
-        int end = 4;
+        return IsBpmRangeCommand(line) ? 0 : DefinitionKeyLength(line, "#BPM");
+    }
+
+    /// <summary><c>#STOPxx</c>(2글자)·<c>#STOPxxx</c>(3글자) 정의의 이름 길이. 정의가 아니면 0.</summary>
+    internal static int StopKeyLength(ReadOnlySpan<char> line) => DefinitionKeyLength(line, "#STOP");
+
+    private static int DefinitionKeyLength(ReadOnlySpan<char> line, string command)
+    {
+        if (!line.StartsWith(command, StringComparison.OrdinalIgnoreCase)) return 0;
+        int end = command.Length;
         while (end < line.Length && IsAsciiAlphaNum(line[end])) end++;
-        return end < line.Length && char.IsWhiteSpace(line[end]) && end - 4 is 2 or 3 ? end - 4 : 0;
+        return end < line.Length && char.IsWhiteSpace(line[end]) && end - command.Length is 2 or 3 ? end - command.Length : 0;
+    }
+
+    /// <summary>정지 정의(<c>#STOP01 48</c>, 1 = 4/4 마디의 1/192). 세 글자 이름은 <c>#BPM001</c>처럼 앞의 0을 뗀다.</summary>
+    internal static bool TryParseStopDefinition(ReadOnlySpan<char> line, out string key, out double units)
+    {
+        key = "";
+        units = 0.0;
+        int length = StopKeyLength(line);
+        if (length == 0 || !double.TryParse(line.Slice(5 + length).Trim(), System.Globalization.NumberStyles.Float,
+                System.Globalization.CultureInfo.InvariantCulture, out units)
+            || !double.IsFinite(units) || units <= 0.0)
+            return false;
+        key = (length == 3 && line[5] == '0' ? line.Slice(6, 2) : line.Slice(5, length)).ToString();
+        return true;
     }
 
     /// <param name="twoCharBpmOnly"><c>#BPM</c> 정의의 이름이 전부 두 글자인가(<see cref="BpmTokenWidth"/>).</param>
-    private static bool HasThreeCharWavHeader(string content, out bool twoCharBpmOnly)
+    /// <param name="twoCharStopOnly"><c>#STOP</c> 정의의 이름이 전부 두 글자인가.</param>
+    private static bool HasThreeCharWavHeader(string content, out bool twoCharBpmOnly, out bool twoCharStopOnly)
     {
-        bool found = false, two = false, three = false;
+        bool found = false, two = false, three = false, twoStop = false, threeStop = false;
         int pos = 0;
         while (true)
         {
@@ -155,9 +183,13 @@ public static class SxtgBmsConverter
             int keyLength = BpmKeyLength(line);
             two |= keyLength == 2;
             three |= keyLength == 3;
+            int stopLength = StopKeyLength(line);
+            twoStop |= stopLength == 2;
+            threeStop |= stopLength == 3;
             if (!hasMore) break;
         }
         twoCharBpmOnly = two && !three;
+        twoCharStopOnly = twoStop && !threeStop;
         return found;
     }
 

@@ -99,5 +99,5 @@ sxtg2는 앞의 `0`을 떼서 읽습니다(앞이 `0`이 아니면 무시, 데�
 
 ## 게임이 읽지 않는 BMS 명령 (v2.7.3 확인)
 
-- `#STOP`/채널 `09`: 게임 `BMSConverter`는 처리하지 않습니다. 바이너리의 `"#STOP"` 문자열 리터럴(`0x3884DF8`)을 읽는 함수는 `Mikazuki.Connector.MikazukiConnector.ParseMessage`(편집기 연결 메시지)뿐입니다. 모드의 곡 길이 계산(`BmsParser`)도 같은 이유로 무시합니다.
+- `#STOP`/채널 `09`: 게임 `BMSConverter`는 처리하지 않습니다(바이너리의 `"#STOP"` 리터럴 `0x3884DF8`은 편집기 연결 메시지 `MikazukiConnector.ParseMessage`에서만 읽음). **모드가 대신 처리합니다(v2.14.0):** `GameBmsNormalizer`가 정지 길이(값/192 마디)만큼 뒤의 노트·변속 위치를 밀어 다시 쓰고, `BmsParser`도 곡 길이에 같은 시간을 더합니다. 정지와 같은 자리의 노트·변속은 밀지 않으므로 정지 길이는 그 자리의 새 BPM으로 재는 셈이 됩니다(sxtg2와 같음). 스크롤은 멈추지 않습니다.
 - `#RANDOM`/`#IF`/`#ENDIF`: 해당 리터럴이 바이너리에 없습니다. 게임은 모든 분기의 노트를 그대로 읽으므로 `BmsParser`도 모든 분기를 곡 길이에 넣습니다(`BmsParserTests`로 고정). 분기가 필요한 차트는 미리 한 분기만 남겨 두세요.

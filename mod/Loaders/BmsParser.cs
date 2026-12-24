@@ -6,7 +6,8 @@ namespace SixtarGateMod.Loaders;
 
 /// <summary>
 /// Reads what the song list needs from an album chart (sxtg2 layout): the base BPM and when the last note ends,
-/// long notes included. Supports measure length changes (channel 02) and BPM changes (channel 03 / #BPMxx + channel 08).
+/// long notes included. Supports measure length changes (channel 02), BPM changes (channel 03 / #BPMxx + channel 08)
+/// and stops (#STOPxx + channel 09, 1 = 1/192 of a 4/4 measure).
 /// sxtg2 lanes are channels 16/11/12/13/14/15/18 with the note type in the value (01 normal, 02/03 long start/end,
 /// 04/05 OPEN gate start/end). 3-character charts (#WAV001) use values like "002".
 /// Non-UTF-8 charts are decoded as Shift-JIS first (BMS convention); a #TITLE/#ARTIST that still has U+FFFD is dropped.
@@ -62,7 +63,9 @@ public static class BmsParser
         bool twoCharBpm = false, threeCharBpm = false;
         string title = "";
         string artist = "";
+        bool twoCharStop = false, threeCharStop = false;
         Dictionary<string, float>? extBpms = null;
+        Dictionary<string, double>? stopUnits = null;
 
         int pos = 0;
         while (pos <= content.Length)
@@ -91,6 +94,13 @@ public static class BmsParser
                 int bpmKeyLength = SxtgBmsConverter.BpmKeyLength(line);
                 twoCharBpm |= bpmKeyLength == 2;
                 threeCharBpm |= bpmKeyLength == 3;
+                if (SxtgBmsConverter.StopKeyLength(line) is var stopKeyLength and > 0)
+                {
+                    twoCharStop |= stopKeyLength == 2;
+                    threeCharStop |= stopKeyLength == 3;
+                    if (SxtgBmsConverter.TryParseStopDefinition(line, out string stopKey, out double units))
+                        (stopUnits ??= new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase))[stopKey] = units;
+                }
 
                 if (title.Length == 0 && line.Length > 6 && line.StartsWith("#TITLE", StringComparison.OrdinalIgnoreCase) && (line[6] == ' ' || line[6] == '\t'))
                 {
@@ -116,6 +126,7 @@ public static class BmsParser
         var notesByLane = new List<(int Measure, double Frac, int Seq, int Type)>?[9];
         Dictionary<int, double>? measureScales = null;
         List<(int Measure, double Frac, int Seq, float Bpm)>? bpmEvents = null;
+        List<(int Measure, double Frac, int Seq, double Units)>? stops = null;
         int maxMeasure = 0;
         int seq = 0;
 
@@ -182,6 +193,26 @@ public static class BmsParser
                 continue;
             }
 
+            // 채널 09 (#STOPxx 참조)
+            if (ch.Equals("09", StringComparison.Ordinal))
+            {
+                int stopWidth = width == 3 ? SxtgBmsConverter.BpmTokenWidth(false, data.Length, twoCharStop && !threeCharStop) : width;
+                int count = data.Length / stopWidth;
+                for (int i = 0; stopUnits != null && i < count; i++)
+                {
+                    int o = i * stopWidth;
+                    if (stopWidth == 3)
+                    {
+                        if (data[o] != '0') continue;
+                        o++;
+                    }
+                    if (stopUnits.TryGetValue(data.Slice(o, 2).ToString(), out double units))
+                        (stops ??= new List<(int, double, int, double)>()).Add((measure, (double)i / count, seq++, units));
+                }
+                if (!hasMore) break;
+                continue;
+            }
+
             int chLane = LaneIndexOf(ch);
             bool isNativeOnlyCh = isNativeChart && IsNativeNoteChannel(ch);
             // 게임 형식에는 채널 16이 없다(GameBmsNormalizer가 빼는 줄): 곡 길이에도 넣지 않는다(v2.11.48)
@@ -242,6 +273,7 @@ public static class BmsParser
         }
 
         Func<int, double, float> toSeconds = BuildTimeMapper(baseBpm, maxMeasure, measureScales, bpmEvents);
+        if (stops != null) toSeconds = AddStops(toSeconds, baseBpm, bpmEvents, stops);
 
         // A hold ends at its end marker; an end marker with no open start in its lane is ignored.
         // 레인 안의 노트는 단조 정렬되어 있고 toSeconds는 비감소이므로 레인당 마지막 유효 노트 1개만 시각을 계산한다.
@@ -276,6 +308,39 @@ public static class BmsParser
             }
         }
         return new ParseResult(baseBpm, maxTime, title, artist, hasNotes);
+    }
+
+    /// <summary>
+    /// 정지(채널 09)만큼 뒤 시각을 늦춘다. 길이는 그 자리의 BPM으로 재고(같은 자리 변속은 이미 적용된 것으로 봄), 정지와 같은 자리의 노트는
+    /// 멈추기 전에 친다. 같은 자리에 겹쳐 적으면 뒤엣것(모두 sxtg2와 같음).
+    /// </summary>
+    private static Func<int, double, float> AddStops(Func<int, double, float> toSeconds, float baseBpm,
+        List<(int Measure, double Frac, int Seq, float Bpm)>? bpmEvents, List<(int Measure, double Frac, int Seq, double Units)> stops)
+    {
+        const double same = 1e-9;
+        bpmEvents?.Sort(static (a, b) => (a.Measure, a.Frac, a.Seq).CompareTo((b.Measure, b.Frac, b.Seq)));
+        stops.Sort(static (a, b) => (a.Measure, a.Frac, a.Seq).CompareTo((b.Measure, b.Frac, b.Seq)));
+        var delays = new List<(int Measure, double Frac, double Seconds)>(stops.Count);
+        float bpm = Math.Max(0.1f, baseBpm);
+        int ev = 0;
+        foreach (var (measure, frac, _, units) in stops)
+        {
+            while (bpmEvents != null && ev < bpmEvents.Count
+                && (bpmEvents[ev].Measure < measure || (bpmEvents[ev].Measure == measure && bpmEvents[ev].Frac <= frac + same)))
+                bpm = Math.Max(0.1f, bpmEvents[ev++].Bpm);
+            if (delays.Count > 0 && delays[^1].Measure == measure && frac - delays[^1].Frac < same) delays.RemoveAt(delays.Count - 1);
+            delays.Add((measure, frac, units / 192.0 * 240.0 / bpm));
+        }
+        return (m, f) =>
+        {
+            double stopped = 0.0;
+            foreach (var (measure, frac, seconds) in delays)
+            {
+                if (measure > m || (measure == m && frac >= f - same)) break;
+                stopped += seconds;
+            }
+            return (float)(toSeconds(m, f) + stopped);
+        };
     }
 
     private static Func<int, double, float> BuildTimeMapper(

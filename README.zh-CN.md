@@ -142,6 +142,7 @@ docs/                       按主题划分的文档（从 docs/README.md 开始
 tools/datadump/             用于查看游戏数据的 UnityPy 脚本
 tools/version_diff/         游戏更新后的变更检查（check_update.ps1, icf_check.py, dis.py, xrefs.py）
 tools/bodycheck/            无需游戏 DLL 的模组本体 net6 编译检查（已接入 CI）
+tools/playtest/             实机自动检查：自动演奏测试曲并比对音符时间（`run.py`）
 tools/sigcheck/             补丁参数 ↔ 新 Interop 签名 + IL 标记（`CheckTokens`）的离线比对
 tools/lambdascan/           Lambda 机器码比对的离线测试
 tools/release.ps1           版本确认、构建、测试、sigcheck、DLL 准备、发布 GitHub Release

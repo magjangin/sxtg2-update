@@ -100,5 +100,5 @@ sxtg2 は先頭の `0` を外して読みます（先頭が `0` でなければ�
 
 ## ゲームが読まない BMS コマンド (v2.7.3 確認)
 
-- `#STOP`/チャンネル `09`: ゲーム `BMSConverter` は処理しません。バイナリの `"#STOP"` 文字列リテラル (`0x3884DF8`) を読む関数は `Mikazuki.Connector.MikazukiConnector.ParseMessage`（エディタ連携メッセージ）だけです。MOD の曲長計算 (`BmsParser`) も同じ理由で無視します。
+- `#STOP`/チャンネル `09`: ゲームの `BMSConverter` は処理しません（`"#STOP"` リテラル `0x3884DF8` を読むのはエディタ接続メッセージ `MikazukiConnector.ParseMessage` だけです）。**代わりに MOD が処理します (v2.14.0):** `GameBmsNormalizer` が停止の長さ（値/192 小節）だけ後ろのノーツと変速の位置をずらして書き直し、`BmsParser` も曲の長さに同じ時間を加えます。停止と同じ位置のノーツ・変速は動かさないため、停止の長さはその位置の新しい BPM で計算されます（sxtg2 と同じ）。スクロールは止まりません。
 - `#RANDOM`/`#IF`/`#ENDIF`: 該当リテラルがバイナリにありません。ゲームは全分岐のノーツをそのまま読むため、`BmsParser` も全分岐を曲長に含めます (`BmsParserTests` で固定)。分岐が必要な譜面はあらかじめ 1 分岐だけ残しておいてください。

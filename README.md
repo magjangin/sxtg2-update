@@ -140,6 +140,7 @@ docs/                       주제별 문서 (docs/README.md부터)
 tools/datadump/             게임 데이터 확인용 UnityPy 스크립트
 tools/version_diff/         게임 업데이트 후 변경점 점검(check_update.ps1, icf_check.py, dis.py, xrefs.py)
 tools/bodycheck/            게임 DLL 없이 모드 본체 net6 컴파일 검사 (CI 연동)
+tools/playtest/             실기 자동 점검: 시험 곡 자동 연주 + 노트 시각 대조 (`run.py`)
 tools/sigcheck/             패치 인자 ↔ 새 인터롭 시그니처 + IL 토큰(`CheckTokens`) 오프라인 대조
 tools/lambdascan/           람다 기계어 대조 오프라인 시험
 tools/release.ps1           버전 확인·빌드·테스트·sigcheck·DLL 준비·GitHub 릴리즈 게시

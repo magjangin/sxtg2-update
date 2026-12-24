@@ -100,5 +100,5 @@ During the 2026-10-30 cleanup, results were verified to match the previous imple
 
 ## BMS Commands the Game Does Not Read (verified v2.7.3)
 
-- `#STOP` / channel `09`: The game's `BMSConverter` does not handle it. The only function reading the `"#STOP"` string literal (`0x3884DF8`) in the binary is `Mikazuki.Connector.MikazukiConnector.ParseMessage` (editor link message). The mod's song length calculation (`BmsParser`) ignores it for the same reason.
+- `#STOP` / channel `09`: The game's `BMSConverter` does not handle it (the `"#STOP"` literal `0x3884DF8` is only read by the editor message handler `MikazukiConnector.ParseMessage`). **The mod handles it instead (v2.14.0):** `GameBmsNormalizer` rewrites the chart with every later note and BPM change pushed back by the stop length (value/192 of a measure), and `BmsParser` adds the same time to the song length. Notes and BPM changes at the stop itself are not moved, so the stop is measured with the new BPM (same as sxtg2). Scrolling does not pause.
 - `#RANDOM` / `#IF` / `#ENDIF`: Those literals do not exist in the binary. The game reads notes from all branches verbatim, so `BmsParser` also includes all branches in song length (locked in `BmsParserTests`). For charts requiring branching, keep only one branch beforehand.

@@ -1,3 +1,4 @@
+using System.Linq;
 using SixtarGateMod.Loaders;
 using Xunit;
 
@@ -329,17 +330,25 @@ public class BmsParserTests
     }
 
     [Fact]
-    public void Parse_IgnoresStopChannelLikeTheGame()
+    public void Parse_AddsStopsBeforeTheLastNote()
     {
-        // 게임 BMSConverter는 #STOP/채널 09를 읽지 않는다("#STOP" 리터럴은 MikazukiConnector.ParseMessage에서만 쓰임).
-        var result = BmsParser.Parse(new[]
-        {
-            "#BPM 120",
-            "#STOP01 192",
-            "#00109:01",
-            "#00116:0100",
-        });
-        Assert.Equal(2.0f, result.MaxTime, 3);
+        // 정지 192 = 4/4 한 마디. 정지와 같은 자리의 노트는 멈추기 전에 치므로 밀리지 않는다.
+        string[] head = { "#BPM 120", "#STOP01 192", "#STOP02 48", "#BPM01 240" };
+        float Max(params string[] lines) => BmsParser.Parse(head.Concat(lines).ToArray()).MaxTime;
+
+        Assert.Equal(2.0f, Max("#00109:01", "#00116:0100"), 3);          // 같은 자리
+        Assert.Equal(5.0f, Max("#00109:01", "#00116:0001"), 3);          // 2 + 정지 2 + 반 마디 1
+        Assert.Equal(3.5f, Max("#00108:01", "#00109:01", "#00116:0001"), 3); // 같은 자리 변속 뒤의 BPM(240)으로 잰다
+        Assert.Equal(3.5f, Max("#00109:01", "#00109:02", "#00116:0001"), 3); // 겹쳐 적으면 뒤엣것
+        Assert.Equal(3.0f, Max("#00109:03", "#00116:0001"), 3);          // 정의가 없으면 무시
+    }
+
+    [Fact]
+    public void Parse_ReadsStopWidthOfThreeCharCharts()
+    {
+        // iBMSC 계열은 #WAV001 차트에서도 채널 09를 두 글자로 저장한다. 세 글자 정의가 있으면 세 글자로 읽는다.
+        Assert.Equal(5.0f, BmsParser.Parse(new[] { "#BPM 120", "#WAV001 a.wav", "#STOP01 192", "#00109:010000", "#00116:000001" }).MaxTime, 3);
+        Assert.Equal(5.0f, BmsParser.Parse(new[] { "#BPM 120", "#WAV001 a.wav", "#STOP001 192", "#00109:001000", "#00116:000001" }).MaxTime, 3);
     }
 
     [Fact]

@@ -2,9 +2,9 @@
 
 > This is a translation of the Korean document.
 
-# Current Status (2026-12-17, v2.13.0)
+# Current Status (2026-12-24, v2.14.0)
 
-Game Steam Build `26945073` (`Release 1 (1028)`, v2.4.3 custom song play-through to result screen verified in-game), MelonLoader 0.7.3, 137 static patch classes + 2 dynamic hooks = 139 (`[Harmony] 패치 137개 모두 적용 완료`). Changes since v2.4.4 (up to current version) are verified offline (unverified in-game). Verify the build in the boot log via `[UpdateGuard] 게임 빌드 … (실기 검증된 빌드)`.
+Game Steam Build `26945073` (`Release 1 (1028)`, v2.4.3 custom song play-through to result screen verified in-game), MelonLoader 0.7.3, 137 static patch classes + 2 dynamic hooks = 139 (`[Harmony] 패치 137개 모두 적용 완료`). v2.14.0 was verified in-game by auto-play from song start to the result screen (2026-12-24, `tools/playtest`); the other changes since v2.4.4 are verified offline only. Verify the build in the boot log via `[UpdateGuard] 게임 빌드 … (실기 검증된 빌드)`.
 
 ## Status by Feature
 

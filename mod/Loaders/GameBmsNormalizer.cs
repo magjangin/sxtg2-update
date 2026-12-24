@@ -20,6 +20,8 @@ namespace SixtarGateMod.Loaders;
 ///    (끝 빈칸 두 개 = 칸이 하나 늘어 박자가 밀리고 유령 노트가 생김, 변속 줄이면 예외). <c>\d</c>는 전각 숫자도 받아 정수 변환에서 예외(v2.11.51).
 /// 7. 변속 사이 길이를 32비트 정수(앞 칸 수 × 이번 칸 수 × 4 × 마디 수)로 구한다. 넘치면 예외 없이 음수가 되어 그 뒤 시각이 모두 망가진다(v2.11.51).
 ///
+/// 정지(<c>#STOPxx</c> + 채널 09)도 게임이 모르는 명령이라, 멈추는 만큼(1 = 4/4 마디의 1/192) 뒤의 노트·변속을 밀어 같은 시각에 오게 한다(v2.14.0).
+///
 /// 걸리는 것이 없으면 받은 문자열을 그대로 돌려준다(이미 잘 되던 차트는 한 글자도 바뀌지 않음).
 /// </summary>
 public static class GameBmsNormalizer
@@ -27,6 +29,7 @@ public static class GameBmsNormalizer
     private const int MaxResolution = 3072;
     private const int MaxMeasure = 999;
     private const double MeasureLimit = MaxMeasure + 1 - 1e-6; // 999마디 안(끝자리 반올림으로 1000마디가 되지 않게)
+    private const double SamePosition = 1e-9;
     private const float DefaultBpm = 150f;
 
     private readonly record struct Item(int Measure, double Frac, int Channel);
@@ -41,6 +44,8 @@ public static class GameBmsNormalizer
         var notes = new List<Item>();
         var bpms = new List<BpmItem>();
         var bpmLines = new List<(int Measure, int Channel, string Data)>();
+        var stopDefinitions = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+        var stopLines = new List<(int Measure, string Data)>();
         var definitions = new Dictionary<string, float>(StringComparer.OrdinalIgnoreCase);
         var exactDefinitions = new HashSet<string>(StringComparer.Ordinal);
         var seenBpmKeys = new HashSet<string>(StringComparer.Ordinal);
@@ -60,6 +65,11 @@ public static class GameBmsNormalizer
             if (line.StartsWith("#BPM", StringComparison.OrdinalIgnoreCase))
             {
                 ReadBpmHeader(raw, line, definitions, exactDefinitions, seenBpmKeys, ref baseBpm, ref bpmHeaderOk, ref sawBpmLine);
+                continue;
+            }
+            if (SxtgBmsConverter.TryParseStopDefinition(line, out string stopKey, out double stopUnits))
+            {
+                stopDefinitions[stopKey] = stopUnits;
                 continue;
             }
             if (!TryParseData(line, out int measure, out int channel, out var data))
@@ -86,6 +96,12 @@ public static class GameBmsNormalizer
                 continue;
             }
 
+            if (channel == 9)
+            {
+                stopLines.Add((measure, data.ToString()));
+                continue;
+            }
+
             bool known = IsLaneChannel(channel);
             bool first = seenLines.Add((measure, channel));
             if (known && channel >= 50)
@@ -104,20 +120,23 @@ public static class GameBmsNormalizer
         }
 
         bool bpmBroken = ReadBpmEvents(bpmLines, definitions, exactDefinitions, bpms);
+        var stops = ReadStops(stopLines, stopDefinitions, scaled ? scales : null, out bool undefinedStop);
+        if (undefinedStop) unknown.Add(9);
         bool headerBroken = !bpmHeaderOk || baseBpm <= 0f;
-        if (unknown.Count == 0 && !scaled && !duplicated && !longOutOfOrder && !misread && !bpmBroken && !headerBroken)
+        if (unknown.Count == 0 && stops.Count == 0 && !scaled && !duplicated && !longOutOfOrder && !misread && !bpmBroken && !headerBroken)
             return content;
 
         var why = new List<string>();
         if (headerBroken) why.Add(baseBpm > 0f ? "#BPM 줄 정리" : $"#BPM 없음({DefaultBpm:0}으로)");
         if (unknown.Remove(2) && scaled) why.Add($"마디 길이(채널 02) {scales.Count}곳을 실제 위치로 변환");
+        if (stops.Count > 0) why.Add($"정지(채널 09) {stops.Count}곳만큼 뒤 노트를 옮김");
         if (unknown.Count > 0) why.Add("게임이 모르는 채널 제외: " + string.Join(", ", ChannelNames(unknown)));
         if (duplicated) why.Add("같은 마디·채널 줄 합침");
         if (longOutOfOrder) why.Add("롱노트 줄 순서 정렬");
         if (misread) why.Add("빈칸·들여쓰기 정리");
         if (bpmBroken) why.Add("BPM 변속 정리");
 
-        string result = Rebuild(content, baseBpm > 0f ? baseBpm : DefaultBpm, notes, bpms, scaled ? scales : null, out int dropped);
+        string result = Rebuild(content, baseBpm > 0f ? baseBpm : DefaultBpm, notes, bpms, scaled ? scales : null, stops, out int dropped);
         if (dropped > 0) why.Add($"{MaxMeasure}마디를 넘는 노트 {dropped}개 제외");
         fixes = why.Count > 0 ? string.Join(", ", why) : "모양 정리";
         return result;
@@ -199,13 +218,65 @@ public static class GameBmsNormalizer
         return broken;
     }
 
+    /// <summary>정지 자리(4/4 한 마디 = 1)와 길이(마디). 같은 자리에 겹쳐 적으면 뒤엣것을 쓴다(sxtg2와 같음).</summary>
+    /// <param name="undefined"><c>#STOPxx</c> 정의가 없는 값이 있으면 true: 그대로 두면 게임이 예외를 낸다.</param>
+    private static List<(double Pos, double Length)> ReadStops(List<(int Measure, string Data)> lines, Dictionary<string, double> definitions,
+        Dictionary<int, double>? scales, out bool undefined)
+    {
+        undefined = false;
+        var stops = new List<(double Pos, double Length)>();
+        if (lines.Count == 0) return stops;
+        int lastMeasure = 0;
+        foreach (var (measure, _) in lines) lastMeasure = Math.Max(lastMeasure, measure);
+        var starts = MeasureStarts(lastMeasure, scales);
+        var found = new List<(double Pos, int Order, double Length)>();
+        foreach (var (measure, data) in lines)
+        {
+            int count = data.Length / 2;
+            for (int i = 0; i < count; i++)
+            {
+                string token = data.Substring(i * 2, 2);
+                if (token == "00") continue;
+                if (definitions.TryGetValue(token, out double units))
+                    found.Add((Position(starts, scales, measure, (double)i / count), found.Count, units / 192.0));
+                else undefined = true;
+            }
+        }
+        found.Sort(static (a, b) =>
+        {
+            int c = a.Pos.CompareTo(b.Pos);
+            return c != 0 ? c : a.Order.CompareTo(b.Order);
+        });
+        foreach (var (pos, _, length) in found)
+        {
+            if (stops.Count > 0 && pos - stops[^1].Pos < SamePosition) stops[^1] = (stops[^1].Pos, length);
+            else stops.Add((pos, length));
+        }
+        return stops;
+    }
+
+    /// <summary>이 자리보다 앞에 있는 정지를 모두 더한 길이. 정지와 같은 자리의 노트·변속은 밀지 않는다(멈추기 전에 치고, 정지 길이는 바뀐 BPM으로 잰다).</summary>
+    private static double Shift(List<(double Pos, double Length)> stops, double position)
+    {
+        double total = 0.0;
+        foreach (var (pos, length) in stops)
+        {
+            if (pos >= position - SamePosition) break;
+            total += length;
+        }
+        return total;
+    }
+
     // ---- 다시 쓰기 ----
 
     private static string Rebuild(string content, float baseBpm, List<Item> notes, List<BpmItem> bpms,
-        Dictionary<int, double>? scales, out int dropped)
+        Dictionary<int, double>? scales, List<(double Pos, double Length)> stops, out int dropped)
     {
         dropped = 0;
-        var starts = MeasureStarts(notes, bpms, scales);
+        int lastMeasure = 0;
+        foreach (var n in notes) lastMeasure = Math.Max(lastMeasure, n.Measure);
+        foreach (var b in bpms) lastMeasure = Math.Max(lastMeasure, b.Measure);
+        var starts = MeasureStarts(lastMeasure, scales);
 
         // (마디, 채널) → 마디 안 위치. 같은 자리의 노트는 하나로(BMS에서 겹친 줄은 덮어쓰기)
         var groups = new SortedDictionary<(int Measure, int Channel), SortedDictionary<double, int>>();
@@ -223,6 +294,7 @@ public static class GameBmsNormalizer
         foreach (var n in notes)
         {
             double pos = Position(starts, scales, n.Measure, n.Frac);
+            pos += Shift(stops, pos);
             if (pos >= MeasureLimit) dropped++;
             else Put(pos, n.Channel, 1);
         }
@@ -232,6 +304,7 @@ public static class GameBmsNormalizer
         foreach (var b in bpms)
         {
             double pos = Position(starts, scales, b.Measure, b.Frac);
+            pos += Shift(stops, pos);
             if (pos >= MeasureLimit) continue;
             if (!keys.TryGetValue(b.Bpm, out int key))
             {
@@ -278,12 +351,9 @@ public static class GameBmsNormalizer
     }
 
     /// <summary>마디마다 시작 위치(4/4 한 마디 = 1). 배율이 없으면 null(위치 = 마디 번호 + 비율).</summary>
-    private static double[]? MeasureStarts(List<Item> notes, List<BpmItem> bpms, Dictionary<int, double>? scales)
+    private static double[]? MeasureStarts(int max, Dictionary<int, double>? scales)
     {
         if (scales == null) return null;
-        int max = 0;
-        foreach (var n in notes) max = Math.Max(max, n.Measure);
-        foreach (var b in bpms) max = Math.Max(max, b.Measure);
         var starts = new double[max + 1];
         for (int m = 1; m <= max; m++)
             starts[m] = starts[m - 1] + (scales.TryGetValue(m - 1, out double s) ? s : 1.0);

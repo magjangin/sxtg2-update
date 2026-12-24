@@ -100,5 +100,5 @@ sxtg2 会去掉开头的 `0` 来读取（若开头不是 `0` 则忽略；数据�
 
 ## 游戏不读取的 BMS 命令 (v2.7.3 确认)
 
-- `#STOP`/通道 `09`：游戏 `BMSConverter` 不处理。二进制中读取 `"#STOP"` 字符串字面量 (`0x3884DF8`) 的函数只有 `Mikazuki.Connector.MikazukiConnector.ParseMessage`（编辑器连接消息）。模组的曲长计算 (`BmsParser`) 出于同样原因予以忽略。
+- `#STOP`/通道 `09`：游戏 `BMSConverter` 不处理（只有编辑器连接消息 `MikazukiConnector.ParseMessage` 会读取 `"#STOP"` 字面量 `0x3884DF8`）。**改由模组处理 (v2.14.0)：** `GameBmsNormalizer` 按停止长度（值/192 小节）把后面的音符和变速位置后移并重写谱面，`BmsParser` 也在曲长中加上同样的时间。与停止同一位置的音符和变速不移动，因此停止长度按该位置的新 BPM 计算（与 sxtg2 相同）。滚动不会暂停。
 - `#RANDOM`/`#IF`/`#ENDIF`：二进制中没有对应字面量。游戏会原封不动读取所有分支的音符，因此 `BmsParser` 也将所有分支计入曲长（已由 `BmsParserTests` 固定）。需要分支的谱面请预先只保留一个分支。

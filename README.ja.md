@@ -142,6 +142,7 @@ docs/                       トピック別ドキュメント（docs/README.md �
 tools/datadump/             ゲームデータ確認用の UnityPy スクリプト
 tools/version_diff/         ゲームアップデート後の変更点チェック（check_update.ps1, icf_check.py, dis.py, xrefs.py）
 tools/bodycheck/            ゲームの DLL なしで MOD 本体の net6 コンパイルを検査（CI 連携）
+tools/playtest/             実機の自動チェック: テスト曲を自動演奏しノート時刻を照合（`run.py`）
 tools/sigcheck/             パッチ引数 ↔ 新しいインターロップのシグネチャ + IL トークン（`CheckTokens`）のオフライン照合
 tools/lambdascan/           ラムダの機械語照合のオフラインテスト
 tools/release.ps1           バージョン確認・ビルド・テスト・sigcheck・DLL の準備・GitHub リリースの公開

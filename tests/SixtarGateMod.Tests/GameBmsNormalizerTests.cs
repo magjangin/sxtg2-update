@@ -118,6 +118,46 @@ public class GameBmsNormalizerTests
     }
 
     [Fact]
+    public void Stops_PushLaterNotesAndBpmChanges()
+    {
+        // 정지 48 = 1/4 마디(120BPM에서 0.5초). 같은 자리 노트는 멈추기 전에 치고, 같은 자리 변속(240)이 있으면 그 BPM으로 잰다(0.25초).
+        string chart = "#BPM 120\n#STOP01 48\n#BPM01 240\n#00109:01\n#00111:0101\n#00208:01\n#00209:01\n#00211:0101\n#00258:01\n#00358:01\n";
+        Assert.Throws<KeyNotFoundException>(() => GameModel.Parse(chart));
+
+        var m = Fixed(chart, out var fixes);
+
+        Assert.Contains("정지(채널 09) 2곳", fixes);
+        Assert.DoesNotContain("모르는 채널", fixes);
+        Assert.Equal(4, m.Notes.Count);
+        Near(2.0, m.Notes[0].Item1);
+        Near(3.5, m.Notes[1].Item1);
+        Near(4.5, m.Notes[2].Item1);
+        Near(5.25, m.Notes[3].Item1);
+        Near(4.5, m.Longs[0].Item1);
+        Near(5.75, m.Longs[0].Item2);
+        Assert.Equal(5.75f, BmsParser.Parse(chart.Split('\n')).MaxTime, 3); // 곡 길이 계산도 같은 시각
+    }
+
+    [Fact]
+    public void Stops_WithoutDefinition_AreDropped()
+    {
+        var m = Fixed("#BPM 120\n#00109:0102\n#00111:0001\n", out var fixes);
+
+        Assert.Contains("게임이 모르는 채널 제외: 09", fixes);
+        Assert.Equal(new[] { (3.0, 11) }, m.Notes);
+    }
+
+    [Fact]
+    public void Stops_InMeasuresWithCustomLength_UseFourFourUnits()
+    {
+        // 정지 길이는 마디 배율과 상관없이 4/4 마디의 n/192: 1마디(반 마디 = 1초) 가운데서 192 → 2초.
+        var m = Fixed("#BPM 120\n#STOP01 192\n#00102:0.5\n#00109:0001\n#00111:00000001\n#00211:01\n", out _);
+
+        Near(4.75, m.Notes[0].Item1);
+        Near(5.0, m.Notes[1].Item1);
+    }
+
+    [Fact]
     public void MeasureLength_KeepsRealTimes()
     {
         // 1마디가 3/4: 2마디 첫 노트는 (1 + 0.75)×2초 = 3.5초. 게임은 02를 몰라 예외를 던졌다.
