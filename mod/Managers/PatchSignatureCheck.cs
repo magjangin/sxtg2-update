@@ -258,6 +258,7 @@ public static class PatchSignatureCheck
             var fields = decl.GetFields(declared);
             if ((uint)fieldIndex >= (uint)fields.Length) return null;
             var indexedField = fields[fieldIndex];
+            if (indexedField.IsLiteral) return null;
             return isStatic && !indexedField.IsStatic ? null : indexedField.FieldType;
         }
 
@@ -266,7 +267,7 @@ public static class PatchSignatureCheck
         for (Type? t = decl; t != null; t = t.BaseType)
         {
             var f = t.GetField(name, flags);
-            if (f != null) return f.FieldType;
+            if (f != null && !f.IsLiteral) return f.FieldType;
         }
         return null;
     }

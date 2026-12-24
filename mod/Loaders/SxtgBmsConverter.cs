@@ -125,7 +125,12 @@ public static class SxtgBmsConverter
 
     /// <summary>표시용 BPM 범위(<c>#BPMMAX</c>·<c>#BPMMIN</c>)라 <c>#BPMxxx</c> 정의가 아닌 줄.</summary>
     internal static bool IsBpmRangeCommand(ReadOnlySpan<char> line)
-        => line.StartsWith("#BPMMAX", StringComparison.OrdinalIgnoreCase) || line.StartsWith("#BPMMIN", StringComparison.OrdinalIgnoreCase);
+    {
+        if (line.Length < 7 || (line.Length > 7 && !char.IsWhiteSpace(line[7]))) return false;
+        var head = line.Slice(0, 7);
+        return head.Equals("#BPMMAX", StringComparison.OrdinalIgnoreCase)
+            || head.Equals("#BPMMIN", StringComparison.OrdinalIgnoreCase);
+    }
 
     /// <summary>
     /// 3자리 차트에서 변속·정지 줄(채널 03·08·09)의 값이 몇 글자씩인가. 03은 16진 두 글자가 규격이고, iBMSC 계열 편집기는 <c>#WAV001</c> 차트에서도
@@ -165,7 +170,9 @@ public static class SxtgBmsConverter
                 System.Globalization.CultureInfo.InvariantCulture, out units)
             || !double.IsFinite(units) || units <= 0.0)
             return false;
-        key = (length == 3 && line[5] == '0' ? line.Slice(6, 2) : line.Slice(5, length)).ToString();
+        string parsedKey = (length == 3 && line[5] == '0' ? line.Slice(6, 2) : line.Slice(5, length)).ToString();
+        if (parsedKey == "00") return false;
+        key = parsedKey;
         return true;
     }
 

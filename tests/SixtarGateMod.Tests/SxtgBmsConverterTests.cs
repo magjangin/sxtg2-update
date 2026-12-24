@@ -340,4 +340,24 @@ public class SxtgBmsConverterTests
         Assert.False(SxtgBmsConverter.IsSxtgFormat("#BPM 120\n#00111:01\n#00116:0000\n#00216:\n"));
         Assert.True(SxtgBmsConverter.IsSxtgFormat("#BPM 120\n#00111:01\n#00116:0001\n"));
     }
+
+    [Fact]
+    public void IsBpmRangeCommand_ChecksTokenBoundary()
+    {
+        Assert.True(SxtgBmsConverter.IsBpmRangeCommand("#BPMMAX 200".AsSpan()));
+        Assert.True(SxtgBmsConverter.IsBpmRangeCommand("#bpmmin\t90".AsSpan()));
+        Assert.True(SxtgBmsConverter.IsBpmRangeCommand("#BPMMAX".AsSpan()));
+        Assert.False(SxtgBmsConverter.IsBpmRangeCommand("#BPMMAX1 200".AsSpan()));
+        Assert.False(SxtgBmsConverter.IsBpmRangeCommand("#BPM001 120".AsSpan()));
+    }
+
+    [Fact]
+    public void TryParseStopDefinition_RejectsZeroSlotKey()
+    {
+        Assert.False(SxtgBmsConverter.TryParseStopDefinition("#STOP00 48".AsSpan(), out _, out _));
+        Assert.False(SxtgBmsConverter.TryParseStopDefinition("#STOP000 48".AsSpan(), out _, out _));
+        Assert.True(SxtgBmsConverter.TryParseStopDefinition("#STOP01 48".AsSpan(), out string key, out double units));
+        Assert.Equal("01", key);
+        Assert.Equal(48.0, units);
+    }
 }

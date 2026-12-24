@@ -403,4 +403,21 @@ public class BmsParserTests
         Assert.True(validNative.HasNotes);
         Assert.Equal(4.0f, validNative.MaxTime, 3);
     }
+
+    [Fact]
+    public void Parse_IgnoresStop00DefinitionAndBpmRangeCommands()
+    {
+        var r = BmsParser.Parse(new[]
+        {
+            "#BPM 120",
+            "#BPMMAX 240",
+            "#BPMMIN 60",
+            "#STOP00 192",
+            "#STOP000 192",
+            "#00009:00",
+            "#00116:01",
+        });
+        Assert.Equal(120f, r.BaseBpm);
+        Assert.Equal(2.0f, r.MaxTime, 3); // #STOP00이 무시되어 1마디 2.0초 그대로
+    }
 }

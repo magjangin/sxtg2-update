@@ -2,6 +2,20 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.15.1] - 2026-12-24
+
+> 10회차 풀코스 전수 점검(최소 침습). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 697건, `docs_sync --check`). 실기 검증 완료 영역(Do-Not-Touch: v2.15.0 판정바·키뷰어 반응, `Overlay`, `PlayAssist`, `OfflineBypass`, `CustomAudioManager`, `NoteEffects`)은 무변경 보존.
+
+### 수정
+- **BMS 범위 명령·빈 정지 키 경계 (`Loaders/SxtgBmsConverter.cs`, `Loaders/BmsParser.cs`, `Loaders/GameBmsNormalizer.cs`):**
+  - `SxtgBmsConverter.IsBpmRangeCommand`가 `IsWavCommand`와 동일하게 `#BPMMAX`/`#BPMMIN` 뒤 토큰 경계(공백 또는 줄 끝)를 확인하도록 보강해 `#BPMMAX1` 같은 확장 키 오탐을 방지했습니다.
+  - `BmsParser.TryParseExtendedBpm`과 `GameBmsNormalizer.ReadBpmHeader`에서 표시용 범위 명령(`#BPMMAX`/`#BPMMIN`)이 확장 BPM 정의 사전에 들어가지 않도록 제외했습니다(`GameBmsNormalizer`의 `seenBpmKeys` 기록은 게임 파서 오인 감지용으로 유지).
+  - `SxtgBmsConverter.TryParseStopDefinition`과 `BmsParser` 채널 `09` 해석에서 빈 슬롯 키 `#STOP00`/`#STOP000`을 무시하도록 `GameBmsNormalizer.ReadStops`와 규칙을 통일했습니다.
+- **필드 주입 시그니처 대조 (`Managers/PatchSignatureCheck.cs`):** `FindInjectedMemberType`에서 런타임 저장소가 없는 상수(`IsLiteral`) 필드를 Harmony `___field` 주입 대상에서 제외했습니다.
+
+### 테스트
+- `BmsParserTests`, `SxtgBmsConverterTests`, `PatchSignatureCheckTests`에 위 엣지케이스 회귀 테스트 4건 추가(총 697건).
+
 ## [2.15.0] - 2026-12-24
 
 > 풀코스 10회차. `Release` 빌드 0경고·0오류, xUnit 693건, `bodycheck`, `sigcheck`, `docs_sync --check` 통과. 게임(`tools/playtest`)에서 시험 곡 자동 연주 통과: 노트 183개, 시각 오차 최대 0.004ms. 화면 갈무리로 판정바의 새 틱을 확인. 직접 친 키의 키뷰어 반응은 확인하지 않음.

@@ -168,7 +168,7 @@ public static class GameBmsNormalizer
             if (valid) baseBpm = value;
             headerOk = gameReadable && !sawBpmLine;
         }
-        else if (sep is 6 or 7 && valid)
+        else if (sep is 6 or 7 && valid && !SxtgBmsConverter.IsBpmRangeCommand(line))
         {
             // 3자리 키(#BPM001)는 NormalizeValueWidth가 먼저 줄인다. 남아 있으면 BmsParser처럼 앞의 0을 뗀다.
             string key = (sep == 7 && line[4] == '0' ? line.Slice(5, 2) : line.Slice(4, sep - 4)).ToString();

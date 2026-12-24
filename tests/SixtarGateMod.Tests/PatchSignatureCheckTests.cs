@@ -390,4 +390,21 @@ public class PatchSignatureCheckTests
         Assert.Empty(PatchSignatureCheck.SameNameMethods(null!, "M"));
         Assert.Empty(PatchSignatureCheck.SameNameMethods(typeof(Target), ""));
     }
+
+    private class ConstFieldTarget
+    {
+        public const int ConstVal = 42;
+        public void Run() { }
+    }
+
+    private static class InjectConstPatch { public static void Prefix(int ___ConstVal) { } }
+    private static class InjectConstByIndexPatch { public static void Prefix(int ___0) { } }
+
+    [Fact]
+    public void FieldInjection_RejectsLiteralConstFields()
+    {
+        var run = typeof(ConstFieldTarget).GetMethod(nameof(ConstFieldTarget.Run))!;
+        Assert.NotNull(PatchSignatureCheck.Check(typeof(InjectConstPatch), new MethodBase[] { run }, new List<string>()));
+        Assert.NotNull(PatchSignatureCheck.Check(typeof(InjectConstByIndexPatch), new MethodBase[] { run }, new List<string>()));
+    }
 }

@@ -206,7 +206,9 @@ public static class BmsParser
                         if (data[o] != '0') continue;
                         o++;
                     }
-                    if (stopUnits.TryGetValue(data.Slice(o, 2).ToString(), out double units))
+                    var token = data.Slice(o, 2);
+                    if (token.Equals("00", StringComparison.Ordinal)) continue;
+                    if (stopUnits.TryGetValue(token.ToString(), out double units))
                         (stops ??= new List<(int, double, int, double)>()).Add((measure, (double)i / count, seq++, units));
                 }
                 if (!hasMore) break;
@@ -500,8 +502,8 @@ public static class BmsParser
     {
         key = "";
         bpm = 0f;
-        // #BPM01 180.5 또는 3자리 #BPM001 180.5 형태 모두 지원
-        if (line.Length < 8 || !line.StartsWith("#BPM", StringComparison.OrdinalIgnoreCase))
+        // #BPM01 180.5 또는 3자리 #BPM001 180.5 형태 모두 지원 (#BPMMAX/#BPMMIN 표시용 명령은 제외)
+        if (line.Length < 8 || !line.StartsWith("#BPM", StringComparison.OrdinalIgnoreCase) || SxtgBmsConverter.IsBpmRangeCommand(line))
             return false;
         int valStart;
         ReadOnlySpan<char> rawKey;
