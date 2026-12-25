@@ -2,6 +2,17 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.16.0] - 2026-12-25
+
+> 풀코스 10회차. `Release` 빌드 0경고·0오류, xUnit 699건, `bodycheck`, `sigcheck`(통과 133), `docs_sync --check` 통과. 게임(`tools/playtest`)에서 시험 곡 자동 연주 통과: 노트 183개, 시각 오차 최대 0.004ms. 화면 갈무리로 평균 표시를 확인. 직접 친 키의 반응은 확인하지 않음.
+
+### 추가
+- **최근 판정 평균 표시:** 판정바 바깥쪽 가장자리의 작은 흰 표시가 최근 판정이 빠른 쪽인지 늦은 쪽인지를 부드럽게 따라갑니다. 판정이 4개 쌓이면 나타나고, 1.5초 동안 판정이 없으면 서서히 사라집니다. 어두운 테두리가 있어 밝은 배경에서도 보입니다. 판정 틱의 위치와 판정 자체는 그대로이고, 판정바를 끄면 함께 꺼집니다.
+- 계산은 `Features/HudMotion.cs`의 `OffsetTrend`에 있고 GRC2·sxtg2·PLATiNA·PIU 모드와 같은 파일을 씁니다.
+
+### 점검
+- 시각을 아는 무작위 차트 430곡에서 2ms를 넘는 차이 없음, 실제 채보 44곡은 v2.15.0과 결과가 같음, 망가뜨린 차트 300곡과 19만 노트 차트에서 예외·멈춤 없음.
+
 ## [2.15.1] - 2026-12-24
 
 > 10회차 풀코스 전수 점검(최소 침습). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 697건, `docs_sync --check`). 실기 검증 완료 영역(Do-Not-Touch: v2.15.0 판정바·키뷰어 반응, `Overlay`, `PlayAssist`, `OfflineBypass`, `CustomAudioManager`, `NoteEffects`)은 무변경 보존.

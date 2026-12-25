@@ -36,6 +36,7 @@ public static class JudgmentBar
     private static float _lastHitOffsetMs;
     private static int _lastHitJudge;
     private static bool _labelDirty;
+    private static OffsetTrend _trend;
 
     private static readonly Dictionary<(int, int, int), Sprite> ShapeCache = new();
     private static readonly HashSet<(int, int, int)> ShapeFailed = new();
@@ -54,12 +55,14 @@ public static class JudgmentBar
         _lastHitOffsetMs = offsetMs;
         _lastHitJudge = judge;
         _labelDirty = true;
+        _trend.Add(offsetMs, HudMotion.Now());
         HitHistory.Add(new HitTick(offsetMs, now, color));
     }
 
     public static void Reset()
     {
         HitHistory.Clear();
+        _trend = default;
         _firstActiveIndex = 0;
         _lastHitTime = -999f;
         _lastHitText = "";
@@ -131,6 +134,19 @@ public static class JudgmentBar
             Overlay.Rect(vertical
                 ? new Box(cx - barW / 2f - extend, cy - off - 1f, barW + extend * 2f, 2f)
                 : new Box(cx + off - 1f, cy - barH / 2f - extend, 2f, barH + extend * 2f), c);
+        }
+
+        // 최근 판정 평균: 라벨 반대쪽 가장자리에서 부드럽게 따라간다
+        float trendAlpha = _trend.Step(HudMotion.Now(), out float trendMs);
+        if (trendAlpha > 0f)
+        {
+            float along = Math.Clamp(trendMs, -maxMs, maxMs) * pxPerMs;
+            float markX = vertical ? (right ? cx + barW / 2f + OffsetTrend.MarkGap : cx - barW / 2f - OffsetTrend.MarkGap - OffsetTrend.MarkLength) : cx + along - OffsetTrend.MarkWidth / 2f;
+            float markY = vertical ? cy - along - OffsetTrend.MarkWidth / 2f : cy + barH / 2f + OffsetTrend.MarkGap;
+            float width = vertical ? OffsetTrend.MarkLength : OffsetTrend.MarkWidth, height = vertical ? OffsetTrend.MarkWidth : OffsetTrend.MarkLength;
+            const float edge = OffsetTrend.MarkEdge;
+            Overlay.Rect(new Box(markX - edge, markY - edge, width + 2f * edge, height + 2f * edge), Overlay.Rgba(0f, 0f, 0f, trendAlpha * 0.6f));
+            Overlay.Rect(new Box(markX, markY, width, height), Overlay.WithAlpha(CenterLine, trendAlpha * 0.9f));
         }
 
         float sinceLast = now - _lastHitTime;
