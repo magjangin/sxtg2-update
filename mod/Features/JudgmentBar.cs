@@ -37,6 +37,7 @@ public static class JudgmentBar
     private static int _lastHitJudge;
     private static bool _labelDirty;
     private static OffsetTrend _trend;
+    private static SteadyGlow _glow;
 
     private static readonly Dictionary<(int, int, int), Sprite> ShapeCache = new();
     private static readonly HashSet<(int, int, int)> ShapeFailed = new();
@@ -55,7 +56,9 @@ public static class JudgmentBar
         _lastHitOffsetMs = offsetMs;
         _lastHitJudge = judge;
         _labelDirty = true;
-        _trend.Add(offsetMs, HudMotion.Now());
+        double hitAt = HudMotion.Now();
+        _trend.Add(offsetMs, hitAt);
+        _glow.Add(judge == 0, hitAt);
         HitHistory.Add(new HitTick(offsetMs, now, color));
     }
 
@@ -63,6 +66,7 @@ public static class JudgmentBar
     {
         HitHistory.Clear();
         _trend = default;
+        _glow = default;
         _firstActiveIndex = 0;
         _lastHitTime = -999f;
         _lastHitText = "";
@@ -121,6 +125,13 @@ public static class JudgmentBar
         DrawRangeBox(cx, cy, barW, barH, vertical, ranges[2] * 2f * pxPerMs, YellowRange, rangeShape);
         DrawRangeBox(cx, cy, barW, barH, vertical, ranges[1] * 2f * pxPerMs, WhiteRange, rangeShape);
         DrawRangeBox(cx, cy, barW, barH, vertical, ranges[0] * 2f * pxPerMs, BlueRange, rangeShape);
+
+        // 정확한 판정이 이어지면 기준선 뒤가 은은하게 밝아진다
+        float glowAlpha = _glow.Step(HudMotion.Now());
+        if (glowAlpha > 0f)
+            Overlay.Rect(vertical
+                ? new Box(cx - barW / 2f, cy - SteadyGlow.Width / 2f, barW, SteadyGlow.Width)
+                : new Box(cx - SteadyGlow.Width / 2f, cy - barH / 2f, SteadyGlow.Width, barH), Highlight(JudgeColors[0], glowAlpha, 0.5f));
 
         Overlay.Rect(vertical ? new Box(cx - barW / 2f - 2f, cy - 1f, barW + 4f, 2f) : new Box(cx - 1f, cy - barH / 2f - 2f, 2f, barH + 4f), CenterLine);
 

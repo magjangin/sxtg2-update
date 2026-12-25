@@ -2,6 +2,14 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.17.0] - 2026-12-25
+
+> 단위 테스트 700/700, `bodycheck` 통과. 게임 안 자동 점검 `PASS`: 노트 183개, 시각 오차 최대 0.004ms, 최고 판정이 아닌 노트 0개.
+
+### 추가
+- **정확한 판정이 이어질 때의 빛:** 가장 높은 판정이 이어질수록 판정바의 0ms 기준선 뒤가 은은하게 밝아집니다. 24개쯤 이어지면 가장 밝고, 빗나간 판정이 나면 바로 줄며, 1.5초 동안 판정이 없으면 서서히 사라집니다. 번쩍이지 않고, 기준선·판정 틱의 위치와 판정 자체는 그대로입니다. 판정바를 끄면 함께 꺼집니다.
+- 계산은 `Features/HudMotion.cs`의 `SteadyGlow`에 있고 GRC2·sxtg2·PLATiNA·PIU 모드와 같은 파일을 씁니다.
+
 ## [2.16.0] - 2026-12-25
 
 > 풀코스 10회차. `Release` 빌드 0경고·0오류, xUnit 699건, `bodycheck`, `sigcheck`(통과 133), `docs_sync --check` 통과. 게임(`tools/playtest`)에서 시험 곡 자동 연주 통과: 노트 183개, 시각 오차 최대 0.004ms. 화면 갈무리로 평균 표시를 확인. 직접 친 키의 반응은 확인하지 않음.
