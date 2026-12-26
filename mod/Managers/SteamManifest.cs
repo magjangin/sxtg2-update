@@ -150,7 +150,7 @@ public static class SteamManifest
     public static string? SteamAppsDir(string? gameRoot)
     {
         if (string.IsNullOrWhiteSpace(gameRoot)) return null;
-        string trimmed = gameRoot!.Trim().TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        string trimmed = gameRoot!.Trim().TrimEnd('/', '\\');
         // "C:"처럼 드라이브 이름만 남으면 부모를 찾을 때 그 드라이브의 '현재 폴더'가 끼어들어 엉뚱한 경로가 나온다(v2.13.3)
         if (trimmed.Length == 0 || trimmed[^1] == Path.VolumeSeparatorChar || trimmed[^1] == ':') return null;
         return Directory.GetParent(trimmed)?.Parent?.FullName;
