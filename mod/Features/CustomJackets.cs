@@ -99,7 +99,7 @@ public static class CustomJackets
         string trackId = track.TrackID ?? "";
         if (isCallback)
         {
-            if (!_rowTrackIds.TryGetValue(ownerPtr, out var currentId) || currentId != trackId) return;
+            if (!_rowTrackIds.TryGetValue(ownerPtr, out var currentId) || !string.Equals(currentId, trackId, StringComparison.OrdinalIgnoreCase)) return;
         }
         else
         {
@@ -117,7 +117,7 @@ public static class CustomJackets
         MediaOverrideManager.RequestAlbumSprite(album, sprite =>
         {
             if (owner == null || thumb == null) return;
-            if (!_rowTrackIds.TryGetValue(ownerPtr, out var cur) || cur != trackId) return;
+            if (!_rowTrackIds.TryGetValue(ownerPtr, out var cur) || !string.Equals(cur, trackId, StringComparison.OrdinalIgnoreCase)) return;
             SetJacketImage(thumb, sprite);
         });
     }
@@ -270,7 +270,7 @@ public static class CustomJackets
             yield return new WaitForSecondsRealtime(delay);
             if (img == null || !Core.IsCustomTrackActive) yield break;
             var album = CustomTrackManager.CurrentSelectedAlbum;
-            if (album == null || !album.HasCustomJacket || album.TrackId != trackId) yield break;
+            if (album == null || !album.HasCustomJacket || !string.Equals(album.TrackId, trackId, StringComparison.OrdinalIgnoreCase)) yield break;
             if (MediaOverrideManager.IsLoading(album)) continue; // 해독 중: 끝나면 위 콜백이 적용, 동기 해독 중복 방지
             var sprite = MediaOverrideManager.GetOrCreateAlbumSprite(album);
             if (sprite != null && img.sprite != sprite)

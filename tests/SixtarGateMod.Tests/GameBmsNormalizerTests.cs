@@ -438,4 +438,14 @@ public class GameBmsNormalizerTests
         var model = GameModel.Parse(result);
         Assert.Single(model.Notes);
     }
+
+    [Fact]
+    public void SingleDigitMeasureLength_ReportsScaleConversionReason()
+    {
+        // 한 글자 채널 02(#00002:2)도 실제 마디 길이를 바꾸므로 로그 사유가 "모양 정리"로 빠지지 않아야 한다.
+        string chart = "#BPM 120\n#00002:2\n#00111:01\n";
+        var model = Fixed(chart, out var fixes);
+        Assert.Contains("마디 길이(채널 02) 1곳", fixes);
+        Near(4.0, Assert.Single(model.Notes).Time);
+    }
 }

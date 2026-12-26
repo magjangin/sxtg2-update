@@ -2,6 +2,24 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.18.2] - 2026-12-26
+
+> 10회차 심층 풀코스 점검(최소 침습). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 711건, `bodycheck`, `sigcheck` 통과 133, `docs_sync --check --trx`). 실기 검증 완료 구역(5종 공유 `HudMotion.cs`, 판정·싱크·오디오 수식, `#BPMMAX`/`#BPMMIN` 선행 제거 규칙, 오프라인 우회 경로) 무변경 보존.
+
+### 수정
+- **BMS 파서·정규화 경계값 (`Loaders/GameBmsNormalizer.cs`, `Loaders/BmsParser.cs`):**
+  - `GameBmsNormalizer.Normalize`에서 1자리 채널 `02`(`#00002:2` 등)를 실제로 변환할 때 `unknown.Add(2)` 조건(`data.Length >= 2`) 때문에 `"마디 길이(채널 02) ..."` 사유가 빠지고 `"모양 정리"`로 기록되던 문제를 수정했습니다.
+  - `BmsParser.Parse`의 `#TITLE`·`#ARTIST` 헤더 구분자에 전각 공백(`\u3000`)도 허용했습니다.
+- **로케일·문화권 무관성 (`Loaders/TrackInfoParser.cs`, `Managers/OfflineSaveStore.cs`):**
+  - `TrackInfoParser`의 나머지 정규식 2종(`RegexPrefix`, `RegexMultipleSpaces`)에 `RegexOptions.CultureInvariant`를 추가하고, `text.Contains("  ")`에 `StringComparison.Ordinal`을 명시했습니다.
+  - `OfflineSaveStore.SanitizeName`의 축약 해시 포맷 `Fnv1a(filename).ToString("x8")`에 `CultureInfo.InvariantCulture`를 명시했습니다.
+- **경로·곡 ID 비교 일관성 (`Managers/SteamManifest.cs`, `Features/CustomJackets.cs`):**
+  - `SteamManifest.SteamAppsDir`에서 비-Windows 환경(`Path.VolumeSeparatorChar != ':'`)에서도 Windows 드라이브 단독 경로(`"C:"`, `"C:\\"`)를 안전하게 거부하도록 `:` 검사를 보강했습니다.
+  - `CustomJackets`의 목록 썸네일·지연 자켓 재적용(`ApplyListThumbnail`, `ReapplyJacket`) 곡 ID 비교를 `FindAlbum`·`TrackInfoViewer_Set_Patch`와 동일하게 `StringComparison.OrdinalIgnoreCase`로 통일했습니다.
+
+### 테스트
+- `GameBmsNormalizerTests.SingleDigitMeasureLength_ReportsScaleConversionReason`, `BmsParserTests.Parse_TitleAndArtistSupportFullWidthSpaceSeparator`, `SteamManifestTests.SteamAppsDir_RejectsWindowsDriveOnlyPath`(3건) 추가(총 711건).
+
 ## [2.18.1] - 2026-12-26
 
 > 10회차 심층 풀코스 점검(최소 침습). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 706건, `bodycheck`, `sigcheck` 통과 133, `docs_sync --check`). 실기 검증 완료 구역(5종 공유 `HudMotion.cs`, 판정·싱크·오디오 수식, BGA 경로 인코딩 분기) 무변경 보존.

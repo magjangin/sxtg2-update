@@ -128,7 +128,8 @@ public static class GameBmsNormalizer
 
         var why = new List<string>();
         if (headerBroken) why.Add(baseBpm > 0f ? "#BPM 줄 정리" : $"#BPM 없음({DefaultBpm:0}으로)");
-        if (unknown.Remove(2) && scaled) why.Add($"마디 길이(채널 02) {scales.Count}곳을 실제 위치로 변환");
+        if (scaled) why.Add($"마디 길이(채널 02) {scales.Count}곳을 실제 위치로 변환");
+        unknown.Remove(2);
         if (stops.Count > 0) why.Add($"정지(채널 09) {stops.Count}곳만큼 뒤 노트를 옮김");
         if (unknown.Count > 0) why.Add("게임이 모르는 채널 제외: " + string.Join(", ", ChannelNames(unknown)));
         if (duplicated) why.Add("같은 마디·채널 줄 합침");

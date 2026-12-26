@@ -152,4 +152,11 @@ public class SteamManifestTests
         Assert.Equal(expected, SteamManifest.SteamAppsDir(gameRoot + Path.DirectorySeparatorChar + Path.DirectorySeparatorChar));
         Assert.Null(SteamManifest.SteamAppsDir("///"));
     }
+
+    [Theory]
+    [InlineData("C:")]
+    [InlineData("C:\\")]
+    [InlineData("D:/")]
+    public void SteamAppsDir_RejectsWindowsDriveOnlyPath(string driveOnly)
+        => Assert.Null(SteamManifest.SteamAppsDir(driveOnly));
 }

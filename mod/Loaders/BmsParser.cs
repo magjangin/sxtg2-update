@@ -102,13 +102,13 @@ public static class BmsParser
                         (stopUnits ??= new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase))[stopKey] = units;
                 }
 
-                if (title.Length == 0 && line.Length > 6 && line.StartsWith("#TITLE", StringComparison.OrdinalIgnoreCase) && (line[6] == ' ' || line[6] == '\t'))
+                if (title.Length == 0 && line.Length > 6 && line.StartsWith("#TITLE", StringComparison.OrdinalIgnoreCase) && (line[6] == ' ' || line[6] == '\t' || line[6] == '\u3000'))
                 {
                     var val = line.Slice(6).Trim();
                     if (val.Length > 0 && val.IndexOf(Replacement) < 0)
                         title = TrackInfoParser.NormalizeMetadataText(val.ToString());
                 }
-                else if (artist.Length == 0 && line.Length > 7 && line.StartsWith("#ARTIST", StringComparison.OrdinalIgnoreCase) && (line[7] == ' ' || line[7] == '\t'))
+                else if (artist.Length == 0 && line.Length > 7 && line.StartsWith("#ARTIST", StringComparison.OrdinalIgnoreCase) && (line[7] == ' ' || line[7] == '\t' || line[7] == '\u3000'))
                 {
                     var val = line.Slice(7).Trim();
                     if (val.Length > 0 && val.IndexOf(Replacement) < 0)

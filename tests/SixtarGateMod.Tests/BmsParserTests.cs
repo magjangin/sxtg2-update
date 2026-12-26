@@ -436,4 +436,17 @@ public class BmsParserTests
         });
         Assert.Equal(5.0f, r.MaxTime, 3);
     }
+
+    [Fact]
+    public void Parse_TitleAndArtistSupportFullWidthSpaceSeparator()
+    {
+        var r = BmsParser.Parse(new[]
+        {
+            "#BPM 120",
+            "#TITLE\u3000전각 제목",
+            "#ARTIST\u3000전각 작곡가",
+        });
+        Assert.Equal("전각 제목", r.Title);
+        Assert.Equal("전각 작곡가", r.Artist);
+    }
 }

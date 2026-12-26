@@ -25,11 +25,11 @@ public static class TrackInfoParser
     private static readonly Regex RegexOClock = new($@"\b([Oo])\s*{Q}\s*(clock)\b", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, RegexTimeout);
     // French/Italian elision with a space before the quote ("D ' Arc", "L ' amour"). Preceded by no letter/quote so
     // English contractions ("Don't 'Give Up'") don't match, and lookahead blocks opening a multi-word quoted phrase ("M 'Hello World'").
-    private static readonly Regex RegexPrefix = new($@"(?<![A-Za-z'’‘`＇′])([CcDdJjLlMmNnTtSs])\s+{Q}\s*([A-Za-z]{{2,}})\b(?!(?:\s+[A-Za-z0-9']+)*\s*{Q}(?![A-Za-z]))", RegexOptions.Compiled, RegexTimeout);
+    private static readonly Regex RegexPrefix = new($@"(?<![A-Za-z'’‘`＇′])([CcDdJjLlMmNnTtSs])\s+{Q}\s*([A-Za-z]{{2,}})\b(?!(?:\s+[A-Za-z0-9']+)*\s*{Q}(?![A-Za-z]))", RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
     private static readonly Regex RegexRockNRoll = new($@"\b([A-Za-z]+)\s*{Q}\s*n\s*{Q}\s*([A-Za-z]+)\b", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, RegexTimeout);
     // Contraction tail not followed by another quote, ':' or '-', so quoted phrases ("Mister 'T'", "'Re:Zero'", "'S-Class'", "'T-Shirt'") stay.
     private static readonly Regex RegexContractions = new($@"\b([A-Za-z]+)\s*{Q}\s*(re|ve|ll|t|s|d|m)\b(?![:\-]|\s*{Q})", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, RegexTimeout);
-    private static readonly Regex RegexMultipleSpaces = new(@"[ \t]+", RegexOptions.Compiled, RegexTimeout);
+    private static readonly Regex RegexMultipleSpaces = new(@"[ \t]+", RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
 
     // Subtitle keys are never title, artist or level; chart author keys are never title or artist
     // ("谱面难度", "채보 난이도"처럼 난이도를 함께 적은 키는 난이도로 먼저 받는다).
@@ -57,7 +57,7 @@ public static class TrackInfoParser
     {
         if (string.IsNullOrWhiteSpace(text)) return "";
         // Fast-path: 아포스트로피류, 전각 공백, 탭, 연속 공백이 없으면 5개 정규식 검사를 건너뛰어 대량 스캔 시 GC/CPU 낭비를 없앰
-        if (text.IndexOfAny(ApostrophesAndSpaces) < 0 && text.IndexOf('\t') < 0 && !text.Contains("  "))
+        if (text.IndexOfAny(ApostrophesAndSpaces) < 0 && text.IndexOf('\t') < 0 && !text.Contains("  ", StringComparison.Ordinal))
             return text.Trim();
 
         string s = text.Replace('　', ' ');
