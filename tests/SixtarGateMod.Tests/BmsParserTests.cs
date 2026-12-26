@@ -420,4 +420,20 @@ public class BmsParserTests
         Assert.Equal(120f, r.BaseBpm);
         Assert.Equal(2.0f, r.MaxTime, 3); // #STOP00이 무시되어 1마디 2.0초 그대로
     }
+
+    [Fact]
+    public void Parse_Stop000DoesNotForceThreeCharStopWidth()
+    {
+        // #WAV001 차트에서 유효한 2자리 #STOP01과 무시되는 #STOP000이 함께 있어도 채널 09는 2자리로 읽어야 한다.
+        var r = BmsParser.Parse(new[]
+        {
+            "#BPM 120",
+            "#WAV001 a.wav",
+            "#STOP01 192",
+            "#STOP000 192",
+            "#00109:010000",
+            "#00116:000001",
+        });
+        Assert.Equal(5.0f, r.MaxTime, 3);
+    }
 }

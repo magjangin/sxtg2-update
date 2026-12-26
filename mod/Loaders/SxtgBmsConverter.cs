@@ -149,8 +149,14 @@ public static class SxtgBmsConverter
         return IsBpmRangeCommand(line) ? 0 : DefinitionKeyLength(line, "#BPM");
     }
 
-    /// <summary><c>#STOPxx</c>(2글자)·<c>#STOPxxx</c>(3글자) 정의의 이름 길이. 정의가 아니면 0.</summary>
-    internal static int StopKeyLength(ReadOnlySpan<char> line) => DefinitionKeyLength(line, "#STOP");
+    /// <summary><c>#STOPxx</c>(2글자)·<c>#STOPxxx</c>(3글자) 정의의 이름 길이. 정의가 아니거나 빈 슬롯 키(<c>00</c>·<c>000</c>)면 0.</summary>
+    internal static int StopKeyLength(ReadOnlySpan<char> line)
+    {
+        int length = DefinitionKeyLength(line, "#STOP");
+        if (length == 2 && line[5] == '0' && line[6] == '0') return 0;
+        if (length == 3 && line[5] == '0' && line[6] == '0' && line[7] == '0') return 0;
+        return length;
+    }
 
     private static int DefinitionKeyLength(ReadOnlySpan<char> line, string command)
     {

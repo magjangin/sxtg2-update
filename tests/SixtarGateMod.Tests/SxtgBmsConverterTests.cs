@@ -360,4 +360,13 @@ public class SxtgBmsConverterTests
         Assert.Equal("01", key);
         Assert.Equal(48.0, units);
     }
+
+    [Fact]
+    public void StopKeyLength_IgnoresZeroSlotKeys()
+    {
+        Assert.Equal(0, SxtgBmsConverter.StopKeyLength("#STOP00 48".AsSpan()));
+        Assert.Equal(0, SxtgBmsConverter.StopKeyLength("#STOP000 48".AsSpan()));
+        Assert.Equal(2, SxtgBmsConverter.StopKeyLength("#STOP01 48".AsSpan()));
+        Assert.Equal(3, SxtgBmsConverter.StopKeyLength("#STOP001 48".AsSpan()));
+    }
 }

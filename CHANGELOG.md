@@ -2,6 +2,21 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.18.1] - 2026-12-26
+
+> 10회차 심층 풀코스 점검(최소 침습). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 706건, `bodycheck`, `sigcheck` 통과 133, `docs_sync --check`). 실기 검증 완료 구역(5종 공유 `HudMotion.cs`, 판정·싱크·오디오 수식, BGA 경로 인코딩 분기) 무변경 보존.
+
+### 수정
+- **BMS 파서 경계값 (`Loaders/GameBmsNormalizer.cs`, `Loaders/BmsParser.cs`, `Loaders/SxtgBmsConverter.cs`):**
+  - `GameBmsNormalizer.ReadBpmHeader`에서 확장 BPM 키(`sep is 6 or 7`)가 영숫자인지(`IsAlphaNumSpan`) 검증해 `#BPM-+ 120` 같은 비영숫자 키가 정의 사전에 들어가지 않도록 `BmsParser`·`SxtgBmsConverter`와 규칙을 통일했습니다.
+  - `BmsParser` 채널 `03` 16진 BPM 파싱을 `NumberStyles.HexNumber`에서 공백을 허용하지 않는 `NumberStyles.AllowHexSpecifier`로 강화해 `GameBmsNormalizer`와 일치시켰습니다.
+  - `SxtgBmsConverter.StopKeyLength`에서 빈 슬롯 키(`#STOP00`/`#STOP000`)를 `0`으로 반환하도록 수정해 3자리 차트에서 유효한 2자리 `#STOP01`과 `#STOP000`이 섞여 있을 때 채널 `09` 폭 판정이 3자리로 오인되지 않도록 했습니다.
+- **문화권 무관 정규식 (`Loaders/TrackInfoParser.cs`):** `IgnoreCase` 정규식 3종(`RegexOClock`, `RegexRockNRoll`, `RegexContractions`)에 `RegexOptions.CultureInvariant`를 추가했습니다.
+- **예외 격리 및 맨 `catch` 정리 (`Features/CustomNoteSkin.cs`, `Features/KeyViewer.cs`, `Features/PlayAssist.cs`, `Managers/UpdateGuard.cs`):** `CustomNoteSkin`의 폴더 지문 계산·스프라이트 생성 예외를 필터·디버그 로그로 정리하고, 나머지 맨 `catch` 4곳에 `Exception` 명시 및 사유 주석을 보강했습니다.
+
+### 테스트
+- `GameBmsNormalizerTests.ReadBpmHeader_IgnoresNonAlphaNumExtendedKey`, `BmsParserTests.Parse_Stop000DoesNotForceThreeCharStopWidth`, `SxtgBmsConverterTests.StopKeyLength_IgnoresZeroSlotKeys` 3건 추가(총 706건).
+
 ## [2.18.0] - 2026-12-26
 
 > 10회차 풀코스(마이크로 인터랙션 강화). 단위 테스트 703/703, `Release` 빌드 0경고·0오류, `docs_sync --check` 통과.

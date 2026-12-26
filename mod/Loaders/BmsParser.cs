@@ -179,7 +179,7 @@ public static class BmsParser
                     float nextBpm = 0f;
                     if (isHexBpm)
                     {
-                        if (int.TryParse(token, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out int hexVal) && hexVal > 0)
+                        if (int.TryParse(token, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out int hexVal) && hexVal > 0)
                             nextBpm = hexVal;
                     }
                     else if (extBpms != null && extBpms.TryGetValue(token.ToString(), out float found))

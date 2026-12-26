@@ -168,7 +168,7 @@ public static class GameBmsNormalizer
             if (valid) baseBpm = value;
             headerOk = gameReadable && !sawBpmLine;
         }
-        else if (sep is 6 or 7 && valid && !SxtgBmsConverter.IsBpmRangeCommand(line))
+        else if (sep is 6 or 7 && valid && !SxtgBmsConverter.IsBpmRangeCommand(line) && IsAlphaNumSpan(line.Slice(4, sep - 4)))
         {
             // 3자리 키(#BPM001)는 NormalizeValueWidth가 먼저 줄인다. 남아 있으면 BmsParser처럼 앞의 0을 뗀다.
             string key = (sep == 7 && line[4] == '0' ? line.Slice(5, 2) : line.Slice(4, sep - 4)).ToString();
@@ -417,6 +417,17 @@ public static class GameBmsNormalizer
     }
 
     private static bool IsDigit(char c) => (uint)(c - '0') <= 9;
+
+    private static bool IsAlphaNumSpan(ReadOnlySpan<char> span)
+    {
+        for (int i = 0; i < span.Length; i++)
+        {
+            char c = span[i];
+            if (!((uint)(c - '0') <= 9 || (uint)(c - 'A') <= 25 || (uint)(c - 'a') <= 25))
+                return false;
+        }
+        return span.Length > 0;
+    }
 
     private static IEnumerable<string> ChannelNames(IEnumerable<int> channels)
     {

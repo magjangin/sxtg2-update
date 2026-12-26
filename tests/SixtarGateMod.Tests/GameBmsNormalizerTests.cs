@@ -426,4 +426,16 @@ public class GameBmsNormalizerTests
         var model = GameModel.Parse(result);
         Assert.Single(model.Notes);
     }
+
+    [Fact]
+    public void ReadBpmHeader_IgnoresNonAlphaNumExtendedKey()
+    {
+        // #BPM-+ 120 같은 비영숫자 확장 키는 정의 사전에 들어가지 않고 채널 08 참조 시 정의 없음으로 처리되어야 한다.
+        string chart = "#BPM 120\n#BPM-+ 240\n#00108:01\n#00111:01\n";
+        string result = GameBmsNormalizer.Normalize(chart, out var fixes);
+        Assert.NotNull(fixes);
+        Assert.DoesNotContain("#BPM-+", result);
+        var model = GameModel.Parse(result);
+        Assert.Single(model.Notes);
+    }
 }

@@ -189,7 +189,7 @@ public static class UpdateGuard
     private static string SizeOf(string file)
     {
         try { var fi = new FileInfo(file); return fi.Exists ? fi.Length.ToString(System.Globalization.CultureInfo.InvariantCulture) : "?"; }
-        catch { return "?"; }
+        catch (Exception) { return "?"; } // 파일 크기 조회 실패는 미확인 표기
     }
 
     /// <summary>파일 앞 <paramref name="max"/>바이트(헤더만, 수 KB라 부팅 비용 무시 가능). 일시 잠금은 짧게 재시도, 못 읽으면 빈 배열.</summary>
@@ -209,7 +209,7 @@ public static class UpdateGuard
             {
                 System.Threading.Thread.Sleep(25);
             }
-            catch { return Array.Empty<byte>(); }
+            catch (Exception) { return Array.Empty<byte>(); } // 헤더 읽기 실패는 빈 배열로 폴백
         }
         return Array.Empty<byte>();
     }

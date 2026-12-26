@@ -22,13 +22,13 @@ public static class TrackInfoParser
     private const string Q = "['’‘`＇′]";
     private static readonly char[] ApostrophesAndSpaces = { '\'', '’', '‘', '`', '＇', '′', '　' };
     private static readonly TimeSpan RegexTimeout = TimeSpan.FromSeconds(1);
-    private static readonly Regex RegexOClock = new($@"\b([Oo])\s*{Q}\s*(clock)\b", RegexOptions.Compiled | RegexOptions.IgnoreCase, RegexTimeout);
+    private static readonly Regex RegexOClock = new($@"\b([Oo])\s*{Q}\s*(clock)\b", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, RegexTimeout);
     // French/Italian elision with a space before the quote ("D ' Arc", "L ' amour"). Preceded by no letter/quote so
     // English contractions ("Don't 'Give Up'") don't match, and lookahead blocks opening a multi-word quoted phrase ("M 'Hello World'").
     private static readonly Regex RegexPrefix = new($@"(?<![A-Za-z'’‘`＇′])([CcDdJjLlMmNnTtSs])\s+{Q}\s*([A-Za-z]{{2,}})\b(?!(?:\s+[A-Za-z0-9']+)*\s*{Q}(?![A-Za-z]))", RegexOptions.Compiled, RegexTimeout);
-    private static readonly Regex RegexRockNRoll = new($@"\b([A-Za-z]+)\s*{Q}\s*n\s*{Q}\s*([A-Za-z]+)\b", RegexOptions.Compiled | RegexOptions.IgnoreCase, RegexTimeout);
+    private static readonly Regex RegexRockNRoll = new($@"\b([A-Za-z]+)\s*{Q}\s*n\s*{Q}\s*([A-Za-z]+)\b", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, RegexTimeout);
     // Contraction tail not followed by another quote, ':' or '-', so quoted phrases ("Mister 'T'", "'Re:Zero'", "'S-Class'", "'T-Shirt'") stay.
-    private static readonly Regex RegexContractions = new($@"\b([A-Za-z]+)\s*{Q}\s*(re|ve|ll|t|s|d|m)\b(?![:\-]|\s*{Q})", RegexOptions.Compiled | RegexOptions.IgnoreCase, RegexTimeout);
+    private static readonly Regex RegexContractions = new($@"\b([A-Za-z]+)\s*{Q}\s*(re|ve|ll|t|s|d|m)\b(?![:\-]|\s*{Q})", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, RegexTimeout);
     private static readonly Regex RegexMultipleSpaces = new(@"[ \t]+", RegexOptions.Compiled, RegexTimeout);
 
     // Subtitle keys are never title, artist or level; chart author keys are never title or artist

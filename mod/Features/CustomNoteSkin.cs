@@ -106,7 +106,11 @@ public static class CustomNoteSkin
     {
         if (!Directory.Exists(folder)) return 0;
         try { return HwaStamp.FoldFiles(GetPngFiles(new DirectoryInfo(folder))); }
-        catch { return 0; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Core.DebugLog($"{LOG_PREFIX} 폴더 지문 계산 실패: {ex.Message}");
+            return 0;
+        }
     }
 
     /// <summary>
@@ -196,7 +200,11 @@ public static class CustomNoteSkin
                 if (d.Rgba != null && MediaOverrideManager.TextureFromRgba(d.Width, d.Height, d.Rgba) is { } tex)
                 {
                     try { sprite = Overlay.MakeSprite(tex); }
-                    catch { sprite = null; }
+                    catch (Exception ex)
+                    {
+                        Core.DebugLog($"{LOG_PREFIX} 스프라이트 생성 실패 ({d.Name}): {ex.Message}");
+                        sprite = null;
+                    }
                     if (sprite == null) UnityEngine.Object.Destroy(tex);
                 }
                 sprite ??= MediaOverrideManager.LoadSpriteFromFile(d.Path);

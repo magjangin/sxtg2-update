@@ -134,7 +134,7 @@ public static class KeyViewer
     {
         if (action == null) return "-";
         try { return InputActionRebindingExtensions.GetBindingDisplayString(action, (InputBinding.DisplayStringOptions)0, null) ?? ""; }
-        catch { return "?"; }
+        catch (Exception) { return "?"; } // 바인딩 표시 문자열 조회 실패 시 물음표로 대체
     }
 
     // 축약 규칙은 순수 모듈 KeyLabel(단위 테스트)에: 긴/짧은 표시 이름 모두, 넘패드 "N4", 문자 요소 단위 자르기.

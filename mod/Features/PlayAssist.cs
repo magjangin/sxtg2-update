@@ -197,7 +197,7 @@ public static class PlayAssist
             int lane = (int)tick.LaneIndex;
             return lane < 0 || lane >= LanePressed.Length || LanePressed[lane];
         }
-        catch { return true; }
+        catch (Exception) { return true; } // 틱·레인 정보 조회 실패 시 기본 불빛 재생 유지
     }
 
     // Set while OnTickEvent broadcasts a tick that AllPerfect turned into BlueStar but no key was pressed for:
