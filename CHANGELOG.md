@@ -2,6 +2,19 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.18.0] - 2026-12-26
+
+> 10회차 풀코스(마이크로 인터랙션 강화). 단위 테스트 703/703, `Release` 빌드 0경고·0오류, `docs_sync --check` 통과.
+
+### 추가 / 개선
+- **키뷰어 탭 하이라이트 (`Features/HudMotion.cs`):** 키를 누른 첫 순간을 홀드 유지 단계(`KeySteps = 8`)보다 선명한 `TapSteps = 10`(흰빛 강조)으로 띄운 뒤 `TapSeconds = 0.05s` 동안 `KeySteps`로 가라앉힙니다. (`StepWhileHeld` 추가, `KeyMix` 확장, `KeyGlow.Step` 갱신)
+- **판정바 평균 마커 선명도 (`Features/HudMotion.cs`, `Features/JudgmentBar.cs`):** 최근 판정 오차의 흔들림(MAD) 기반 `OffsetTrend.Tightness`(0..1)를 추가해 평균 마커의 밝기에 은은하게 반영합니다(`0.72 + 0.28 * Tightness`). 틱 위치는 움직이지 않습니다.
+- **명시적 초기화 (`Reset()`):** `OffsetTrend`·`SteadyGlow`·`KeyGlow`에 `Reset()` 메서드를 추가하고 `JudgmentBar.Reset()`·`KeyViewer.ResetBindings()`에서 명시적으로 호출합니다.
+- **5개 레포 공통 `HudMotion.cs` 해시 일치:** `GRC2`·`sxtg2`와 `namespace` 외 바이트 단위 동일 구현.
+
+### 테스트
+- `HudMotionTests`에 `StepWhileHeld_SettlesFromTapToHold`, `OffsetTrend_TightnessAndReset`, `SteadyGlowAndKeyGlow_ResetClearsState` 3건 추가 및 `KeyGlow_PressIsInstant_ReleaseDropsAtOnceThenFades`·`KeyMix_EndsAreExact` 갱신(총 703건).
+
 ## [2.17.0] - 2026-12-25
 
 > 단위 테스트 700/700, `bodycheck` 통과. 게임 안 자동 점검 `PASS`: 노트 183개, 시각 오차 최대 0.004ms, 최고 판정이 아닌 노트 0개.

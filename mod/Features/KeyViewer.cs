@@ -29,7 +29,7 @@ public static class KeyViewer
         _bindAttempts = 0;
         _frame = 0;
         Array.Clear(Labels, 0, Labels.Length);
-        Array.Clear(Glow, 0, Glow.Length);
+        for (int i = 0; i < Glow.Length; i++) Glow[i].Reset();
     }
 
     private static bool _bindingsLogged;

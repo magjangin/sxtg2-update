@@ -65,8 +65,8 @@ public static class JudgmentBar
     public static void Reset()
     {
         HitHistory.Clear();
-        _trend = default;
-        _glow = default;
+        _trend.Reset();
+        _glow.Reset();
         _firstActiveIndex = 0;
         _lastHitTime = -999f;
         _lastHitText = "";
@@ -156,8 +156,9 @@ public static class JudgmentBar
             float markY = vertical ? cy - along - OffsetTrend.MarkWidth / 2f : cy + barH / 2f + OffsetTrend.MarkGap;
             float width = vertical ? OffsetTrend.MarkLength : OffsetTrend.MarkWidth, height = vertical ? OffsetTrend.MarkWidth : OffsetTrend.MarkLength;
             const float edge = OffsetTrend.MarkEdge;
+            float markAlpha = trendAlpha * (0.72f + 0.28f * _trend.Tightness);
             Overlay.Rect(new Box(markX - edge, markY - edge, width + 2f * edge, height + 2f * edge), Overlay.Rgba(0f, 0f, 0f, trendAlpha * 0.6f));
-            Overlay.Rect(new Box(markX, markY, width, height), Overlay.WithAlpha(CenterLine, trendAlpha * 0.9f));
+            Overlay.Rect(new Box(markX, markY, width, height), Overlay.WithAlpha(CenterLine, markAlpha));
         }
 
         float sinceLast = now - _lastHitTime;
