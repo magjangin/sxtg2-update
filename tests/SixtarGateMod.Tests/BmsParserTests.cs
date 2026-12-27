@@ -449,4 +449,17 @@ public class BmsParserTests
         Assert.Equal("전각 제목", r.Title);
         Assert.Equal("전각 작곡가", r.Artist);
     }
+
+    [Theory]
+    [InlineData("04", "05", "18")] // OPEN 게이트는 여러 채널이 한 줄로 모인다
+    [InlineData("02", "03", "11")] // 롱노트는 같은 레인끼리
+    public void Parse_BackToBackLongs_SongLengthIgnoresLineOrder(string start, string end, string nextChannel)
+    {
+        string first = nextChannel == "18" ? "16" : nextChannel;
+        string[] lines = { $"#000{first}:{start}00", $"#001{first}:{end}00", $"#001{nextChannel}:{start}00", $"#003{nextChannel}:{end}00" };
+        var forward = BmsParser.Parse(new[] { "#BPM 120", lines[0], lines[1], lines[2], lines[3] });
+        var backward = BmsParser.Parse(new[] { "#BPM 120", lines[3], lines[2], lines[1], lines[0] });
+        Assert.Equal(6.0f, forward.MaxTime, 3);
+        Assert.Equal(6.0f, backward.MaxTime, 3);
+    }
 }

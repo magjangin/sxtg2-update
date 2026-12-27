@@ -294,8 +294,10 @@ public static class BmsParser
             bool pending = false;
             (int Measure, double Frac, int Seq, int Type) lastValid = default;
             bool hasValid = false;
-            foreach (var n in lane)
+            for (int i = 0; i < lane.Count; i++)
             {
+                if (pending && (lane[i].Type == 2 || lane[i].Type == 4)) MoveSamePositionEndFirst(lane, i);
+                var n = lane[i];
                 bool isEnd = n.Type == 3 || n.Type == 5;
                 if (isEnd && !pending) continue;
                 pending = n.Type == 2 || n.Type == 4 || (pending && !isEnd);
@@ -310,6 +312,23 @@ public static class BmsParser
             }
         }
         return new ParseResult(baseBpm, maxTime, title, artist, hasNotes);
+    }
+
+    /// <summary>
+    /// 맞닿은 롱노트·게이트(같은 자리의 끝과 다음 시작)는 줄 순서와 무관하게 끝을 먼저 읽는다. 시작이 먼저 오면 마지막 끝이 짝 없는 끝으로
+    /// 버려져 곡 길이가 짧아진다(변환기 <see cref="SxtgBmsConverter"/>와 같은 규칙, v2.18.4).
+    /// </summary>
+    private static void MoveSamePositionEndFirst(List<(int Measure, double Frac, int Seq, int Type)> lane, int start)
+    {
+        var at = lane[start];
+        for (int i = start + 1; i < lane.Count && lane[i].Measure == at.Measure && lane[i].Frac == at.Frac; i++)
+        {
+            if (lane[i].Type != at.Type + 1) continue;
+            var end = lane[i];
+            lane.RemoveAt(i);
+            lane.Insert(start, end);
+            return;
+        }
     }
 
     /// <summary>
