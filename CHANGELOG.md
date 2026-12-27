@@ -2,6 +2,17 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.18.3] - 2026-12-27
+
+> 같은 뜻의 채보를 줄 순서·줄바꿈·주석·빈 줄 등 10가지로 바꿔 쓴 3,226개를 읽혀 결과가 갈리는 곳을 찾았습니다. 공식 채보 2,415개는 고치기 전과 결과가 모두 같습니다.
+
+### 수정
+- **맞닿은 OPEN 게이트가 통째로 빠지던 문제 (`Loaders/SxtgBmsConverter.cs`):** 앞 게이트가 닫히는 바로 그 위치에서 다른 채널이 다음 게이트(`04`)를 열면, 파일에서 시작 줄이 끝 줄보다 위에 있을 때 뒤 게이트를 "시작이 두 번"으로 보고 버렸습니다. 이제 같은 위치에서는 열려 있는 게이트를 먼저 닫아, 줄 순서와 상관없이 둘 다 나옵니다.
+- **CR 하나로 줄을 나눈 파일을 빈 곡으로 읽던 문제 (`Loaders/TextDecoder.cs`):** 옛 맥 형식(`\r`만 쓰는) 채보·곡 정보는 파일 전체가 한 줄로 읽혀 BPM 150, 노트 0개가 됐습니다. 읽는 자리 한 곳에서 `\n`으로 바꿉니다. CRLF·LF 파일은 손대지 않습니다.
+
+### 테스트
+- `SxtgBmsConverterTests.Convert_BackToBackOpenGates_KeepBothInAnyLineOrder`, `TextDecoderTests.NormalizeLoneCarriageReturns_SplitsOldMacFiles_KeepsOthersAsIs` 추가(총 713건).
+
 ## [2.18.2] - 2026-12-26
 
 > 10회차 심층 풀코스 점검(최소 침습). 오프라인 검증 완료(`Release` 빌드 0경고·0오류, xUnit 711건, `bodycheck`, `sigcheck` 통과 133, `docs_sync --check --trx`). 실기 검증 완료 구역(5종 공유 `HudMotion.cs`, 판정·싱크·오디오 수식, `#BPMMAX`/`#BPMMIN` 선행 제거 규칙, 오프라인 우회 경로) 무변경 보존.

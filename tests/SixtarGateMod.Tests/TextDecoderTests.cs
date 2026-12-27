@@ -156,6 +156,15 @@ public class TextDecoderTests
     }
 
     [Fact]
+    public void NormalizeLoneCarriageReturns_SplitsOldMacFiles_KeepsOthersAsIs()
+    {
+        Assert.Equal("#BPM 120\n#00111:01\n", TextDecoder.NormalizeLoneCarriageReturns("#BPM 120\r#00111:01\r"));
+        Assert.Equal("a\n\nb", TextDecoder.NormalizeLoneCarriageReturns("a\r\r\nb"));
+        foreach (string same in new[] { "", "a\r\nb\r\n", "a\nb\n", "ab" })
+            Assert.Same(same, TextDecoder.NormalizeLoneCarriageReturns(same));
+    }
+
+    [Fact]
     public void ReadAllText_RefusesFilesOverTheCap_NotTransient()
     {
         string temp = Path.Combine(Path.GetTempPath(), $"sxtg_cap_{Guid.NewGuid():N}.bms");

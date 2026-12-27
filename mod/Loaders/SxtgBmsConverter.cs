@@ -370,8 +370,10 @@ public static class SxtgBmsConverter
 
             bool open = false;
             (int Measure, int Index, int Length) startEv = default;
-            foreach (var ev in evList)
+            for (int e = 0; e < evList.Count; e++)
             {
+                if (open && !evList[e].IsEnd) MoveSamePositionEndFirst(evList, e);
+                var ev = evList[e];
                 if (!ev.IsEnd)
                 {
                     if (!open)
@@ -425,6 +427,23 @@ public static class SxtgBmsConverter
         }
 
         return output.ToString();
+    }
+
+    /// <summary>
+    /// 앞 게이트가 열려 있는데 같은 위치에 시작이 끝보다 먼저 놓였으면 끝을 앞으로 옮긴다. OPEN은 여러 채널이 한 줄로 모여, 게이트가 닫히는
+    /// 순간 다른 채널에서 다음 게이트를 열면 파일 줄 순서에 따라 시작이 먼저 온다(그대로면 뒤 게이트가 통째로 빠졌다).
+    /// </summary>
+    private static void MoveSamePositionEndFirst(List<(int Measure, double Frac, int Seq, int Index, int Length, bool IsEnd)> events, int start)
+    {
+        var at = events[start];
+        for (int i = start + 1; i < events.Count && events[i].Measure == at.Measure && events[i].Frac == at.Frac; i++)
+        {
+            if (!events[i].IsEnd) continue;
+            var end = events[i];
+            events.RemoveAt(i);
+            events.Insert(start, end);
+            return;
+        }
     }
 
     private static string Orphan(int measure, int targetChannel, string what)

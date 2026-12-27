@@ -146,6 +146,20 @@ public class SxtgBmsConverterTests
     }
 
     [Fact]
+    public void Convert_BackToBackOpenGates_KeepBothInAnyLineOrder()
+    {
+        // 2마디 첫 박자에 앞 게이트가 닫히고(채널 13) 다른 채널(11)에서 다음 게이트가 열린다: 맞닿은 두 게이트는 한 줄(56)에서 1~3마디로 이어진다
+        string startFirst = SxtgBmsConverter.Convert("#BPM 120\n#00113:04\n#00211:04\n#00213:05\n#00311:05\n", out int notes, out var orphans);
+        string endFirst = SxtgBmsConverter.Convert("#BPM 120\n#00113:04\n#00213:05\n#00211:04\n#00311:05\n", out _, out _);
+
+        Assert.Empty(orphans);
+        Assert.Equal(4, notes);
+        Assert.Equal(endFirst, startFirst);
+        Assert.Contains("#00156:01", startFirst);
+        Assert.Contains("#00356:01", startFirst);
+    }
+
+    [Fact]
     public void NormalizeValueWidth_RewritesThreeCharWavAndData()
     {
         string sxtg3 = "#WAV001 note.wav\n#WAV010 bgm.ogg\n#00116:001000002003\n";

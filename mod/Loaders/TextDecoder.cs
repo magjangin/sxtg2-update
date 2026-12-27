@@ -51,7 +51,22 @@ public static class TextDecoder
         => ReadAllText(path, fallbackCodePages, MaxTextBytes);
 
     internal static string ReadAllText(string path, int[] fallbackCodePages, long maxBytes)
-        => Decode(ReadAllBytesShared(path, maxBytes), fallbackCodePages, out _);
+        => NormalizeLoneCarriageReturns(Decode(ReadAllBytesShared(path, maxBytes), fallbackCodePages, out _));
+
+    /// <summary>
+    /// CR 하나로 줄을 나눈 옛 맥 형식 파일의 줄바꿈을 LF로 바꾼다. 읽는 쪽은 모두 LF로 줄을 나눠, 전에는 파일 전체가 한 줄이 되어
+    /// 노트 없는 곡으로 읽혔다. CRLF·LF 파일은 받은 문자열을 그대로 돌려준다.
+    /// </summary>
+    internal static string NormalizeLoneCarriageReturns(string text)
+    {
+        if (string.IsNullOrEmpty(text)) return text ?? "";
+        for (int i = text.IndexOf('\r'); i >= 0; i = text.IndexOf('\r', i + 1))
+        {
+            if (i + 1 < text.Length && text[i + 1] == '\n') continue;
+            return text.Replace("\r\n", "\n").Replace('\r', '\n');
+        }
+        return text;
+    }
 
     /// <summary>
     /// 다른 프로그램(차트 편집기·메모장)이 열어 둔 파일도 읽는다. 크기만큼 한 번에 잡아 읽어 MemoryStream 경유 이중 복사를 없앴다(v2.6.3).
