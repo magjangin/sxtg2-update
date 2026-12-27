@@ -13,7 +13,8 @@ namespace SixtarGateMod.Loaders;
 ///   artist   아티스트/artist/composer/艺术家/藝術家/曲师/曲師/작곡/作曲/作者/アーティスト
 ///   level    난이도/difficulty/level/难度/難度/等级/等級/難易度/レベル ("1, 4, 7, 10"; ，、/; and full-width digits accepted;
 ///            a slot without a readable number stays as 0 = use the template track's level)
-/// Keys for other things (subtitle 副标题/부제, charter 谱面作者/채보/chart, lyricist 作词/작사/lyric) are ignored.
+/// Keys for other things (subtitle 副标题/부제, charter 谱面作者/채보/chart, lyricist 作词/작사/lyric, original work 원곡/original,
+/// album 앨범) are ignored.
 /// Files that are not UTF-8 are decoded with <see cref="TextDecoder.InfoFallback"/>.
 /// </summary>
 public static class TrackInfoParser
@@ -36,7 +37,9 @@ public static class TrackInfoParser
     private static readonly string[] SubtitleKeyParts = { "sub", "副", "부제" };
     private static readonly string[] ChartAuthorKeyParts = { "谱", "譜", "chart", "채보" };
     // Lyricist / arranger / visual credit keys are skipped unless the key also names the composer ("作词/作曲", "작사·작곡").
-    private static readonly string[] OtherCreditParts = { "作词", "作詞", "작사", "lyric", "編曲", "编曲", "편곡", "arrange", "bga", "illust", "イラスト", "jacket" };
+    private static readonly string[] OtherCreditParts = { "作词", "作詞", "작사", "lyric", "編曲", "编曲", "편곡", "arrange", "bga", "illust", "イラスト", "jacket", "일러스트", "자켓", "재킷" };
+    // 원곡·앨범의 제목과 아티스트는 이 곡의 것이 아니다. 먼저 나온 값을 쓰므로, 위에 적으면 진짜 값이 버려졌다.
+    private static readonly string[] OtherWorkParts = { "original", "원곡", "原曲", "album", "앨범", "url" };
     private static readonly string[] ComposerParts = { "作曲", "composer", "작곡" };
     private static readonly string[] TitleKeys = { "곡 제목", "곡제목", "title", "曲名", "歌名", "标题", "標題", "タイトル" };
     private static readonly string[] TitleExactKeys = { "제목", "曲目" };
@@ -127,6 +130,7 @@ public static class TrackInfoParser
             }
             if (ContainsAnyOrdinal(key, ChartAuthorKeyParts)) continue;
             if (ContainsAnyOrdinal(key, OtherCreditParts) && !ContainsAnyOrdinal(key, ComposerParts)) continue;
+            if (ContainsAnyOrdinal(key, OtherWorkParts)) continue;
 
             if (Matches(key, TitleKeys, TitleExactKeys))
             {
@@ -138,6 +142,27 @@ public static class TrackInfoParser
             }
         }
         return info;
+    }
+
+    /// <summary>
+    /// 한글·한자·가나로 적은, 이 해석기가 아는 키가 몇 줄인지. info.txt의 인코딩을 고를 때 쓴다(<see cref="TextDecoder.InfoFallback"/>):
+    /// 잘못된 코드 페이지로 풀면 키가 깨져 0이 된다. 영문 키는 어느 코드 페이지로 풀어도 같아 세지 않는다.
+    /// </summary>
+    internal static int CountKnownNativeKeys(string text)
+    {
+        int count = 0;
+        foreach (string raw in EnumerateLines(text))
+        {
+            string line = raw.Trim();
+            int colon = SeparatorIndex(line);
+            if (colon <= 0) continue;
+            string key = line.Substring(0, colon).Trim();
+            bool native = false;
+            foreach (char c in key) native |= c >= 0x80;
+            if (native && (Matches(key, LevelKeys, Array.Empty<string>()) || Matches(key, TitleKeys, TitleExactKeys) || Matches(key, ArtistKeys, Array.Empty<string>())))
+                count++;
+        }
+        return count;
     }
 
     private static int SeparatorIndex(string line)

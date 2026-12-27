@@ -27,6 +27,19 @@ public class TextDecoderTests
         Assert.Equal("곡명: 테스트", text);
     }
 
+    // 시스템 코드 페이지가 UTF-8(65001)이면 후보에 ANSI가 없어, 한국어·일본어 info.txt가 늘 GBK로 "오류 없이" 풀렸다.
+    [Theory]
+    [InlineData(949, "곡 제목 : 봄날\n아티스트 : 화영왕", 0, 949)]
+    [InlineData(949, "제목 : 하얀 그리움", 936, 949)]
+    [InlineData(949, "title : 하얀 그리움", 0, 949)]
+    [InlineData(932, "曲名 : どりーむもーど", 0, 932)]
+    [InlineData(932, "title : どりーむもーど", 0, 932)]
+    [InlineData(936, "歌名 : 樱花\n难度 : 1, 4", 0, 936)]
+    [InlineData(950, "歌名 : 櫻花\n難度 : 1, 4", 0, 950)]
+    [InlineData(936, "title : 樱花", 936, 0)] // 영문 키뿐이고 중국어 윈도우면 예전 순서 그대로
+    public void PickInfoCodePage_ChoosesByContent(int written, string text, int ansi, int expected)
+        => Assert.Equal(expected, TextDecoder.PickInfoCodePage(Encoding.GetEncoding(written).GetBytes(text), ansi));
+
     [Fact]
     public void Decode_ShiftJis_FallsBackToCp932()
     {

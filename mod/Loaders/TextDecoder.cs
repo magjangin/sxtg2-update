@@ -20,7 +20,11 @@ namespace SixtarGateMod.Loaders;
 /// </summary>
 public static class TextDecoder
 {
-    /// <summary>System ANSI code page, then GBK, Big5, Shift-JIS, CP949. For info.txt.</summary>
+    /// <summary>
+    /// System ANSI code page, then GBK, Big5, Shift-JIS, CP949. For info.txt.
+    /// 이 순서만으로는 시스템 코드 페이지가 UTF-8(65001)인 PC에서 한국어 info.txt가 늘 GBK로 "오류 없이" 풀려 중국어 글자가 됐다.
+    /// 그래서 순서대로 고르기 전에 <see cref="PickInfoCodePage"/>로 내용을 먼저 본다.
+    /// </summary>
     public static readonly int[] InfoFallback = { 0, 936, 950, 932, 949 };
     /// <summary>Shift-JIS first (BMS convention), then the system ANSI code page. For BMS charts.</summary>
     public static readonly int[] BmsFallback = { 932, 0, 949, 936 };
@@ -168,6 +172,11 @@ public static class TextDecoder
 
         EnsureProvider();
         int ansi = AnsiCodePage();
+        if (ReferenceEquals(fallbackCodePages, InfoFallback))
+        {
+            int picked = PickInfoCodePage(bytes, ansi);
+            if (picked != 0 && TryDecodeStrict(picked, bytes, out string? pickedText, out encodingName)) return pickedText!;
+        }
         bool ansiTried = false;
         string? heldText = null;
         string heldName = "";
@@ -217,6 +226,88 @@ public static class TextDecoder
 
         encodingName = "utf-8 (lossy)";
         return Encoding.UTF8.GetString(bytes);
+    }
+
+    /// <summary>
+    /// info.txt의 코드 페이지를 내용으로 고른다. 모르겠으면 0(= <see cref="InfoFallback"/> 순서대로).
+    /// <list type="number">
+    /// <item>풀었을 때 아는 키("곡 제목", "歌名", "曲名" …)가 가장 많이 나오는 쪽. 같으면 <see cref="InfoFallback"/>의 앞쪽.</item>
+    /// <item>키가 영문뿐이고 시스템이 중국어·일본어가 아니면: 한글이 대부분이고 드문 음절이 없으면 CP949, 가나가 있고 Shift-JIS 쪽이 더 자연스러우면 Shift-JIS.</item>
+    /// </list>
+    /// </summary>
+    internal static int PickInfoCodePage(byte[] bytes, int ansi)
+    {
+        EnsureProvider();
+        int best = 0, bestKeys = 0;
+        foreach (int cp in InfoFallback)
+        {
+            int codePage = cp == 0 ? ansi : cp;
+            if (codePage <= 0 || !TryDecodeStrict(codePage, bytes, out string? text, out _)) continue;
+            int keys = TrackInfoParser.CountKnownNativeKeys(NormalizeLoneCarriageReturns(text!));
+            if (keys > bestKeys) { best = codePage; bestKeys = keys; }
+        }
+        if (best != 0 || ansi is 936 or 950 or 932) return best;
+
+        double oddKorean = OddRatioAsCp949(bytes);
+        if (oddKorean == 0.0 && TryDecodeStrict(949, bytes, out string? korean, out _) && IsMostlyHangul(korean!)) return 949;
+        if (OddRatioAsShiftJis(bytes) < oddKorean && TryDecodeStrict(932, bytes, out string? japanese, out _) && HasFullWidthKana(japanese!)) return 932;
+        return 0;
+    }
+
+    private static bool TryDecodeStrict(int codePage, byte[] bytes, out string? text, out string encodingName)
+    {
+        try
+        {
+            if (!CachedEncodings.TryGetValue(codePage, out var enc))
+            {
+                enc = Encoding.GetEncoding(codePage, EncoderFallback.ExceptionFallback, DecoderFallback.ExceptionFallback);
+                CachedEncodings[codePage] = enc;
+            }
+            text = enc.GetString(bytes);
+            encodingName = enc.WebName;
+            return true;
+        }
+        catch (Exception ex) when (ex is DecoderFallbackException or ArgumentException or NotSupportedException)
+        {
+            text = null;
+            encodingName = "";
+            return false;
+        }
+    }
+
+    /// <summary>Shift-JIS로 읽을 때 반각 가타카나가 되는 글자의 비율. 한국어 완성형은 한 음절이 반각 가타카나 두 글자로 바뀐다.</summary>
+    internal static double OddRatioAsShiftJis(ReadOnlySpan<byte> bytes)
+    {
+        int total = 0, odd = 0;
+        for (int i = 0; i < bytes.Length; i++)
+        {
+            if (bytes[i] < 0x80) continue;
+            total++;
+            if (bytes[i] >= 0xA1 && bytes[i] <= 0xDF) odd++;
+            else i++; // 2바이트 글자
+        }
+        return total == 0 ? 0.0 : (double)odd / total;
+    }
+
+    /// <summary>CP949로 읽을 때 확장 완성형(똠·뷁·궠…)이 되는 글자의 비율. Shift-JIS 가나·한자는 대부분 여기에 떨어진다.</summary>
+    internal static double OddRatioAsCp949(ReadOnlySpan<byte> bytes)
+    {
+        int total = 0, odd = 0;
+        for (int i = 0; i < bytes.Length; i++)
+        {
+            if (bytes[i] < 0x80) continue;
+            total++;
+            if (bytes[i] < 0xA1 || (i + 1 < bytes.Length && bytes[i + 1] < 0xA1)) odd++;
+            i++; // CP949의 비ASCII는 모두 2바이트
+        }
+        return total == 0 ? 0.0 : (double)odd / total;
+    }
+
+    private static bool HasFullWidthKana(string text)
+    {
+        foreach (char c in text)
+            if (c >= 0x3041 && c <= 0x30FE) return true;
+        return false;
     }
 
     /// <summary>

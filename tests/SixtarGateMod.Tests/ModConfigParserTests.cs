@@ -6,6 +6,39 @@ namespace SixtarGateMod.Tests;
 
 public class ModConfigParserTests
 {
+    // 다른 커스텀 모드의 config.txt에서 되던 표기가 여기서도 돼야 한다.
+    [Theory]
+    [InlineData("켬", true)]
+    [InlineData("사용", true)]
+    [InlineData("활성", true)]
+    [InlineData("예", true)]
+    [InlineData("开", true)]
+    [InlineData("启用", true)]
+    [InlineData("有効", true)]
+    [InlineData("t", true)]
+    [InlineData("끔", false)]
+    [InlineData("사용안함", false)]
+    [InlineData("사용 안 함", false)]
+    [InlineData("미사용", false)]
+    [InlineData("아니오", false)]
+    [InlineData("关", false)]
+    [InlineData("禁用", false)]
+    [InlineData("無効", false)]
+    [InlineData("f", false)]
+    public void ParseBool_AcceptsWordsTheOtherModsAccept(string raw, bool expected)
+    {
+        foreach (string separator in new[] { "=", ": ", "＝", "：" })
+        {
+            var parsed = ModConfigParser.ParseLines(new[] { "AutoPlay" + separator + raw + " # 메모" });
+            Assert.True(ModConfigParser.TryParseBool(parsed, "AutoPlay", !expected, out bool value, out _));
+            Assert.Equal(expected, value);
+        }
+    }
+
+    [Fact]
+    public void ResetChallengeLines_AlsoResetsColonLines()
+        => Assert.Equal(new[] { "Hidden=0 # 히든" }, ModConfigParser.ResetChallengeLines(new[] { "Hidden: 30 # 히든" }, new[] { "Hidden" }, out _));
+
     [Fact]
     public void UnknownKeys_ReportsTyposWithClosestTemplateKey()
     {
