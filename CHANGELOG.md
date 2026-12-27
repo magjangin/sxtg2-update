@@ -2,6 +2,15 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.18.6] - 2026-12-27
+
+### 수정
+- **맥에서 압축한 곡의 한글이 깨지던 문제 (`Loaders/TextNormalizer.cs`):** 맥은 한글을 자모로 풀어(`ㅂㅗㅁ`) 저장해, 폴더 이름으로 만든 제목이 깨져 보이고 `제목` 같은 낱말을 알아보지 못했습니다. 읽을 때 한 글자로 합칩니다.
+- **설정값의 전각 숫자와 쉼표 소수점 (`Managers/ModConfigParser.cs`):** 일본어·한글 입력 상태로 적은 `１`·`０．６`과 `0,6`이 다른 커스텀 모드처럼 숫자로 읽힙니다. 전에는 경고를 남기고 기본값을 썼습니다.
+
+### 테스트
+- `TextNormalizerTests` 추가(총 765건). `string.Normalize`는 게임 안의 .NET에서 아무것도 바꾸지 않으므로 쓰지 말 것(클래스 설명 참고).
+
 ## [2.18.5] - 2026-12-27
 
 > 같은 `info.txt`·`config.txt`를 커스텀 모드 일곱 곳의 해석기에 읽혀 결과가 갈리는 곳을 찾았습니다. 설치된 곡 정보는 고치기 전과 결과가 모두 같습니다.

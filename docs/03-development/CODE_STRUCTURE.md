@@ -2,7 +2,7 @@
 
 # 코드 구조
 
-`mod/` 60개 파일, 16,592줄 (2026-12-27 v2.18.5 갱신). 순수 모듈 단위 테스트는 `tests/SixtarGateMod.Tests/`(30개 테스트 파일, 748건; 테스트 스텁 `TestStubs.cs` 포함 `.cs` 31개)에 있습니다. 모듈 관계는 [ARCHITECTURE.md](../00-overview/ARCHITECTURE.md), 훅 목록은 [HOOK_TABLE.md](../02-systems/HOOK_TABLE.md).
+`mod/` 61개 파일, 16,742줄 (2026-12-27 v2.18.6 갱신). 순수 모듈 단위 테스트는 `tests/SixtarGateMod.Tests/`(31개 테스트 파일, 765건; 테스트 스텁 `TestStubs.cs` 포함 `.cs` 32개)에 있습니다. 모듈 관계는 [ARCHITECTURE.md](../00-overview/ARCHITECTURE.md), 훅 목록은 [HOOK_TABLE.md](../02-systems/HOOK_TABLE.md).
 
 | 파일 | 줄 | 역할 |
 | --- | ---: | --- |
@@ -30,7 +30,7 @@
 | `Managers/CustomTrackManager.cs` | 347 | hwa 스캔 조율(작업 스레드·원자적 스왑, `IsFavorite` 제외 복제, `RefreshIfChanged` 1초 간격, 폴더 삭제 시 미디어 실패 기록 초기화), 차트 텍스트 캐시(크기 포함) — 순수 스캔은 `HwaScan` 위임 |
 | `Managers/PatchSignatureCheck.cs` | 343 | 패치 인자 ↔ 훅 대상 시그니처 대조(이름·값/구조체/포인터 형식·위치 인자·`__instance`·`CompareResult` `IsAssignableFrom`·같은 크기 정수/열거형 반환·정확 대소문자 `FieldInfo`+`___0`), `PickOverload`, `PickChangedSignature`, `SameNameMethods` |
 | `Managers/LambdaTranslator.NativeScan.cs` | 341 | 람다 번역가: x64 기계어 대조(`SafeReadableBytes`·`RtlLookupFunctionEntry`)·후보 필터링·콜백/내부 메서드 번역 |
-| `Managers/ModConfigParser.cs` | 335 | `config.txt` 순수 파싱·색상 정규화·v7~v14 대소문자 무시 마이그레이션·숫자 파싱 경고·초기화 헬퍼 (게임 DLL 비의존 순수 모듈) |
+| `Managers/ModConfigParser.cs` | 336 | `config.txt` 순수 파싱·색상 정규화·v7~v14 대소문자 무시 마이그레이션·숫자 파싱 경고·초기화 헬퍼 (게임 DLL 비의존 순수 모듈) |
 | `Features/CustomNoteSkin.cs` | 329 | PNG 노트 스킨(스테이징 로드 실패 시 기존 유지, 작업 스레드 해독, 정확 `.png` 필터, `HwaStamp.FoldFiles` 실시간 핫리로드) + 스폰 훅(`GetNoteObejct`) |
 | `Features/OfflineBypass.Legacy.cs` | 321 | 오프라인 우회: 레거시 파이프라인 (`ManagerWebRequest`, `UpdateChecker`, `UserAccountModule`, `ItemHelper`) |
 | `Managers/OfflineSaveStore.cs` | 315 | Steam 미실행 시 Steam Cloud → `UserData\SixtarGateMod.OfflineSave\` 로컬 저장소(이름 펼침·`..` 거부·장치 이름·끝 점·180자 해시, 옛 `OfflineSave\` 읽기 보조, 원자적 쓰기·같은 내용이면 쓰기 생략), OS 언어 → Steam 언어 이름 (순수 모듈) |
@@ -52,6 +52,7 @@
 | `Managers/LambdaNames.cs` | 155 | 람다·클로저·코루틴 상태머신 이름 규칙(람다 번호, Interop/Roslyn 접두사, `M_d__`까지 받는 코루틴 이름, 메서드별 정규식 캐시)과 번역 사전 JSON 이스케이프(`\uXXXX`·제어 문자) (순수 모듈) |
 | `Features/PauseWatch.cs` | 153 | 일시정지 상태 추적(`_pauseTime`, `_processorObj` 관리 참조 + `CommonPauseProcessor.IsPaused` 폴백)으로 오버레이 숨김, `PlayStyle` 동기화 (5개 훅) |
 | `Features/KeyViewer.cs` | 151 | 키뷰어 (`InputListenerForUnityNewInputSystem` 우선, `SixtarInputAction` `NoInlining` 격리, `ResetBindings` `Array.Clear`) |
+| `Loaders/TextNormalizer.cs` | 149 | 글자 표기 맞춤(순수): 맥이 풀어 쓴 한글·가나·악센트 합치기, 설정값의 전각→반각·쉼표 소수점. 게임 안의 .NET은 Invariant라 `string.Normalize`가 아무것도 바꾸지 않아 직접 처리한다. DEFLATE 모드의 같은 파일에서 옮김 |
 | `Features/KeyLabel.cs` | 130 | 키뷰어 키 이름 축약: 긴/짧은 표시 이름(`Left Shift`/`LShift`) 모두, 넘패드 `N4`/`NENT`, 마우스 `LMB`, 문자 요소 단위 4글자 자르기 (순수 모듈) |
 | `Features/AttendancePopup.cs` | 118 | 출석 창 생략 (`moveNext == null` 우선 검사, `_setState != null`, `LambdaTranslator.LogWarning` 및 누락 state 3 경고) |
 | `Managers/HwaStamp.cs` | 111 | 폴더 변경 감지 지문(파일 이름·크기·수정 시각, 루트·하위 폴더 I/O 예외 격리). `CustomTrackManager`·`CustomNoteSkin` 공용 |
@@ -67,7 +68,7 @@
 | `Managers/BootEnvironment.cs` | 42 | 부팅 로그 실행 환경 한 줄(.NET 런타임·MelonLoader 버전·모드 DLL 파일 시각·크기), .NET 주 버전 6 아님 경고 (순수 모듈, v2.11.54) |
 | `Models/CustomAlbumInfo.cs` | 38 | 앨범 정보 |
 
-## 순수 모듈 테스트 (`tests/SixtarGateMod.Tests/`, 748건)
+## 순수 모듈 테스트 (`tests/SixtarGateMod.Tests/`, 765건)
 
 | 파일 | 건수 | 대상 |
 | --- | ---: | --- |
@@ -91,6 +92,7 @@
 | `SourceHygieneTests.cs` | 11 | 코드/훅 위생 규칙: 이유 없는 빈 `catch` 금지, IL2CPP 금지 패턴(+ 보간 문자열 렉서), `HarmonyDontPatchAll`, 훅 예외 격리(`MediaHooksAreGuarded`, `BoolPrefixesAreGuarded`), `HarmonyPatch` 속성 `try` 보호, `CultureInfo.Current*` 보조 제한 |
 | `SourceHygieneDocsTests.cs` | 14 | 문서/버전/패치 규칙: 버전 일치, `CODE_STRUCTURE.md` 줄 수·테스트 건수 일치(`tools/docs_sync.py`), 상대 마크다운 링크, AGENTS.md 빌드 ↔ `UpdateGuard`, CI 동시성, `DefaultTemplate`, `[CriticalPatch]`, `SteamClient.IsValid` `try` 보호 |
 | `TextDecoderTests.cs` | 55 | `TextDecoder` UTF-8/UTF-16/UTF-32 BOM·무BOM·GBK/Big5/CP949/Shift-JIS 판별·짧은 CP949 한글의 반각 가타카나 오독 방지·진짜 반각 가타카나 유지·`ReadAllBytesShared` 공유 읽기·ANSI 중복 생략·lossy 폴백·캐시 일관성 |
+| `TextNormalizerTests.cs` | 17 | 자모·가나·악센트 합치기, 전각·쉼표 소수점 설정값, 맥에서 압축한 곡의 제목 |
 | `TrackInfoParserTests.cs` | 31 | `TrackInfoParser` 다국어 키·`LevelKeys` 우선순위·전각 구분자·주석/첫 값 우선·축약형(`:`/`-` 예외)/정상 따옴표 보존·Fast-Path |
 | `HwaStampTests.cs` | 8 | 스캔·변경 확인 지문 일치, 제자리/같은 크기 수정·새 폴더/빈 루트 감지, 하위 폴더 정렬 |
 | `PatchOwnersTests.cs` | 2 | 다른 소유자만 골라 이름 순·중복 제거, null·빈 소유자 무시, 경고 문구 메서드 개수 상한 |

@@ -251,7 +251,7 @@ public static class HwaScan
             TrackId = TrackIdFor(albumName),
             AlbumFolder = folder,
             BmsPath = bmsFile,
-            Title = TrackInfoParser.NormalizeMetadataText(albumName),
+            Title = TrackInfoParser.NormalizeMetadataText(TextNormalizer.Compose(albumName)), // 맥에서 압축한 폴더는 한글 이름이 자모로 풀려 있다
             Artist = "Custom Artist"
         };
 

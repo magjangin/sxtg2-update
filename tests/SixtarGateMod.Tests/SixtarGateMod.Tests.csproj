@@ -24,6 +24,7 @@
     <Compile Include="..\..\mod\Loaders\SxtgBmsConverter.cs" Link="Loaders\SxtgBmsConverter.cs" />
     <Compile Include="..\..\mod\Loaders\GameBmsNormalizer.cs" Link="Loaders\GameBmsNormalizer.cs" />
     <Compile Include="..\..\mod\Loaders\TextDecoder.cs" Link="Loaders\TextDecoder.cs" />
+    <Compile Include="..\..\mod\Loaders\TextNormalizer.cs" Link="Loaders\TextNormalizer.cs" />
     <Compile Include="..\..\mod\Loaders\TrackInfoParser.cs" Link="Loaders\TrackInfoParser.cs" />
     <Compile Include="..\..\mod\Loaders\PngDecoder.cs" Link="Loaders\PngDecoder.cs" />
     <Compile Include="..\..\mod\Managers\AtomicFile.cs" Link="Managers\AtomicFile.cs" />
