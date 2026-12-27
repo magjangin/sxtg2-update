@@ -9,6 +9,20 @@ namespace SixtarGateMod.Managers;
 /// </summary>
 public static class ModConfigParser
 {
+    // info.txt와 같은 구분자. "AutoPlay: 1"은 전에 조용히 무시됐다.
+    private static readonly char[] KeyValueSeparators = { '=', ':', '＝', '：' };
+
+    /// <summary>커스텀 모드들이 같은 뜻으로 읽는 낱말. 한 모드의 config.txt에서 되던 낱말이 다른 모드에서 "알 수 없는 값"이 되지 않게 목록을 맞춘다.</summary>
+    private static readonly HashSet<string> TrueWords = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "1", "true", "t", "on", "yes", "y", "enable", "enabled", "켜기", "켜짐", "켬", "사용", "활성", "활성화", "참", "트루", "예", "是", "开", "开启", "启用", "对", "オン", "有効"
+    };
+
+    private static readonly HashSet<string> FalseWords = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "0", "false", "f", "off", "no", "n", "disable", "disabled", "끄기", "꺼짐", "끔", "미사용", "사용안함", "사용 안함", "사용 안 함", "비활성", "비활성화", "거짓", "폴스", "아니오", "아니요", "否", "关", "关闭", "禁用", "错", "オフ", "無効"
+    };
+
     public static Dictionary<string, string> ParseLines(IEnumerable<string> lines)
     {
         var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -19,7 +33,7 @@ public static class ModConfigParser
             string line = raw.Trim();
             if (line.Length == 0 || line.StartsWith("#", StringComparison.Ordinal) || line.StartsWith("//", StringComparison.Ordinal))
                 continue;
-            int eq = line.IndexOf('=');
+            int eq = line.IndexOfAny(KeyValueSeparators);
             if (eq <= 0) continue;
             map[line.Substring(0, eq).Trim()] = StripInlineComment(line.Substring(eq + 1).Trim());
         }
@@ -58,17 +72,9 @@ public static class ModConfigParser
             value = def;
             return true;
         }
-        switch (v.Trim().ToLowerInvariant())
-        {
-            case "1": case "true": case "t": case "on": case "yes": case "y": case "enable": case "enabled":
-            case "켜짐": case "켜기": case "사용": case "활성화": case "참": case "트루":
-                value = true;
-                return true;
-            case "0": case "false": case "f": case "off": case "no": case "n": case "disable": case "disabled":
-            case "꺼짐": case "끄기": case "미사용": case "비활성화": case "거짓": case "폴스":
-                value = false;
-                return true;
-        }
+        string word = v.Trim();
+        value = TrueWords.Contains(word);
+        if (value || FalseWords.Contains(word)) return true;
         unrecognizedRaw = v;
         value = def;
         return false;
@@ -302,7 +308,7 @@ public static class ModConfigParser
             string t = copy[i].Trim();
             if (t.Length == 0 || t.StartsWith("#", StringComparison.Ordinal) || t.StartsWith("//", StringComparison.Ordinal))
                 continue;
-            int eq = t.IndexOf('=');
+            int eq = t.IndexOfAny(KeyValueSeparators);
             if (eq <= 0) continue;
             string k = t.Substring(0, eq).Trim();
             for (int ki = 0; ki < keys.Count; ki++)
@@ -324,11 +330,6 @@ public static class ModConfigParser
     {
         if (v.Length == 0) return true;
         if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out double d) && d == 0.0) return true;
-        return v.ToLowerInvariant() switch
-        {
-            "0" or "false" or "f" or "off" or "no" or "n" or "disable" or "disabled"
-            or "꺼짐" or "끄기" or "미사용" or "비활성화" or "거짓" or "폴스" => true,
-            _ => false,
-        };
+        return FalseWords.Contains(v);
     }
 }

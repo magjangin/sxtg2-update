@@ -2,6 +2,18 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.18.5] - 2026-12-27
+
+> 같은 `info.txt`·`config.txt`를 커스텀 모드 일곱 곳의 해석기에 읽혀 결과가 갈리는 곳을 찾았습니다. 설치된 곡 정보는 고치기 전과 결과가 모두 같습니다.
+
+### 수정
+- **한국어·일본어 옛 인코딩의 곡 정보가 중국어 글자로 깨지던 문제 (`Loaders/TextDecoder.cs`):** Windows의 기본 코드 페이지가 UTF-8(65001)인 PC에서는 CP949·Shift-JIS `info.txt`가 늘 GBK로 "오류 없이" 풀렸습니다. 이제 풀었을 때 `곡 제목`·`歌名`·`曲名` 같은 아는 키가 나오는 쪽을 먼저 고릅니다. 중국어·일본어 Windows에서 영문 키만 쓴 파일은 예전 순서 그대로입니다.
+- **위에 적은 원곡·앨범·자켓 크레딧이 곡 제목·아티스트 자리를 차지하던 문제 (`Loaders/TrackInfoParser.cs`):** `원곡 아티스트`, `Original Title`, `앨범 제목` 같은 줄은 무시합니다.
+- **설정 파일의 켜기/끄기 낱말과 구분자를 다른 커스텀 모드와 맞춤 (`Managers/ModConfigParser.cs`):** 모드마다 받는 낱말이 달라, 한 모드에서 되던 `사용`·`켬`·`启用` 같은 값이 다른 모드에서는 기본값으로 돌아갔습니다. 이제 일곱 모드가 같은 낱말 목록을 쓰고, `AutoPlay: 1`과 전각 `＝`·`：`도 읽습니다.
+
+### 테스트
+- `TextDecoderTests.PickInfoCodePage_ChoosesByContent`, `TrackInfoParserTests.ParseLines_IgnoresCreditsOfOtherWorks`, `ModConfigParserTests.ParseBool_AcceptsWordsTheOtherModsAccept`·`ResetChallengeLines_AlsoResetsColonLines` 추가(총 748건).
+
 ## [2.18.4] - 2026-12-27
 
 > 겹치지 않는 게이트를 여러 채널에 흩어 놓고 줄 순서를 섞은 채보 48,000개로 찾았습니다. 실제 커스텀 곡 31개의 곡 길이는 고치기 전과 모두 같습니다.

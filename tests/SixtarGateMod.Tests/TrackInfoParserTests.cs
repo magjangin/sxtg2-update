@@ -21,6 +21,23 @@ public class TrackInfoParserTests
         Assert.Equal(new[] { 3, 7, 12 }, info.Difficulties);
     }
 
+    // 먼저 나온 값을 쓰므로, 위에 적은 원곡·앨범·자켓 크레딧이 곡 제목·아티스트 자리를 차지했다.
+    [Theory]
+    [InlineData("원곡 아티스트")]
+    [InlineData("Original Artist")]
+    [InlineData("자켓 아티스트")]
+    [InlineData("Album Artist")]
+    [InlineData("원곡 제목")]
+    [InlineData("Original Title")]
+    [InlineData("앨범 제목")]
+    public void ParseLines_IgnoresCreditsOfOtherWorks(string otherKey)
+    {
+        var info = TrackInfoParser.ParseLines(new[] { otherKey + " : C", "제목 : A", "아티스트 : B" });
+
+        Assert.Equal("A", info.Title);
+        Assert.Equal("B", info.Artist);
+    }
+
     [Fact]
     public void NormalizeMetadataText_FixesBrokenContractionsWithoutTouchingValidApostrophes()
     {
