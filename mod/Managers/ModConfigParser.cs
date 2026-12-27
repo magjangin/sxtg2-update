@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using SixtarGateMod.Loaders;
 
 namespace SixtarGateMod.Managers;
 
@@ -72,7 +73,7 @@ public static class ModConfigParser
             value = def;
             return true;
         }
-        string word = v.Trim();
+        string word = TextNormalizer.ToHalfWidth(v).Trim();
         value = TrueWords.Contains(word);
         if (value || FalseWords.Contains(word)) return true;
         unrecognizedRaw = v;
@@ -91,7 +92,7 @@ public static class ModConfigParser
             value = def;
             return true;
         }
-        if (int.TryParse(v.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int r))
+        if (int.TryParse(TextNormalizer.ToHalfWidth(v).Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int r))
         {
             value = r;
             return true;
@@ -112,7 +113,7 @@ public static class ModConfigParser
             value = def;
             return true;
         }
-        if (float.TryParse(v.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out float r) && float.IsFinite(r))
+        if (float.TryParse(TextNormalizer.ToNumberText(v), NumberStyles.Float, CultureInfo.InvariantCulture, out float r) && float.IsFinite(r))
         {
             value = r;
             return true;
@@ -133,7 +134,7 @@ public static class ModConfigParser
             value = def;
             return true;
         }
-        if (double.TryParse(v.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out double r) && double.IsFinite(r))
+        if (double.TryParse(TextNormalizer.ToNumberText(v), NumberStyles.Float, CultureInfo.InvariantCulture, out double r) && double.IsFinite(r))
         {
             value = r;
             return true;

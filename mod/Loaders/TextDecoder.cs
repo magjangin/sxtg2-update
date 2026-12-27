@@ -55,7 +55,7 @@ public static class TextDecoder
         => ReadAllText(path, fallbackCodePages, MaxTextBytes);
 
     internal static string ReadAllText(string path, int[] fallbackCodePages, long maxBytes)
-        => NormalizeLoneCarriageReturns(Decode(ReadAllBytesShared(path, maxBytes), fallbackCodePages, out _));
+        => TextNormalizer.Compose(NormalizeLoneCarriageReturns(Decode(ReadAllBytesShared(path, maxBytes), fallbackCodePages, out _))); // 맥에서 만든 파일의 자모 분리
 
     /// <summary>
     /// CR 하나로 줄을 나눈 옛 맥 형식 파일의 줄바꿈을 LF로 바꾼다. 읽는 쪽은 모두 LF로 줄을 나눠, 전에는 파일 전체가 한 줄이 되어
