@@ -28,7 +28,8 @@ public static class BmsParser
         if (string.IsNullOrWhiteSpace(filePath)) return null;
         try
         {
-            return Parse(TextDecoder.ReadAllText(filePath, TextDecoder.BmsFallback).AsSpan());
+            // 게임에 넘기는 차트(CustomTrackManager.LoadChartText)와 같은 갈래만 봐야 곡 길이가 맞는다(v2.18.7)
+            return Parse(BmsControlFlow.Apply(TextDecoder.ReadAllText(filePath, TextDecoder.BmsFallback), out _).AsSpan());
         }
         catch (Exception ex)
         {
@@ -52,7 +53,7 @@ public static class BmsParser
             if (i > 0) sb.Append('\n');
             sb.Append(rawLines[i] ?? "");
         }
-        return Parse(sb.ToString().AsSpan());
+        return Parse(BmsControlFlow.Apply(sb.ToString(), out _).AsSpan());
     }
 
     public static ParseResult Parse(ReadOnlySpan<char> content)

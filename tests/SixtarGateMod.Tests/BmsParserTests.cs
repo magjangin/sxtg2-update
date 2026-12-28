@@ -352,10 +352,10 @@ public class BmsParserTests
     }
 
     [Fact]
-    public void Parse_ReadsEveryRandomBranchLikeTheGame()
+    public void Parse_ReadsOnlyTheBranchHandedToTheGame()
     {
-        // 게임은 #RANDOM/#IF를 해석하지 않고 모든 줄의 노트를 읽으므로 곡 길이도 모든 분기를 본다.
-        var result = BmsParser.Parse(new[]
+        // 게임은 #RANDOM/#IF를 해석하지 않으므로 LoadChartText가 한 갈래만 남겨 넘긴다. 곡 길이도 같은 갈래만 본다(v2.18.7).
+        var lines = new[]
         {
             "#BPM 120",
             "#RANDOM 2",
@@ -363,10 +363,24 @@ public class BmsParserTests
             "#00116:01",
             "#ENDIF",
             "#IF 2",
-            "#00216:01",
+            "#00516:01",
             "#ENDIF",
-        });
-        Assert.Equal(4.0f, result.MaxTime, 3);
+            "#ENDRANDOM",
+            "#SWITCH 2",
+            "#CASE 2",
+            "#00516:01",
+            "#SKIP",
+            "#CASE 1",
+            "#00216:01",
+            "#SKIP",
+            "#DEF",
+            "#00516:01",
+            "#ENDSW",
+        };
+        Assert.Equal(4.0f, BmsParser.Parse(lines).MaxTime, 3);
+        Assert.Equal(4.0f, BmsParser.Parse(BmsControlFlow.Apply(string.Join("\r\n", lines), out var report).AsSpan()).MaxTime, 3);
+        Assert.True(report.HasControlFlow);
+        Assert.Equal(3, report.SkippedLines);
     }
 
     [Fact]

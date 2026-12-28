@@ -19,6 +19,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\..\mod\Loaders\BmsControlFlow.cs" Link="Loaders\BmsControlFlow.cs" />
     <Compile Include="..\..\mod\Loaders\BmsParser.cs" Link="Loaders\BmsParser.cs" />
     <Compile Include="..\..\mod\Features\HudMotion.cs" Link="Features\HudMotion.cs" />
     <Compile Include="..\..\mod\Loaders\SxtgBmsConverter.cs" Link="Loaders\SxtgBmsConverter.cs" />
