@@ -339,8 +339,7 @@ public static class NoteEffects
         // 속도 카오스만 쓰는 플레이: 가린 노트가 하나도 없으면 노트·프레임마다 사전 조회도 하지 않음
         if (!active && Covers.Count == 0) return;
 
-        Cover? cover = null;
-        if (!Covers.TryGetValue(notePtr, out cover))
+        if (!Covers.TryGetValue(notePtr, out Cover? cover))
         {
             if (!active) return; // never touched, nothing to restore
             var go = note.gameObject;

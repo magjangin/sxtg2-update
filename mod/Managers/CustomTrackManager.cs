@@ -209,7 +209,10 @@ public static class CustomTrackManager
         long len = fi.Length;
         if (_chart != null && _chartPath == path && _chartWrite == write && _chartLength == len) return _chart;
 
-        string rawText = TextDecoder.ReadAllText(path, TextDecoder.BmsFallback);
+        // 게임은 #RANDOM/#IF를 몰라 모든 갈래의 노트를 겹쳐 읽는다: 한 갈래만 남겨 넘긴다(v2.18.7)
+        string rawText = BmsControlFlow.Apply(TextDecoder.ReadAllText(path, TextDecoder.BmsFallback), out var branches);
+        if (branches.HasControlFlow)
+            ModLog.Warning($"{LOG_PREFIX} '{Path.GetFileName(path)}' {branches.Describe()}");
         string content = SxtgBmsConverter.NormalizeValueWidth(rawText, out bool widened);
         if (widened)
             Core.DebugLog($"{LOG_PREFIX} '{Path.GetFileName(path)}'는 3자리 값(#WAV001) 차트라 2자리 값으로 변환해 읽음");

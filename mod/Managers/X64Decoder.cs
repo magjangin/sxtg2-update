@@ -82,7 +82,7 @@ public static class X64Decoder
         {
             // 0F 두 바이트 옵코드
             case 0x0F:
-                return DecodeTwoByte(code, at, i, rexR, rexX, rexB, w, hasRex, opSize16, hasF2, hasF3, ref insn);
+                return DecodeTwoByte(code, at, i, rexR, rexX, rexB, hasRex, opSize16, hasF2, hasF3, ref insn);
             case 0xC4:
             case 0xC5:
                 if (rex != 0 || opSize16 || hasF2 || hasF3) return false;
@@ -250,7 +250,7 @@ public static class X64Decoder
         => !hasRex && reg >= 4 && reg <= 7 ? (reg & 3) : reg;
 
     private static bool DecodeTwoByte(
-        ReadOnlySpan<byte> code, int at, int i, int rexR, int rexX, int rexB, bool w,
+        ReadOnlySpan<byte> code, int at, int i, int rexR, int rexX, int rexB,
         bool hasRex, bool opSize16, bool hasF2, bool hasF3, ref Insn insn)
     {
         if (i >= code.Length) return false;

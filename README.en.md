@@ -15,6 +15,7 @@ It ports the features of **sxtg2**, the mod from the Mono era, to the current IL
 - A separate **CUSTOM** tab appears on the song select screen. Custom songs are not mixed into the official categories (ALL TRACKS, etc.).
 - Songs in the `hwa\` folder are read automatically. You can use charts, audio (including previews), background videos (BGA) and jackets.
 - sxtg2-format BMS (lane channels 16/11/12/13/14/15/18, including charts with 3-digit `#WAV001`) is automatically converted to the game's format.
+- For BMS charts with `#RANDOM`/`#IF` or `#SWITCH` branches, only branch 1 is read (branch n for `#SETRANDOM n`/`#SETSWITCH n`), so the chart is the same every time.
 - Song length follows whichever is longer: the last note or the audio. Play continues until the music ends, even after the notes are over.
 - Custom jackets also appear on the loading, pause and result screens.
 - **Marathon**: when you start one custom song, the remaining custom songs follow in random order.

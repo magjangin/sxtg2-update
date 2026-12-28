@@ -2,6 +2,14 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.18.7] - 2026-12-28
+
+### 수정
+- **`#RANDOM`/`#IF`·`#SWITCH` 분기가 있는 채보에서 모든 분기의 노트가 한꺼번에 들어가 겹치던 문제 (`Managers/CustomTrackManager.cs`):** 게임이 분기를 모르고 모든 줄을 읽으므로 이제 모드가 한 분기만 남긴 차트를 넘기고, 곡 길이도 같은 분기로 잽니다. 이제 1번 분기(`#SETRANDOM n`·`#SETSWITCH n`이면 n번)만 읽어 매번 같은 차트가 나옵니다. 분기를 푸는 `BmsControlFlow.cs`는 리듬게임 모드 여덟 곳이 같은 파일을 씁니다.
+
+### 테스트
+- 모든 분기를 곡 길이에 넣는 것을 고정하던 시험을 새 규칙으로 바꿨습니다(총 765건). 무작위로 만든 분기 구조 20만 개를 따로 계산한 답과 맞춰 모두 같았고, 짝이 깨진 입력 30만 개에서 예외가 없었습니다. 설치된 곡에는 분기가 있는 채보가 없어 지금 곡은 달라지지 않습니다.
+
 ## [2.18.6] - 2026-12-27
 
 ### 수정
