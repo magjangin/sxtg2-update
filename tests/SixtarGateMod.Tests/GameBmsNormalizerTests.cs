@@ -139,6 +139,19 @@ public class GameBmsNormalizerTests
     }
 
     [Fact]
+    public void ManyStops_ShiftEachNoteByEveryStopBeforeIt()
+    {
+        // 정지마다 1/64 마디(120BPM에서 1/32초). 같은 자리의 정지는 세지 않고 앞의 것만 모두 더해야 한다(누적 합 + 이분 탐색).
+        const int measures = 40, slots = 16;
+        var chart = new System.Text.StringBuilder("#BPM 120\n#STOP01 3\n");
+        for (int m = 0; m < measures; m++)
+            chart.Append($"#{m:D3}09:{string.Concat(Enumerable.Repeat("01", slots))}\n#{m:D3}11:{string.Concat(Enumerable.Repeat("01", slots))}\n");
+        var times = Fixed(chart.ToString(), out _).Notes.Select(n => n.Time).OrderBy(t => t).ToArray();
+        Assert.Equal(measures * slots, times.Length);
+        for (int i = 0; i < times.Length; i++) Near(i * 2.0 / slots + i / 32.0, times[i]);
+    }
+
+    [Fact]
     public void Stops_WithoutDefinition_AreDropped()
     {
         var m = Fixed("#BPM 120\n#00109:0102\n#00111:0001\n", out var fixes);
