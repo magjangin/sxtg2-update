@@ -12,7 +12,7 @@ namespace SixtarGateMod.Loaders;
 /// 04/05 OPEN gate start/end). 3-character charts (#WAV001) use values like "002".
 /// Non-UTF-8 charts are decoded as Shift-JIS first (BMS convention); a #TITLE/#ARTIST that still has U+FFFD is dropped.
 /// </summary>
-public static class BmsParser
+public static partial class BmsParser
 {
     public sealed record ParseResult(float BaseBpm, float MaxTime, string Title = "", string Artist = "", bool HasNotes = false);
 
@@ -58,261 +58,47 @@ public static class BmsParser
 
     public static ParseResult Parse(ReadOnlySpan<char> content)
     {
-        float baseBpm = 0f;
-        int width = 2;
-        bool isNativeChart = false;
-        bool twoCharBpm = false, threeCharBpm = false;
-        string title = "";
-        string artist = "";
-        bool twoCharStop = false, threeCharStop = false;
-        Dictionary<string, float>? extBpms = null;
-        Dictionary<string, double>? stopUnits = null;
+        var header = ReadHeader(content);
+        var events = ReadEvents(content, header);
 
-        int pos = 0;
-        while (pos <= content.Length)
-        {
-            int nl = content.Slice(pos).IndexOf('\n');
-            var line = (nl < 0 ? content.Slice(pos) : content.Slice(pos, nl)).Trim();
-            if (line.Length > 1 && line[0] == '#')
-            {
-                if (IsDataLine(line))
-                {
-                    var hdrCh = line.Slice(4, 2);
-                    if (IsNativeNoteChannel(hdrCh) || hdrCh.Equals("50", StringComparison.Ordinal))
-                        isNativeChart = true;
-                }
-                if (baseBpm <= 0f && TryParseBpm(line, out float parsedBpm))
-                    baseBpm = parsedBpm;
-                else if (TryParseExtendedBpm(line, out string extKey, out float extVal))
-                    (extBpms ??= new Dictionary<string, float>(StringComparer.OrdinalIgnoreCase))[extKey] = extVal;
+        Func<int, double, float> toSeconds = BuildTimeMapper(header.BaseBpm, events.MaxMeasure, events.MeasureScales, events.Bpms);
+        if (events.Stops != null) toSeconds = AddStops(toSeconds, header.BaseBpm, events.Bpms, events.Stops);
 
-                if (width == 2 && line.Length >= 7 && line.StartsWith("#WAV", StringComparison.OrdinalIgnoreCase)
-                    && FirstTokenLength(line) == 7
-                    && IsAlphaNum(line[4]) && IsAlphaNum(line[5]) && IsAlphaNum(line[6])
-                    && !SxtgBmsConverter.IsWavCommand(line))
-                    width = 3;
-
-                int bpmKeyLength = SxtgBmsConverter.BpmKeyLength(line);
-                twoCharBpm |= bpmKeyLength == 2;
-                threeCharBpm |= bpmKeyLength == 3;
-                if (SxtgBmsConverter.StopKeyLength(line) is var stopKeyLength and > 0)
-                {
-                    twoCharStop |= stopKeyLength == 2;
-                    threeCharStop |= stopKeyLength == 3;
-                    if (SxtgBmsConverter.TryParseStopDefinition(line, out string stopKey, out double units))
-                        (stopUnits ??= new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase))[stopKey] = units;
-                }
-
-                if (title.Length == 0 && line.Length > 6 && line.StartsWith("#TITLE", StringComparison.OrdinalIgnoreCase) && (line[6] == ' ' || line[6] == '\t' || line[6] == '\u3000'))
-                {
-                    var val = line.Slice(6).Trim();
-                    if (val.Length > 0 && val.IndexOf(Replacement) < 0)
-                        title = TrackInfoParser.NormalizeMetadataText(val.ToString());
-                }
-                else if (artist.Length == 0 && line.Length > 7 && line.StartsWith("#ARTIST", StringComparison.OrdinalIgnoreCase) && (line[7] == ' ' || line[7] == '\t' || line[7] == '\u3000'))
-                {
-                    var val = line.Slice(7).Trim();
-                    if (val.Length > 0 && val.IndexOf(Replacement) < 0)
-                        artist = TrackInfoParser.NormalizeMetadataText(val.ToString());
-                }
-            }
-            if (nl < 0) break;
-            pos += nl + 1;
-        }
-        if (baseBpm <= 0f) baseBpm = DefaultBpm;
-        isNativeChart = isNativeChart && SxtgBmsConverter.IsNativeChart(content, width);
-
-        // 레인 0..6: sxtg2 16/11/12/13/14/15/18, 레인 7: OPEN, 레인 8: 게임 네이티브 전용 채널(19, 51~59).
-        // 각 항목은 (마디, 마디 내 비율, 등장 순번, 타입): 타입 1 일반/마커, 2/4 롱 시작, 3/5 롱 끝.
-        var notesByLane = new List<(int Measure, double Frac, int Seq, int Type)>?[9];
-        Dictionary<int, double>? measureScales = null;
-        List<(int Measure, double Frac, int Seq, float Bpm)>? bpmEvents = null;
-        List<(int Measure, double Frac, int Seq, double Units)>? stops = null;
-        int maxMeasure = 0;
-        int seq = 0;
-
-        pos = 0;
-        while (pos <= content.Length)
-        {
-            int nl = content.Slice(pos).IndexOf('\n');
-            var line = (nl < 0 ? content.Slice(pos) : content.Slice(pos, nl)).Trim();
-            bool hasMore = nl >= 0;
-            pos += nl + 1;
-            if (!IsDataLine(line))
-            {
-                if (!hasMore) break;
-                continue;
-            }
-
-            int measure = (line[1] - '0') * 100 + (line[2] - '0') * 10 + (line[3] - '0');
-            if (measure > maxMeasure) maxMeasure = measure;
-            var ch = line.Slice(4, 2);
-            var data = SxtgBmsConverter.DataPart(line);
-
-            // 채널 02: 마디 길이 배율 (비정상적인 초대형 scale로 float Overflow가 나는 것을 막기 위해 상한 1000 적용)
-            if (ch.Equals("02", StringComparison.Ordinal))
-            {
-                if (double.TryParse(data, NumberStyles.Float, CultureInfo.InvariantCulture, out double scale)
-                    && double.IsFinite(scale) && scale > 0.0 && scale <= 1000.0)
-                    (measureScales ??= new Dictionary<int, double>())[measure] = scale;
-                if (!hasMore) break;
-                continue;
-            }
-
-            // 채널 03 (16진수 BPM) / 채널 08 (#BPMxx 참조)
-            bool isHexBpm = ch.Equals("03", StringComparison.Ordinal);
-            bool isExtBpm = ch.Equals("08", StringComparison.Ordinal);
-            if (isHexBpm || isExtBpm)
-            {
-                int bpmWidth = width == 3 ? SxtgBmsConverter.BpmTokenWidth(isHexBpm, data.Length, twoCharBpm && !threeCharBpm) : width;
-                int count = data.Length / bpmWidth;
-                for (int i = 0; i < count; i++)
-                {
-                    int o = i * bpmWidth;
-                    if (bpmWidth == 3)
-                    {
-                        if (data[o] != '0') continue;
-                        o++;
-                    }
-                    var token = data.Slice(o, 2);
-                    if (token.Equals("00", StringComparison.Ordinal)) continue;
-
-                    float nextBpm = 0f;
-                    if (isHexBpm)
-                    {
-                        if (int.TryParse(token, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out int hexVal) && hexVal > 0)
-                            nextBpm = hexVal;
-                    }
-                    else if (extBpms != null && extBpms.TryGetValue(token.ToString(), out float found))
-                    {
-                        nextBpm = found;
-                    }
-                    if (nextBpm > 0f)
-                        (bpmEvents ??= new List<(int, double, int, float)>()).Add((measure, (double)i / count, seq++, nextBpm));
-                }
-                if (!hasMore) break;
-                continue;
-            }
-
-            // 채널 09 (#STOPxx 참조)
-            if (ch.Equals("09", StringComparison.Ordinal))
-            {
-                int stopWidth = width == 3 ? SxtgBmsConverter.BpmTokenWidth(false, data.Length, twoCharStop && !threeCharStop) : width;
-                int count = data.Length / stopWidth;
-                for (int i = 0; stopUnits != null && i < count; i++)
-                {
-                    int o = i * stopWidth;
-                    if (stopWidth == 3)
-                    {
-                        if (data[o] != '0') continue;
-                        o++;
-                    }
-                    var token = data.Slice(o, 2);
-                    if (token.Equals("00", StringComparison.Ordinal)) continue;
-                    if (stopUnits.TryGetValue(token.ToString(), out double units))
-                        (stops ??= new List<(int, double, int, double)>()).Add((measure, (double)i / count, seq++, units));
-                }
-                if (!hasMore) break;
-                continue;
-            }
-
-            int chLane = LaneIndexOf(ch);
-            bool isNativeOnlyCh = isNativeChart && IsNativeNoteChannel(ch);
-            // 게임 형식에는 채널 16이 없다(GameBmsNormalizer가 빼는 줄): 곡 길이에도 넣지 않는다(v2.11.48)
-            if ((chLane < 0 && !isNativeOnlyCh) || (isNativeChart && chLane == 0))
-            {
-                if (!hasMore) break;
-                continue;
-            }
-
-            int noteCount = data.Length / width;
-            for (int i = 0; i < noteCount; i++)
-            {
-                int o = i * width;
-                if (width == 3)
-                {
-                    if (data[o] != '0') continue;
-                    o++;
-                }
-                if (data[o] == '0' && data[o + 1] == '0') continue;
-                // 게임 변환기는 0A와 04도 무시한다(CreateMarkers 0x7ED030): 곡 길이에 넣지 않는다(v2.11.48)
-                if (isNativeChart && data[o] == '0' && (data[o + 1] == 'A' || data[o + 1] == '4')) continue;
-
-                if (isNativeOnlyCh)
-                {
-                    // 게임 네이티브 채널(19, 51~59): 00이 아닌 모든 마커가 노트 시작/끝 시각을 나타냄
-                    var nativeList = notesByLane[8] ??= new List<(int, double, int, int)>();
-                    nativeList.Add((measure, (double)i / noteCount, seq++, 1));
-                    continue;
-                }
-
-                int type = isNativeChart
-                    ? 1
-                    : (data[o] == '0' && data[o + 1] >= '1' && data[o + 1] <= '5' ? (data[o + 1] - '0') : 0);
-                int laneIdx;
-                if (type >= 4)
-                {
-                    laneIdx = 7;
-                }
-                else if (type >= 1 && chLane >= 0)
-                {
-                    laneIdx = chLane;
-                }
-                else if (chLane >= 0)
-                {
-                    // 게임 네이티브 BMS의 11..18 일반 WAV 키(예: 1A, ZZ): 일반 노트로 MaxTime에 포함
-                    laneIdx = chLane;
-                    type = 1;
-                }
-                else
-                {
-                    continue;
-                }
-
-                var list = notesByLane[laneIdx] ??= new List<(int, double, int, int)>();
-                list.Add((measure, (double)i / noteCount, seq++, type));
-            }
-            if (!hasMore) break;
-        }
-
-        Func<int, double, float> toSeconds = BuildTimeMapper(baseBpm, maxMeasure, measureScales, bpmEvents);
-        if (stops != null) toSeconds = AddStops(toSeconds, baseBpm, bpmEvents, stops);
-
-        // A hold ends at its end marker; an end marker with no open start in its lane is ignored.
-        // 레인 안의 노트는 단조 정렬되어 있고 toSeconds는 비감소이므로 레인당 마지막 유효 노트 1개만 시각을 계산한다.
         float maxTime = 0f;
         bool hasNotes = false;
-        foreach (var lane in notesByLane)
+        foreach (var lane in events.NotesByLane)
         {
-            if (lane == null || lane.Count == 0) continue;
-            lane.Sort(static (a, b) =>
-            {
-                int c = a.Measure.CompareTo(b.Measure);
-                if (c != 0) return c;
-                c = a.Frac.CompareTo(b.Frac);
-                return c != 0 ? c : a.Seq.CompareTo(b.Seq);
-            });
-            bool pending = false;
-            (int Measure, double Frac, int Seq, int Type) lastValid = default;
-            bool hasValid = false;
-            for (int i = 0; i < lane.Count; i++)
-            {
-                if (pending && (lane[i].Type == 2 || lane[i].Type == 4)) MoveSamePositionEndFirst(lane, i);
-                var n = lane[i];
-                bool isEnd = n.Type == 3 || n.Type == 5;
-                if (isEnd && !pending) continue;
-                pending = n.Type == 2 || n.Type == 4 || (pending && !isEnd);
-                lastValid = n;
-                hasValid = true;
-            }
-            if (hasValid)
-            {
-                hasNotes = true;
-                float t = toSeconds(lastValid.Measure, lastValid.Frac);
-                if (float.IsFinite(t) && t > maxTime) maxTime = t;
-            }
+            // 레인 안의 노트는 단조 정렬되어 있고 toSeconds는 비감소이므로 레인당 마지막 유효 노트 1개만 시각을 계산한다.
+            if (lane == null || LastValidNote(lane) is not { } last) continue;
+            hasNotes = true;
+            float t = toSeconds(last.Measure, last.Frac);
+            if (float.IsFinite(t) && t > maxTime) maxTime = t;
         }
-        return new ParseResult(baseBpm, maxTime, title, artist, hasNotes);
+        return new ParseResult(header.BaseBpm, maxTime, header.Title, header.Artist, hasNotes);
+    }
+
+    /// <summary>A hold ends at its end marker; an end marker with no open start in its lane is ignored.</summary>
+    private static (int Measure, double Frac)? LastValidNote(List<(int Measure, double Frac, int Seq, int Type)> lane)
+    {
+        lane.Sort(static (a, b) =>
+        {
+            int c = a.Measure.CompareTo(b.Measure);
+            if (c != 0) return c;
+            c = a.Frac.CompareTo(b.Frac);
+            return c != 0 ? c : a.Seq.CompareTo(b.Seq);
+        });
+        bool pending = false;
+        (int Measure, double Frac)? last = null;
+        for (int i = 0; i < lane.Count; i++)
+        {
+            if (pending && (lane[i].Type == 2 || lane[i].Type == 4)) MoveSamePositionEndFirst(lane, i);
+            var n = lane[i];
+            bool isEnd = n.Type == 3 || n.Type == 5;
+            if (isEnd && !pending) continue;
+            pending = n.Type == 2 || n.Type == 4 || (pending && !isEnd);
+            last = (n.Measure, n.Frac);
+        }
+        return last;
     }
 
     /// <summary>

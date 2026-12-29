@@ -81,68 +81,41 @@ public static class ModConfigParser
         return false;
     }
 
+    private delegate bool ValueReader<T>(string text, out T value);
+
+    /// <summary>없거나 빈 값은 기본값(true). 적혀 있는데 읽지 못하면 기본값 + 원문(false).</summary>
+    private static bool TryParseValue<T>(IReadOnlyDictionary<string, string> m, string key, T def, ValueReader<T> read, out T value, out string? unrecognizedRaw)
+    {
+        unrecognizedRaw = null;
+        value = def;
+        if (m == null || string.IsNullOrEmpty(key) || !m.TryGetValue(key, out var text) || string.IsNullOrWhiteSpace(text))
+            return true;
+        if (read(text, out T parsed))
+        {
+            value = parsed;
+            return true;
+        }
+        unrecognizedRaw = text;
+        return false;
+    }
+
     public static int ParseInt(IReadOnlyDictionary<string, string> m, string key, int def)
         => TryParseInt(m, key, def, out int val, out _) ? val : def;
 
     public static bool TryParseInt(IReadOnlyDictionary<string, string> m, string key, int def, out int value, out string? unrecognizedRaw)
-    {
-        unrecognizedRaw = null;
-        if (m == null || string.IsNullOrEmpty(key) || !m.TryGetValue(key, out var v) || string.IsNullOrWhiteSpace(v))
-        {
-            value = def;
-            return true;
-        }
-        if (int.TryParse(TextNormalizer.ToHalfWidth(v).Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int r))
-        {
-            value = r;
-            return true;
-        }
-        unrecognizedRaw = v;
-        value = def;
-        return false;
-    }
+        => TryParseValue(m, key, def, static (string v, out int r) => int.TryParse(TextNormalizer.ToHalfWidth(v).Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out r), out value, out unrecognizedRaw);
 
     public static float ParseFloat(IReadOnlyDictionary<string, string> m, string key, float def)
         => TryParseFloat(m, key, def, out float val, out _) ? val : def;
 
     public static bool TryParseFloat(IReadOnlyDictionary<string, string> m, string key, float def, out float value, out string? unrecognizedRaw)
-    {
-        unrecognizedRaw = null;
-        if (m == null || string.IsNullOrEmpty(key) || !m.TryGetValue(key, out var v) || string.IsNullOrWhiteSpace(v))
-        {
-            value = def;
-            return true;
-        }
-        if (float.TryParse(TextNormalizer.ToNumberText(v), NumberStyles.Float, CultureInfo.InvariantCulture, out float r) && float.IsFinite(r))
-        {
-            value = r;
-            return true;
-        }
-        unrecognizedRaw = v;
-        value = def;
-        return false;
-    }
+        => TryParseValue(m, key, def, static (string v, out float r) => float.TryParse(TextNormalizer.ToNumberText(v), NumberStyles.Float, CultureInfo.InvariantCulture, out r) && float.IsFinite(r), out value, out unrecognizedRaw);
 
     public static double ParseDouble(IReadOnlyDictionary<string, string> m, string key, double def)
         => TryParseDouble(m, key, def, out double val, out _) ? val : def;
 
     public static bool TryParseDouble(IReadOnlyDictionary<string, string> m, string key, double def, out double value, out string? unrecognizedRaw)
-    {
-        unrecognizedRaw = null;
-        if (m == null || string.IsNullOrEmpty(key) || !m.TryGetValue(key, out var v) || string.IsNullOrWhiteSpace(v))
-        {
-            value = def;
-            return true;
-        }
-        if (double.TryParse(TextNormalizer.ToNumberText(v), NumberStyles.Float, CultureInfo.InvariantCulture, out double r) && double.IsFinite(r))
-        {
-            value = r;
-            return true;
-        }
-        unrecognizedRaw = v;
-        value = def;
-        return false;
-    }
+        => TryParseValue(m, key, def, static (string v, out double r) => double.TryParse(TextNormalizer.ToNumberText(v), NumberStyles.Float, CultureInfo.InvariantCulture, out r) && double.IsFinite(r), out value, out unrecognizedRaw);
 
     public static bool TryParseRgba(string? raw, out (float R, float G, float B, float A) rgba)
     {
