@@ -2,6 +2,12 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [Unreleased]
+
+### 리팩토링
+- 곡 목록용 채보 읽기를 헤더 읽기와 마디 데이터 읽기로 나눠 `Loaders/BmsParser.Reading.cs`로 옮겼습니다. 무작위 채보 3,000개, 일부러 망가뜨린 채보 1,500개, 설치된 실제 채보 29개에서 고치기 전과 결과가 모두 같습니다.
+- 설정 숫자를 읽는 같은 코드 세 벌을 `TryParseValue` 하나로 합쳤습니다(`Managers/ModConfigParser.cs`).
+
 ## [2.18.8] - 2026-12-29
 
 ### 개선
