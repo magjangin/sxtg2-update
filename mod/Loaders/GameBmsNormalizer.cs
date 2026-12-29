@@ -256,16 +256,35 @@ public static class GameBmsNormalizer
         return stops;
     }
 
-    /// <summary>이 자리보다 앞에 있는 정지를 모두 더한 길이. 정지와 같은 자리의 노트·변속은 밀지 않는다(멈추기 전에 치고, 정지 길이는 바뀐 BPM으로 잰다).</summary>
-    private static double Shift(List<(double Pos, double Length)> stops, double position)
+    /// <summary>
+    /// 정지 때문에 뒤로 밀리는 양. 노트마다 정지를 처음부터 더하면 정지가 많은 채보에서 노트 수 × 정지 수만큼 걸려,
+    /// 누적 합을 한 번만 만들고 이분 탐색한다. 더하는 순서가 같아 결과는 하나씩 더한 값과 비트까지 같다.
+    /// </summary>
+    private sealed class StopShift
     {
-        double total = 0.0;
-        foreach (var (pos, length) in stops)
+        private readonly List<(double Pos, double Length)> _stops;
+        private readonly double[] _totals; // _totals[n] = 앞에서부터 n개를 더한 길이
+
+        public StopShift(List<(double Pos, double Length)> stops)
         {
-            if (pos >= position - SamePosition) break;
-            total += length;
+            _stops = stops;
+            _totals = new double[stops.Count + 1];
+            for (int i = 0; i < stops.Count; i++) _totals[i + 1] = _totals[i] + stops[i].Length;
         }
-        return total;
+
+        /// <summary>이 자리보다 앞에 있는 정지를 모두 더한 길이. 정지와 같은 자리의 노트·변속은 밀지 않는다(멈추기 전에 치고, 정지 길이는 바뀐 BPM으로 잰다).</summary>
+        public double Before(double position)
+        {
+            double limit = position - SamePosition;
+            int low = 0, high = _stops.Count;
+            while (low < high)
+            {
+                int middle = (low + high) / 2;
+                if (_stops[middle].Pos >= limit) high = middle;
+                else low = middle + 1;
+            }
+            return _totals[low];
+        }
     }
 
     // ---- 다시 쓰기 ----
@@ -278,6 +297,7 @@ public static class GameBmsNormalizer
         foreach (var n in notes) lastMeasure = Math.Max(lastMeasure, n.Measure);
         foreach (var b in bpms) lastMeasure = Math.Max(lastMeasure, b.Measure);
         var starts = MeasureStarts(lastMeasure, scales);
+        var shift = new StopShift(stops);
 
         // (마디, 채널) → 마디 안 위치. 같은 자리의 노트는 하나로(BMS에서 겹친 줄은 덮어쓰기)
         var groups = new SortedDictionary<(int Measure, int Channel), SortedDictionary<double, int>>();
@@ -295,7 +315,7 @@ public static class GameBmsNormalizer
         foreach (var n in notes)
         {
             double pos = Position(starts, scales, n.Measure, n.Frac);
-            pos += Shift(stops, pos);
+            pos += shift.Before(pos);
             if (pos >= MeasureLimit) dropped++;
             else Put(pos, n.Channel, 1);
         }
@@ -305,7 +325,7 @@ public static class GameBmsNormalizer
         foreach (var b in bpms)
         {
             double pos = Position(starts, scales, b.Measure, b.Frac);
-            pos += Shift(stops, pos);
+            pos += shift.Before(pos);
             if (pos >= MeasureLimit) continue;
             if (!keys.TryGetValue(b.Bpm, out int key))
             {
