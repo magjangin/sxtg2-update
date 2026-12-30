@@ -81,7 +81,7 @@ dotnet run --project tools/bodycheck -c Release -- --interop "<게임>\MelonLoad
 
 ## 게임 버전 고정
 
-Steam Build `26218612`에서 만들고 `26455233`·`26945073`(`Release 1 (1028)`)에서 실기 검증했습니다. 게임이 업데이트되면 함수 주소와 구조가 바뀌어 일부 패치가 실패할 수 있습니다.
+Steam Build `26218612`에서 만들고 `26455233`·`26945073`(`Release 1 (1028)`)·`27780741`에서 실기 검증했습니다. 게임이 업데이트되면 함수 주소와 구조가 바뀌어 일부 패치가 실패할 수 있습니다.
 
 업데이트 후 점검 순서:
 1. 게임을 한 번 실행합니다(MelonLoader가 interop과 Cpp2IL 출력을 다시 만듦). 업데이트 전에 실행했다면 `[UpdateGuard] Steam이 게임 업데이트(빌드 N)를 기다리고 있습니다` 경고가 먼저 보입니다(`appmanifest`의 `TargetBuildID`·`StateFlags`, v2.6.8). 시작 로그의 `[UpdateGuard]`가 검증되지 않은 빌드라고 경고하고, `지난 실행과 달라진 것: … A → B`로 `GameAssembly.dll`·`global-metadata.dat`·`UnityPlayer.dll`의 크기·PE 링크 시각·메타데이터 버전/헤더 변화와 MelonLoader/Il2CppInterop 버전(`loaderVersion`, 2026-11-23~, 옛 기록에 없으면 비교 안 함) 변화를 알립니다(2026-11-18부터 크기가 같은 재빌드도 잡음. `UserData\SixtarGateMod.BuildState.txt`와 비교. 메타데이터·Unity 런타임·모드 로더가 바뀌면 인터롭 형식·필드 오프셋이 달라졌을 수 있으니 2~3단계를 특히 꼼꼼히). 패치 적용 뒤 `업데이트 점검 결과:` 한 줄이 정상/일부 빠짐/필수 빠짐/검증 안 됨을 요약합니다. 지문은 패치가 전부 붙었을 때만 갱신됩니다.

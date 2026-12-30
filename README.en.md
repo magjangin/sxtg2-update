@@ -35,14 +35,14 @@ It ports the features of **sxtg2**, the mod from the Mono era, to the current IL
 | Item | Version |
 | --- | --- |
 | Game | Sixtar Gate: STARTRAIL (Steam AppID `1802720`, verified on Build ID `26218612`, `26455233`, `26945073`) |
-| Mod loader | MelonLoader **0.7.3** (.NET 6) |
+| Mod loader | MelonLoader **0.7.5** or 0.7.3 (.NET 6) |
 | For building | .NET SDK 8.0 or later (the mod itself targets `net6.0`; unit tests and tools target `net8.0`) |
 
 When the game updates, function addresses and structures change, so the mod may stop working.
 
 ## Installation
 
-1. Install MelonLoader 0.7.3 in the game folder and run the game once. `MelonLoader\Il2CppAssemblies` is created.
+1. Install MelonLoader 0.7.5 in the game folder and run the game once. `MelonLoader\Il2CppAssemblies` is created.
 2. Put `SixtarGateMod.dll` in `{game folder}\Mods\`. How to build it yourself is described below.
 3. When you run the game, the following folders and files are created automatically.
    - `{game folder}\hwa\` — custom song folder

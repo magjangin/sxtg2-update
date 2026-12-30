@@ -35,14 +35,14 @@
 | 项目 | 版本 |
 | --- | --- |
 | 游戏 | Sixtar Gate: STARTRAIL（Steam AppID `1802720`，已在 Build ID `26218612`、`26455233`、`26945073` 上确认） |
-| 模组加载器 | MelonLoader **0.7.3**（.NET 6） |
+| 模组加载器 | MelonLoader **0.7.5** 或 0.7.3（.NET 6） |
 | 构建时 | .NET SDK 8.0 或更高版本（模组本体以 `net6.0` 为目标，单元测试和工具为 `net8.0`） |
 
 游戏更新后，函数地址和结构可能发生变化，导致模组无法运行。
 
 ## 安装
 
-1. 在游戏文件夹中安装 MelonLoader 0.7.3，并运行一次游戏。此时会生成 `MelonLoader\Il2CppAssemblies`。
+1. 在游戏文件夹中安装 MelonLoader 0.7.5，并运行一次游戏。此时会生成 `MelonLoader\Il2CppAssemblies`。
 2. 将 `SixtarGateMod.dll` 放入 `{游戏文件夹}\Mods\`。自行构建的方法见下文。
 3. 运行游戏后，会自动生成以下文件夹和文件。
    - `{游戏文件夹}\hwa\` — 自制曲目文件夹

@@ -33,14 +33,14 @@ Mono 시절 모드 **sxtg2**의 기능을 현재 IL2CPP 빌드로 옮겼습니�
 | 항목 | 버전 |
 | --- | --- |
 | 게임 | Sixtar Gate: STARTRAIL (Steam AppID `1802720`, Build ID `26218612`, `26455233`, `26945073`에서 확인) |
-| 모드 로더 | MelonLoader **0.7.3** (.NET 6) |
+| 모드 로더 | MelonLoader **0.7.5** 또는 0.7.3 (.NET 6) |
 | 빌드할 때 | .NET SDK 8.0 이상 (모드 본체는 `net6.0` 타깃, 단위 테스트·도구는 `net8.0`) |
 
 게임이 업데이트되면 함수 주소와 구조가 바뀌어 모드가 동작하지 않을 수 있습니다.
 
 ## 설치
 
-1. 게임 폴더에 MelonLoader 0.7.3을 설치하고 게임을 한 번 실행합니다. `MelonLoader\Il2CppAssemblies`가 생깁니다.
+1. 게임 폴더에 MelonLoader 0.7.5를 설치하고 게임을 한 번 실행합니다. `MelonLoader\Il2CppAssemblies`가 생깁니다.
 2. `SixtarGateMod.dll`을 `{게임 폴더}\Mods\`에 넣습니다. 직접 빌드하는 방법은 아래에 있습니다.
 3. 게임을 실행하면 다음 폴더와 파일이 자동으로 생깁니다.
    - `{게임 폴더}\hwa\` — 커스텀 곡 폴더
