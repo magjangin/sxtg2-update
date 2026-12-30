@@ -43,6 +43,19 @@ $tool     = Join-Path $PSScriptRoot "bin\dumpdiff.exe"
 $work     = Join-Path $env:TEMP "sgm_version_diff"
 New-Item -ItemType Directory -Force $work | Out-Null
 
+# MelonLoader 0.7.5는 인터롭을 만든 뒤 Cpp2IL 출력을 지운다. 없거나 게임보다 오래됐으면 같은 실행 파일·같은 옵션으로 여기서 다시 뽑는다(약 8초).
+$cpp2il = Join-Path $Game "MelonLoader\Dependencies\Il2CppAssemblyGenerator\Cpp2IL\Cpp2IL.exe"
+$gameAsm = Join-Path $Game "GameAssembly.dll"
+$currentDll = Join-Path $current "Assembly-CSharp.dll"
+$stale = -not (Test-Path $currentDll) -or ((Test-Path $gameAsm) -and (Get-Item $currentDll).LastWriteTimeUtc -lt (Get-Item $gameAsm).LastWriteTimeUtc)
+if ($stale -and (Test-Path $cpp2il)) {
+    $current = Join-Path $work "cpp2il_out"
+    Remove-Item $current -Recurse -Force -ErrorAction SilentlyContinue
+    Write-Host "Cpp2IL 출력을 새로 만드는 중: $current"
+    $exeName = (Get-ChildItem $Game -Directory -Filter "*_Data" | Select-Object -First 1).Name -replace '_Data$', ''
+    & $cpp2il --game-path $Game --exe-name $exeName --output-as dummydll --use-processor attributeanalyzer attributeinjector --output-to $current | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "Cpp2IL 실패 (종료 코드 $LASTEXITCODE)" }
+}
 foreach ($p in @($baseline, $current)) { if (-not (Test-Path $p)) { throw "폴더 없음: $p (게임을 한 번 실행해 MelonLoader가 Cpp2IL 출력을 만들게 하세요)" } }
 
 $acf = Join-Path (Split-Path (Split-Path $Game)) "appmanifest_1802720.acf"

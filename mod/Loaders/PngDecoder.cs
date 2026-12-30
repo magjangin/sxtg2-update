@@ -32,177 +32,14 @@ public static class PngDecoder
         if (file == null || file.Length < 33) return false;
         for (int i = 0; i < 8; i++) if (file[i] != Signature[i]) return false;
 
-        int w = 0, h = 0, colorType = 0, bitDepth = 0;
-        bool sawIhdr = false;
-        byte[]? palette = null, paletteAlpha = null;
-        int firstIdatOff = -1, firstIdatLen = 0;
-        MemoryStream? multiIdat = null;
-        try
-        {
-
-        const int ChunkIhdr = 0x49484452; // "IHDR"
-        const int ChunkPlte = 0x504C5445; // "PLTE"
-        const int ChunkTrns = 0x74524E53; // "tRNS"
-        const int ChunkIdat = 0x49444154; // "IDAT"
-        const int ChunkIend = 0x49454E44; // "IEND"
-
-        int pos = 8;
-        while (pos + 8 <= file.Length)
-        {
-            int len = ReadInt(file, pos);
-            int type = ReadInt(file, pos + 4);
-            int data = pos + 8;
-            if (len < 0 || len > file.Length - data - 4) return false;
-            if (pos == 8 && type != ChunkIhdr) return false;
-
-            switch (type)
-            {
-                case ChunkIhdr:
-                    if (sawIhdr || len != 13) return false;
-                    sawIhdr = true;
-                    w = ReadInt(file, data);
-                    h = ReadInt(file, data + 4);
-                    bitDepth = file[data + 8];
-                    colorType = file[data + 9];
-                    int compression = file[data + 10];
-                    int filterMethod = file[data + 11];
-                    int interlace = file[data + 12];
-                    if (compression != 0 || filterMethod != 0 || interlace != 0) return false;
-                    if (!IsSupportedDepth(colorType, bitDepth)) return false;
-                    if (w <= 0 || h <= 0 || w > 16384 || h > 16384 || (long)w * h > MaxPixels) return false;
-                    break;
-                case ChunkPlte:
-                    if (len == 0 || len > 768 || (len % 3) != 0) return false;
-                    palette = new byte[len];
-                    Buffer.BlockCopy(file, data, palette, 0, len);
-                    break;
-                case ChunkTrns:
-                    if (len > 256) return false;
-                    paletteAlpha = new byte[len];
-                    Buffer.BlockCopy(file, data, paletteAlpha, 0, len);
-                    break;
-                case ChunkIdat:
-                    if (firstIdatOff < 0)
-                    {
-                        firstIdatOff = data;
-                        firstIdatLen = len;
-                    }
-                    else
-                    {
-                        if (multiIdat == null)
-                        {
-                            multiIdat = new MemoryStream(firstIdatLen + len);
-                            multiIdat.Write(file, firstIdatOff, firstIdatLen);
-                        }
-                        multiIdat.Write(file, data, len);
-                    }
-                    break;
-            }
-            if (type == ChunkIend) break;
-            pos = data + len + 4; // skip CRC
-        }
-        if (!sawIhdr || firstIdatOff < 0 || w <= 0 || h <= 0 || w > 16384 || h > 16384 || (long)w * h > MaxPixels) return false;
-        if (colorType == 3 && palette == null) return false;
-        // 컬러 타입 0(회색조)·2(RGB)의 tRNS 투명색 키는 미지원이므로 Unity 폴백으로 넘긴다.
-        if (paletteAlpha != null && (colorType == 0 || colorType == 2)) return false;
-
-        int channels = colorType switch { 0 => 1, 2 => 3, 3 => 1, 4 => 2, _ => 4 };
-        // 필터의 "왼쪽 픽셀" 간격(바이트). 8비트 미만은 1바이트, 16비트는 채널당 2바이트.
-        int bpp = Math.Max(1, channels * bitDepth / 8);
-        long strideLong = ((long)w * channels * bitDepth + 7) / 8;
-        long pixLenLong = (long)w * h * 4;
-        if (strideLong + 1 > int.MaxValue || pixLenLong > int.MaxValue) return false;
-        int stride = (int)strideLong;
-        var cur = new byte[stride];
-        var prev = new byte[stride];
-
-        // 첫 2×2 축소를 해독과 합친다(v2.10.1): 축소될 그림은 전체 해상도 RGBA(w*h*4)를 통째로 잡지 않고, 행 2개(w*4 ×2)와
-        // 절반 크기 결과만 잡는다. 4K 자켓(3840×2160) 기준 최대 메모리 33MB → 8MB, 작업 스레드의 대형 객체 힙(LOH) 할당·GC 부담 감소.
-        // 출력은 예전(전체 해독 후 축소)과 바이트 단위로 같다: 아래→위 순서의 행 2j, 2j+1을 같은 식으로 평균한다.
-        bool fuseHalf = maxWidth > 0 && (w > maxWidth || h > maxWidth) && w >= 2 && h >= 2;
-        int halfW = w / 2, halfH = h / 2;
-        var pixels = fuseHalf ? new byte[halfW * halfH * 4] : new byte[(int)pixLenLong];
-        byte[]? rowOdd = fuseHalf ? new byte[w * 4] : null;
-        byte[]? rowEven = fuseHalf ? new byte[w * 4] : null;
-
-        using Stream idatStream = multiIdat != null
-            ? multiIdat
-            : new MemoryStream(file, firstIdatOff, firstIdatLen, writable: false);
-        multiIdat = null;
-        idatStream.Position = 0;
-        try
-        {
-            using var z = new ZLibStream(idatStream, CompressionMode.Decompress);
-            for (int y = 0; y < h; y++)
-            {
-                int filter = z.ReadByte();
-                if ((uint)filter > 4u) return false;
-                if (!ReadExact(z, cur)) return false;
-                switch (filter)
-                {
-                    case 0:
-                        break;
-                    case 1:
-                        for (int x = bpp; x < stride; x++)
-                            cur[x] = (byte)(cur[x] + cur[x - bpp]);
-                        break;
-                    case 2:
-                        for (int x = 0; x < stride; x++)
-                            cur[x] = (byte)(cur[x] + prev[x]);
-                        break;
-                    case 3:
-                        for (int x = 0; x < stride; x++)
-                        {
-                            int a = x >= bpp ? cur[x - bpp] : 0;
-                            cur[x] = (byte)(cur[x] + ((a + prev[x]) >> 1));
-                        }
-                        break;
-                    case 4:
-                        for (int x = 0; x < stride; x++)
-                        {
-                            int a = x >= bpp ? cur[x - bpp] : 0;
-                            int b = prev[x];
-                            int c = x >= bpp ? prev[x - bpp] : 0;
-                            int p = a + b - c, pa = Math.Abs(p - a), pb = Math.Abs(p - b), pc = Math.Abs(p - c);
-                            cur[x] = (byte)(cur[x] + (pa <= pb && pa <= pc ? a : pb <= pc ? b : c));
-                        }
-                        break;
-                }
-
-                // Expand to RGBA, writing rows bottom-up. 축소를 합칠 때는 행 버퍼에 펴고 짝(아래→위 2j+1, 2j)이 차면 평균한다.
-                int r = h - 1 - y;
-                byte[] dst;
-                int o;
-                if (!fuseHalf)
-                {
-                    dst = pixels;
-                    o = r * w * 4;
-                }
-                else
-                {
-                    // 높이가 홀수면 맨 윗줄(r = h-1)은 예전처럼 버려지지만, 잘못된 팔레트 색인 판정은 같게 하려고 펴기는 한다.
-                    dst = (r & 1) == 1 && r < halfH * 2 ? rowOdd! : rowEven!;
-                    o = 0;
-                }
-                if (!ExpandRowRgba(cur, dst, o, w, colorType, bitDepth, palette, paletteAlpha)) return false;
-                if (fuseHalf && (r & 1) == 0 && r < halfH * 2)
-                    AverageRowPair(rowEven!, rowOdd!, pixels, (r >> 1) * halfW * 4, halfW);
-                (prev, cur) = (cur, prev);
-            }
-        }
-        catch (Exception ex) when (ex is InvalidDataException or IOException)
-        {
-            return false;
-        }
-        if (fuseHalf)
-        {
-            w = halfW;
-            h = halfH;
-        }
+        using var png = new PngInfo(file);
+        if (!ReadChunks(file, png)) return false;
+        byte[]? pixels = DecodeRows(png, maxWidth, out int w, out int h);
+        if (pixels == null) return false;
 
         // Halve with a 2x2 box filter until it fits; the largest on-screen jacket is far smaller than 1080p sources.
-        // 첫 단계는 위에서 해독과 함께 했고, 그래도 크면 여기서 마저 줄인다.
-        while (maxWidth > 0 && (w > maxWidth || h > maxWidth) && w >= 2 && h >= 2)
+        // 첫 단계는 DecodeRows가 해독과 함께 했고, 그래도 크면 여기서 마저 줄인다.
+        while (NeedsHalving(maxWidth, w, h))
         {
             int nw = w / 2, nh = h / 2;
             var half = new byte[nw * nh * 4];
@@ -218,10 +55,189 @@ public static class PngDecoder
         height = h;
         rgba = pixels;
         return true;
-        }
-        finally
+    }
+
+    private static bool NeedsHalving(int maxWidth, int w, int h) => maxWidth > 0 && (w > maxWidth || h > maxWidth) && w >= 2 && h >= 2;
+
+    /// <summary>청크에서 모은 값과 압축 데이터 위치. IDAT가 하나면 원본 배열을 그대로 읽고, 둘 이상일 때만 이어 붙인다.</summary>
+    private sealed class PngInfo : IDisposable
+    {
+        public int Width, Height, ColorType, BitDepth;
+        public byte[]? Palette, PaletteAlpha;
+        public bool HasIdat => _idatOffset >= 0;
+
+        private readonly byte[] _file;
+        private int _idatOffset = -1, _idatLength;
+        private MemoryStream? _joinedIdat;
+
+        public PngInfo(byte[] file) => _file = file;
+
+        public void AddIdat(int offset, int length)
         {
-            multiIdat?.Dispose();
+            if (_idatOffset < 0)
+            {
+                _idatOffset = offset;
+                _idatLength = length;
+                return;
+            }
+            if (_joinedIdat == null)
+            {
+                _joinedIdat = new MemoryStream(_idatLength + length);
+                _joinedIdat.Write(_file, _idatOffset, _idatLength);
+            }
+            _joinedIdat.Write(_file, offset, length);
+        }
+
+        public Stream OpenIdat()
+        {
+            if (_joinedIdat == null) return new MemoryStream(_file, _idatOffset, _idatLength, writable: false);
+            _joinedIdat.Position = 0;
+            return _joinedIdat;
+        }
+
+        public void Dispose() => _joinedIdat?.Dispose();
+    }
+
+    /// <summary>IEND(또는 파일 끝)까지 청크를 읽는다. 지원하지 않거나 깨진 파일이면 false.</summary>
+    private static bool ReadChunks(byte[] file, PngInfo png)
+    {
+        const int ChunkIhdr = 0x49484452; // "IHDR"
+        const int ChunkPlte = 0x504C5445; // "PLTE"
+        const int ChunkTrns = 0x74524E53; // "tRNS"
+        const int ChunkIdat = 0x49444154; // "IDAT"
+        const int ChunkIend = 0x49454E44; // "IEND"
+
+        bool sawIhdr = false;
+        int pos = 8;
+        while (pos + 8 <= file.Length)
+        {
+            int len = ReadInt(file, pos);
+            int type = ReadInt(file, pos + 4);
+            int data = pos + 8;
+            if (len < 0 || len > file.Length - data - 4) return false;
+            if (pos == 8 && type != ChunkIhdr) return false;
+
+            switch (type)
+            {
+                case ChunkIhdr:
+                    if (sawIhdr || len != 13 || !ReadHeader(file, data, png)) return false;
+                    sawIhdr = true;
+                    break;
+                case ChunkPlte:
+                    if (len == 0 || len > 768 || (len % 3) != 0) return false;
+                    png.Palette = file.AsSpan(data, len).ToArray();
+                    break;
+                case ChunkTrns:
+                    if (len > 256) return false;
+                    png.PaletteAlpha = file.AsSpan(data, len).ToArray();
+                    break;
+                case ChunkIdat:
+                    png.AddIdat(data, len);
+                    break;
+            }
+            if (type == ChunkIend) break;
+            pos = data + len + 4; // skip CRC
+        }
+        if (!sawIhdr || !png.HasIdat) return false;
+        if (png.ColorType == 3 && png.Palette == null) return false;
+        // 컬러 타입 0(회색조)·2(RGB)의 tRNS 투명색 키는 미지원이므로 Unity 폴백으로 넘긴다.
+        return png.PaletteAlpha == null || (png.ColorType != 0 && png.ColorType != 2);
+    }
+
+    private static bool ReadHeader(byte[] file, int data, PngInfo png)
+    {
+        png.Width = ReadInt(file, data);
+        png.Height = ReadInt(file, data + 4);
+        png.BitDepth = file[data + 8];
+        png.ColorType = file[data + 9];
+        if (file[data + 10] != 0 || file[data + 11] != 0 || file[data + 12] != 0) return false; // 압축·필터 방식, 인터레이스
+        return IsSupportedDepth(png.ColorType, png.BitDepth)
+            && png.Width > 0 && png.Height > 0 && png.Width <= 16384 && png.Height <= 16384
+            && (long)png.Width * png.Height <= MaxPixels;
+    }
+
+    /// <summary>
+    /// 압축을 풀며 한 행씩 RGBA로 편다. 깨진 데이터면 null.
+    /// 첫 2×2 축소를 해독과 합친다(v2.10.1): 축소될 그림은 전체 해상도 RGBA(w*h*4)를 통째로 잡지 않고, 행 2개(w*4 ×2)와
+    /// 절반 크기 결과만 잡는다. 4K 자켓(3840×2160) 기준 최대 메모리 33MB → 8MB, 작업 스레드의 대형 객체 힙(LOH) 할당·GC 부담 감소.
+    /// 출력은 예전(전체 해독 후 축소)과 바이트 단위로 같다: 아래→위 순서의 행 2j, 2j+1을 같은 식으로 평균한다.
+    /// </summary>
+    private static byte[]? DecodeRows(PngInfo png, int maxWidth, out int width, out int height)
+    {
+        int w = png.Width, h = png.Height;
+        int channels = png.ColorType switch { 0 => 1, 2 => 3, 3 => 1, 4 => 2, _ => 4 };
+        // 필터의 "왼쪽 픽셀" 간격(바이트). 8비트 미만은 1바이트, 16비트는 채널당 2바이트.
+        int bpp = Math.Max(1, channels * png.BitDepth / 8);
+        int stride = (int)(((long)w * channels * png.BitDepth + 7) / 8); // 크기 상한(MaxPixels) 안이라 int를 넘지 않는다
+        var cur = new byte[stride];
+        var prev = new byte[stride];
+
+        bool fuseHalf = NeedsHalving(maxWidth, w, h);
+        int halfW = w / 2, halfH = h / 2;
+        width = fuseHalf ? halfW : w;
+        height = fuseHalf ? halfH : h;
+        var pixels = new byte[width * height * 4];
+        byte[] rowOdd = fuseHalf ? new byte[w * 4] : pixels;
+        byte[] rowEven = fuseHalf ? new byte[w * 4] : pixels;
+
+        try
+        {
+            using var z = new ZLibStream(png.OpenIdat(), CompressionMode.Decompress);
+            for (int y = 0; y < h; y++)
+            {
+                int filter = z.ReadByte();
+                if ((uint)filter > 4u) return null;
+                if (!ReadExact(z, cur)) return null;
+                UnfilterRow(filter, cur, prev, bpp);
+
+                // Expand to RGBA, writing rows bottom-up. 축소를 합칠 때는 행 버퍼에 펴고 짝(아래→위 2j+1, 2j)이 차면 평균한다.
+                // 높이가 홀수면 맨 윗줄(r = h-1)은 예전처럼 버려지지만, 잘못된 팔레트 색인 판정은 같게 하려고 펴기는 한다.
+                int r = h - 1 - y;
+                bool inPair = r < halfH * 2;
+                byte[] dst = (r & 1) == 1 && inPair ? rowOdd : rowEven;
+                int o = fuseHalf ? 0 : r * w * 4;
+                if (!ExpandRowRgba(cur, dst, o, w, png.ColorType, png.BitDepth, png.Palette, png.PaletteAlpha)) return null;
+                if (fuseHalf && (r & 1) == 0 && inPair)
+                    AverageRowPair(rowEven, rowOdd, pixels, (r >> 1) * halfW * 4, halfW);
+                (prev, cur) = (cur, prev);
+            }
+        }
+        catch (Exception ex) when (ex is InvalidDataException or IOException)
+        {
+            return null;
+        }
+        return pixels;
+    }
+
+    private static void UnfilterRow(int filter, byte[] cur, byte[] prev, int bpp)
+    {
+        switch (filter)
+        {
+            case 1:
+                for (int x = bpp; x < cur.Length; x++)
+                    cur[x] = (byte)(cur[x] + cur[x - bpp]);
+                break;
+            case 2:
+                for (int x = 0; x < cur.Length; x++)
+                    cur[x] = (byte)(cur[x] + prev[x]);
+                break;
+            case 3:
+                for (int x = 0; x < cur.Length; x++)
+                {
+                    int a = x >= bpp ? cur[x - bpp] : 0;
+                    cur[x] = (byte)(cur[x] + ((a + prev[x]) >> 1));
+                }
+                break;
+            case 4:
+                for (int x = 0; x < cur.Length; x++)
+                {
+                    int a = x >= bpp ? cur[x - bpp] : 0;
+                    int b = prev[x];
+                    int c = x >= bpp ? prev[x - bpp] : 0;
+                    int p = a + b - c, pa = Math.Abs(p - a), pb = Math.Abs(p - b), pc = Math.Abs(p - c);
+                    cur[x] = (byte)(cur[x] + (pa <= pb && pa <= pc ? a : pb <= pc ? b : c));
+                }
+                break;
         }
     }
 
