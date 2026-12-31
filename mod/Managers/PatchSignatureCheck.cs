@@ -292,6 +292,8 @@ public static class PatchSignatureCheck
     private static string? CompareResult(Type patchType, Type returnType, bool patchByRef)
     {
         if (patchType == returnType) return null;
+        if (patchType.IsPointer || returnType.IsPointer)
+            return $"'__result' 포인터 형식이 바뀜: 패치 {patchType.Name} ↔ 대상 반환값 {returnType.Name}";
         // 같은 크기의 정수·열거형은 인자 대조(Compare)와 같은 규칙으로 허용(v2.8.3): 업데이트로 반환형이 int → 열거형으로
         // 바뀌어도 Harmony는 같은 4바이트를 그대로 넘기는데, 전에는 이를 오류로 보고 패치를 건너뛰었다.
         if (SameSizeInteger(patchType, returnType)) return null;
