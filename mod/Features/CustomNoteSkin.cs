@@ -305,7 +305,7 @@ public static class CustomNoteSkin
             Apply(note.bodyImage, sprites.Hold);
             Apply(note.holdImage, sprites.Hold);
             if (Skinned.Count == 1)
-                Melon<Core>.Logger.Msg($"{LOG_PREFIX} 노트에 커스텀 스프라이트 적용 시작 (첫 노트: 레인 {index}, '{note.gameObject.name}')");
+                Melon<Core>.Logger.Msg($"{LOG_PREFIX} 노트에 커스텀 스프라이트 적용 시작 (첫 노트: 레인 {index}, '{note.gameObject?.name ?? "?"}')");
         }
         catch (Exception ex)
         {
