@@ -185,6 +185,27 @@ public static partial class BmsParser
         if (!hasCustomScale && !hasEffectiveBpmChange)
             return (m, f) => (float)((m + f) * 240.0 / baseBpm);
 
+        var (measureStartPos, segPos, segTime, segBpm) = BuildTimeSegments(baseBpm, maxMeasure, measureScales, bpmEvents);
+
+        return (m, f) =>
+        {
+            int safeM = Math.Clamp(m, 0, measureStartPos.Length - 1);
+            double scale = measureScales != null && measureScales.TryGetValue(safeM, out double s) ? s : 1.0;
+            double targetPos = measureStartPos[safeM] + f * scale;
+            int idx = Array.BinarySearch(segPos, targetPos);
+            if (idx < 0) idx = (~idx) - 1;
+            if (idx < 0) idx = 0;
+            float bpm = Math.Max(0.1f, segBpm[idx]);
+            return (float)(segTime[idx] + (targetPos - segPos[idx]) * 240.0 / bpm);
+        };
+    }
+
+    private static (double[] MeasureStartPos, double[] SegPos, double[] SegTime, float[] SegBpm) BuildTimeSegments(
+        float baseBpm,
+        int maxMeasure,
+        Dictionary<int, double>? measureScales,
+        List<(int Measure, double Frac, int Seq, float Bpm)>? bpmEvents)
+    {
         bpmEvents?.Sort(static (a, b) =>
         {
             int c = a.Measure.CompareTo(b.Measure);
@@ -242,18 +263,7 @@ public static partial class BmsParser
             segTime[i + 1] = segments[i].Time;
             segBpm[i + 1] = segments[i].Bpm;
         }
-
-        return (m, f) =>
-        {
-            int safeM = Math.Clamp(m, 0, measureStartPos.Length - 1);
-            double scale = measureScales != null && measureScales.TryGetValue(safeM, out double s) ? s : 1.0;
-            double targetPos = measureStartPos[safeM] + f * scale;
-            int idx = Array.BinarySearch(segPos, targetPos);
-            if (idx < 0) idx = (~idx) - 1;
-            if (idx < 0) idx = 0;
-            float bpm = Math.Max(0.1f, segBpm[idx]);
-            return (float)(segTime[idx] + (targetPos - segPos[idx]) * 240.0 / bpm);
-        };
+        return (measureStartPos, segPos, segTime, segBpm);
     }
 
     private static bool IsAsciiDigit(char c) => (uint)(c - '0') <= 9;

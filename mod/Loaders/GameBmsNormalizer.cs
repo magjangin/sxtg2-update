@@ -126,21 +126,27 @@ public static class GameBmsNormalizer
         if (unknown.Count == 0 && stops.Count == 0 && !scaled && !duplicated && !longOutOfOrder && !misread && !bpmBroken && !headerBroken)
             return content;
 
+        string result = Rebuild(content, baseBpm > 0f ? baseBpm : DefaultBpm, notes, bpms, scaled ? scales : null, stops, out int dropped);
+        fixes = FormatFixes(headerBroken, baseBpm, scaled, scales.Count, stops.Count, unknown, duplicated, longOutOfOrder, misread, bpmBroken, dropped);
+        return result;
+    }
+
+    private static string FormatFixes(
+        bool headerBroken, float baseBpm, bool scaled, int scaleCount, int stopCount,
+        SortedSet<int> unknown, bool duplicated, bool longOutOfOrder, bool misread, bool bpmBroken, int dropped)
+    {
         var why = new List<string>();
         if (headerBroken) why.Add(baseBpm > 0f ? "#BPM 줄 정리" : $"#BPM 없음({DefaultBpm:0}으로)");
-        if (scaled) why.Add($"마디 길이(채널 02) {scales.Count}곳을 실제 위치로 변환");
+        if (scaled) why.Add($"마디 길이(채널 02) {scaleCount}곳을 실제 위치로 변환");
         unknown.Remove(2);
-        if (stops.Count > 0) why.Add($"정지(채널 09) {stops.Count}곳만큼 뒤 노트를 옮김");
+        if (stopCount > 0) why.Add($"정지(채널 09) {stopCount}곳만큼 뒤 노트를 옮김");
         if (unknown.Count > 0) why.Add("게임이 모르는 채널 제외: " + string.Join(", ", ChannelNames(unknown)));
         if (duplicated) why.Add("같은 마디·채널 줄 합침");
         if (longOutOfOrder) why.Add("롱노트 줄 순서 정렬");
         if (misread) why.Add("빈칸·들여쓰기 정리");
         if (bpmBroken) why.Add("BPM 변속 정리");
-
-        string result = Rebuild(content, baseBpm > 0f ? baseBpm : DefaultBpm, notes, bpms, scaled ? scales : null, stops, out int dropped);
         if (dropped > 0) why.Add($"{MaxMeasure}마디를 넘는 노트 {dropped}개 제외");
-        fixes = why.Count > 0 ? string.Join(", ", why) : "모양 정리";
-        return result;
+        return why.Count > 0 ? string.Join(", ", why) : "모양 정리";
     }
 
     // ---- 읽기 ----
@@ -335,6 +341,15 @@ public static class GameBmsNormalizer
             Put(pos, 8, key);
         }
 
+        return WriteRebuiltLines(content, baseBpm, keys, groups);
+    }
+
+    private static string WriteRebuiltLines(
+        string content,
+        float baseBpm,
+        Dictionary<float, int> keys,
+        SortedDictionary<(int Measure, int Channel), SortedDictionary<double, int>> groups)
+    {
         var sb = new StringBuilder(content.Length + 64);
         foreach (var raw in Lines(content))
         {

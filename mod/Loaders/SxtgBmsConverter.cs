@@ -48,44 +48,49 @@ public static class SxtgBmsConverter
         while (true)
         {
             var raw = NextLineSpan(content, ref pos, out bool hasMore);
-            var line = raw.Trim();
-            if (TryParseThreeCharWavHeader(line, out var key, out int wavRestAt))
-            {
-                output.Append("#WAV");
-                output.Append(key[0] == '0' ? key.Slice(1) : key);
-                output.Append(line.Slice(wavRestAt)).Append('\n');
-            }
-            else if (TryParseExtendedBpm3(line, out var bpmKey, out int headerRestAt))
-            {
-                output.Append("#BPM");
-                output.Append(bpmKey[0] == '0' ? bpmKey.Slice(1) : bpmKey);
-                output.Append(line.Slice(headerRestAt)).Append('\n');
-            }
-            else if (StopKeyLength(line) == 3)
-            {
-                output.Append("#STOP").Append(line[5] == '0' ? line.Slice(6, 2) : line.Slice(5, 3)).Append(line.Slice(8)).Append('\n');
-            }
-            else if (!TryParseDataSpan(line, out int ch, out var data, out _) || ch == 2 || data.Length < 3 || data.Length % 3 != 0
-                || (ch is 3 or 8 or 9 && BpmTokenWidth(ch == 3, data.Length, ch == 9 ? twoCharStopOnly : twoCharBpmOnly) == 2))
-            {
-                output.Append(raw).Append('\n');
-            }
-            else
-            {
-                output.Append(line.Slice(0, 7));
-                for (int i = 0; i + 3 <= data.Length; i += 3)
-                {
-                    // sxtg2 drops the leading '0'; a value without one matches no note type there, so skip it here too.
-                    if (data[i] == '0')
-                        output.Append(data[i + 1]).Append(data[i + 2]);
-                    else
-                        output.Append("00");
-                }
-                output.Append('\n');
-            }
+            RewriteWidthLine(output, raw, twoCharBpmOnly, twoCharStopOnly);
             if (!hasMore) break;
         }
         return output.ToString();
+    }
+
+    private static void RewriteWidthLine(StringBuilder output, ReadOnlySpan<char> raw, bool twoCharBpmOnly, bool twoCharStopOnly)
+    {
+        var line = raw.Trim();
+        if (TryParseThreeCharWavHeader(line, out var key, out int wavRestAt))
+        {
+            output.Append("#WAV");
+            output.Append(key[0] == '0' ? key.Slice(1) : key);
+            output.Append(line.Slice(wavRestAt)).Append('\n');
+        }
+        else if (TryParseExtendedBpm3(line, out var bpmKey, out int headerRestAt))
+        {
+            output.Append("#BPM");
+            output.Append(bpmKey[0] == '0' ? bpmKey.Slice(1) : bpmKey);
+            output.Append(line.Slice(headerRestAt)).Append('\n');
+        }
+        else if (StopKeyLength(line) == 3)
+        {
+            output.Append("#STOP").Append(line[5] == '0' ? line.Slice(6, 2) : line.Slice(5, 3)).Append(line.Slice(8)).Append('\n');
+        }
+        else if (!TryParseDataSpan(line, out int ch, out var data, out _) || ch == 2 || data.Length < 3 || data.Length % 3 != 0
+            || (ch is 3 or 8 or 9 && BpmTokenWidth(ch == 3, data.Length, ch == 9 ? twoCharStopOnly : twoCharBpmOnly) == 2))
+        {
+            output.Append(raw).Append('\n');
+        }
+        else
+        {
+            output.Append(line.Slice(0, 7));
+            for (int i = 0; i + 3 <= data.Length; i += 3)
+            {
+                // sxtg2 drops the leading '0'; a value without one matches no note type there, so skip it here too.
+                if (data[i] == '0')
+                    output.Append(data[i + 1]).Append(data[i + 2]);
+                else
+                    output.Append("00");
+            }
+            output.Append('\n');
+        }
     }
 
     private static bool TryParseThreeCharWavHeader(ReadOnlySpan<char> line, out ReadOnlySpan<char> key, out int restAt)
@@ -320,8 +325,21 @@ public static class SxtgBmsConverter
         var groups = new SortedDictionary<(int measure, int channel), List<(int index, int length)>>();
         // 롱노트(02/03) 및 OPEN(04/05)은 채널별 시간순으로 짝지어야 고립된 끝·중복 시작·미닫힘 시작으로 토글 패리티가 뒤집히지 않는다.
         var longEvents = new Dictionary<int, List<(int Measure, double Frac, int Seq, int Index, int Length, bool IsEnd)>>();
-        int seq = 0;
 
+        CollectConvertedEvents(content, output, groups, longEvents, ref convertedNotes);
+        PairLongEvents(longEvents, groups, orphans, ref convertedNotes);
+        WriteGroupedMeasures(output, groups);
+        return output.ToString();
+    }
+
+    private static void CollectConvertedEvents(
+        string content,
+        StringBuilder output,
+        SortedDictionary<(int measure, int channel), List<(int index, int length)>> groups,
+        Dictionary<int, List<(int Measure, double Frac, int Seq, int Index, int Length, bool IsEnd)>> longEvents,
+        ref int convertedNotes)
+    {
+        int seq = 0;
         int pos = 0;
         while (true)
         {
@@ -357,7 +375,14 @@ public static class SxtgBmsConverter
             }
             if (!hasMore) break;
         }
+    }
 
+    private static void PairLongEvents(
+        Dictionary<int, List<(int Measure, double Frac, int Seq, int Index, int Length, bool IsEnd)>> longEvents,
+        SortedDictionary<(int measure, int channel), List<(int index, int length)>> groups,
+        List<string> orphans,
+        ref int convertedNotes)
+    {
         foreach (var (targetCh, evList) in longEvents)
         {
             evList.Sort(static (a, b) =>
@@ -394,7 +419,12 @@ public static class SxtgBmsConverter
             }
             if (open) orphans.Add(Orphan(startEv.Measure, targetCh, "시작"));
         }
+    }
 
+    private static void WriteGroupedMeasures(
+        StringBuilder output,
+        SortedDictionary<(int measure, int channel), List<(int index, int length)>> groups)
+    {
         char[]? slotBuf = null;
         foreach (var ((measure, channel), markers) in groups)
         {
@@ -425,8 +455,6 @@ public static class SxtgBmsConverter
                 .Append((char)('0' + channel / 10 % 10)).Append((char)('0' + channel % 10))
                 .Append(':').Append(slotBuf, 0, slotLen).Append('\n');
         }
-
-        return output.ToString();
     }
 
     /// <summary>

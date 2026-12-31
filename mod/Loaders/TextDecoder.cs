@@ -137,31 +137,8 @@ public static class TextDecoder
             return "";
         }
         fallbackCodePages ??= Array.Empty<int>();
-        if (bytes.Length >= 4 && bytes[0] == 0xFF && bytes[1] == 0xFE && bytes[2] == 0x00 && bytes[3] == 0x00)
-        {
-            encodingName = "utf-32";
-            return Encoding.UTF32.GetString(bytes, 4, bytes.Length - 4);
-        }
-        if (bytes.Length >= 4 && bytes[0] == 0x00 && bytes[1] == 0x00 && bytes[2] == 0xFE && bytes[3] == 0xFF)
-        {
-            encodingName = "utf-32be";
-            return Utf32Be.GetString(bytes, 4, bytes.Length - 4);
-        }
-        if (bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF)
-        {
-            encodingName = "utf-8";
-            return Encoding.UTF8.GetString(bytes, 3, bytes.Length - 3);
-        }
-        if (bytes.Length >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE)
-        {
-            encodingName = "utf-16le";
-            return Encoding.Unicode.GetString(bytes, 2, bytes.Length - 2);
-        }
-        if (bytes.Length >= 2 && bytes[0] == 0xFE && bytes[1] == 0xFF)
-        {
-            encodingName = "utf-16be";
-            return Encoding.BigEndianUnicode.GetString(bytes, 2, bytes.Length - 2);
-        }
+        if (TryDecodeBom(bytes, out string bomText, out encodingName))
+            return bomText;
 
         try
         {
@@ -226,6 +203,43 @@ public static class TextDecoder
 
         encodingName = "utf-8 (lossy)";
         return Encoding.UTF8.GetString(bytes);
+    }
+
+    private static bool TryDecodeBom(byte[] bytes, out string text, out string encodingName)
+    {
+        if (bytes.Length >= 4 && bytes[0] == 0xFF && bytes[1] == 0xFE && bytes[2] == 0x00 && bytes[3] == 0x00)
+        {
+            encodingName = "utf-32";
+            text = Encoding.UTF32.GetString(bytes, 4, bytes.Length - 4);
+            return true;
+        }
+        if (bytes.Length >= 4 && bytes[0] == 0x00 && bytes[1] == 0x00 && bytes[2] == 0xFE && bytes[3] == 0xFF)
+        {
+            encodingName = "utf-32be";
+            text = Utf32Be.GetString(bytes, 4, bytes.Length - 4);
+            return true;
+        }
+        if (bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF)
+        {
+            encodingName = "utf-8";
+            text = Encoding.UTF8.GetString(bytes, 3, bytes.Length - 3);
+            return true;
+        }
+        if (bytes.Length >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE)
+        {
+            encodingName = "utf-16le";
+            text = Encoding.Unicode.GetString(bytes, 2, bytes.Length - 2);
+            return true;
+        }
+        if (bytes.Length >= 2 && bytes[0] == 0xFE && bytes[1] == 0xFF)
+        {
+            encodingName = "utf-16be";
+            text = Encoding.BigEndianUnicode.GetString(bytes, 2, bytes.Length - 2);
+            return true;
+        }
+        text = "";
+        encodingName = "";
+        return false;
     }
 
     /// <summary>
