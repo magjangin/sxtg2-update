@@ -2,7 +2,7 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
-## [Unreleased]
+## [2.18.11] - 2026-12-31
 
 ### 리팩토링
 - **파서·변환기·정규화기·디코더 긴 메서드 분리 (`Loaders/`):** `SxtgBmsConverter.Convert`/`NormalizeValueWidth`, `GameBmsNormalizer.Normalize`/`Rebuild`, `BmsParser.BuildTimeMapper`, `TextDecoder.Decode`를 역할별 도우미 메서드로 나눴습니다.
