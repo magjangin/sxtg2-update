@@ -302,7 +302,9 @@ public static class UpdateGuard
                 gaSizeStr = ga.Length.ToString(System.Globalization.CultureInfo.InvariantCulture);
                 gaStamp = BuildFingerprint.PeTimestamp(ReadHead(ga.FullName, 0x1000));
             }
-            gaInfo = ga.Exists ? $"GameAssembly {ga.Length:N0}바이트, PE {gaStamp}, {ga.LastWriteTime:yyyy-MM-dd HH:mm}" : "GameAssembly 없음";
+            gaInfo = ga.Exists
+                ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"GameAssembly {ga.Length:N0}바이트, PE {gaStamp}, {ga.LastWriteTime:yyyy-MM-dd HH:mm}")
+                : "GameAssembly 없음";
             string? binaryMatch = ga.Exists ? FindMatchingBinaryBuild(ga.Length, gaStamp) : null;
 
             // 매니페스트는 Steam이 게임 실행 때 고쳐 쓰므로 공유 읽기·재시도(SteamManifest.ReadText). 그래도 못 읽으면

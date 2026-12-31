@@ -165,10 +165,12 @@ public static class HwaScan
         long stamp = HwaStamp.FoldFiles(infos);
 
         // 지문은 위에서 모든 파일로 계산했다(HwaStamp.Compute와 같아야 함). 고르는 목록에서만 부속 파일을 뺀다.
-        var usable = new List<string>(infos.Length);
-        foreach (var f in infos)
-            if (!IsAppleDouble(f.Name)) usable.Add(f.FullName);
-        string[] files = usable.ToArray();
+        int usableCount = 0;
+        for (int i = 0; i < infos.Length; i++)
+            if (!IsAppleDouble(infos[i].Name)) usableCount++;
+        string[] files = new string[usableCount];
+        for (int i = 0, w = 0; i < infos.Length; i++)
+            if (!IsAppleDouble(infos[i].Name)) files[w++] = infos[i].FullName;
         string? bmsFile = FindFirstByExtension(files, BmsExtensions);
         if (string.IsNullOrEmpty(bmsFile))
         {
