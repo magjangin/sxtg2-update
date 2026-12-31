@@ -309,4 +309,18 @@ public class ModConfigParserTests
         Assert.False(ModConfigParser.TryParseRgba("NaN, 0, 0", out _));
         Assert.False(ModConfigParser.TryParseRgba("1, Infinity, 0, 1", out _));
     }
+
+    [Fact]
+    public void SplitLines_NormalizesLoneCrCrlfAndLf()
+    {
+        Assert.Empty(ModConfigParser.SplitLines(null));
+        Assert.Empty(ModConfigParser.SplitLines(""));
+        Assert.Equal(new[] { "a=1", "b=2", "c=3" }, ModConfigParser.SplitLines("a=1\rb=2\r\nc=3"));
+        Assert.Equal(new[] { "a=1", "b=2" }, ModConfigParser.SplitLines("a=1\nb=2"));
+
+        var keys = ModConfigParser.ExtractKnownKeys("ConfigVersion=6\rAutoPlay=0\r\nHidden=0");
+        Assert.Contains("ConfigVersion", keys);
+        Assert.Contains("AutoPlay", keys);
+        Assert.Contains("Hidden", keys);
+    }
 }

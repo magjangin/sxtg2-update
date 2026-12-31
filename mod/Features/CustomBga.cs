@@ -27,13 +27,14 @@ public static class CustomBga
 
     private static void StartPlayer(VideoPlayer player)
     {
+        if (player == null || player.Pointer == IntPtr.Zero) return;
         _startedPlayer = player.Pointer;
         player.Play();
     }
 
     /// <summary>재생을 시켰고 준비도 끝났는데 멈춰 있다 = 되풀이하지 않는 영상이 스스로 끝났다(재생 버퍼 대기 중에는 isPlaying이 참으로 남는다).</summary>
     private static bool HasEnded(VideoPlayer player)
-        => _startedPlayer != IntPtr.Zero && _startedPlayer == player.Pointer
+        => player != null && _startedPlayer != IntPtr.Zero && _startedPlayer == player.Pointer
             && player.isPrepared && !player.isLooping && !player.isPlaying;
     private static bool IsCustomBga(BackgroundUIProcessor p)
     {
@@ -190,6 +191,7 @@ public static class CustomBga
                     return false;
                 }
                 var player = __instance.bgaPlayer;
+                if (player == null || player.Pointer == IntPtr.Zero) return true;
                 _finishedPlayer = HasEnded(player) ? player.Pointer : IntPtr.Zero;
                 _startedPlayer = IntPtr.Zero;
                 player.Pause();

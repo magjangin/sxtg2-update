@@ -118,6 +118,12 @@ public static class BuildFingerprint
         return lines;
     }
 
+    private const uint PeSignature = 0x00004550; // "PE\0\0"
+    private const uint MetadataSanity = 0xFAB11BAF;
+    private const int DefaultMetadataHeaderLength = 0x100;
+    private const ulong FnvOffsetBasis64 = 14695981039346656037UL;
+    private const ulong FnvPrime64 = 1099511628211UL;
+
     /// <summary>PE 파일 앞부분(최소 0x200바이트 권장)에서 COFF 헤더의 TimeDateStamp를 8자리 16진수로. 못 읽으면 "?".
     /// MSVC 재현 빌드(/Brepro)면 시각 대신 내용 해시가 들어가지만, 어느 쪽이든 내용이 바뀌면 값이 바뀐다.</summary>
     public static string PeTimestamp(ReadOnlySpan<byte> head)
@@ -125,7 +131,7 @@ public static class BuildFingerprint
         if (head.Length < 0x40 || head[0] != (byte)'M' || head[1] != (byte)'Z') return "?";
         int pe = BinaryPrimitives.ReadInt32LittleEndian(head.Slice(0x3C, 4));
         if (pe < 0x40 || pe > head.Length - 12) return "?";
-        if (BinaryPrimitives.ReadUInt32LittleEndian(head.Slice(pe, 4)) != 0x00004550) return "?"; // "PE\0\0"
+        if (BinaryPrimitives.ReadUInt32LittleEndian(head.Slice(pe, 4)) != PeSignature) return "?";
         return BinaryPrimitives.ReadUInt32LittleEndian(head.Slice(pe + 8, 4)).ToString("X8", CultureInfo.InvariantCulture);
     }
 
@@ -138,17 +144,17 @@ public static class BuildFingerprint
     {
         version = "?";
         headerHash = "?";
-        if (head.Length < 12 || BinaryPrimitives.ReadUInt32LittleEndian(head.Slice(0, 4)) != 0xFAB11BAF) return;
+        if (head.Length < 12 || BinaryPrimitives.ReadUInt32LittleEndian(head.Slice(0, 4)) != MetadataSanity) return;
         version = BinaryPrimitives.ReadInt32LittleEndian(head.Slice(4, 4)).ToString(CultureInfo.InvariantCulture);
         int len = BinaryPrimitives.ReadInt32LittleEndian(head.Slice(8, 4));
-        if (len < 12 || len > head.Length) len = Math.Min(head.Length, 0x100);
+        if (len < 12 || len > head.Length) len = Math.Min(head.Length, DefaultMetadataHeaderLength);
         headerHash = Fnv1a64(head.Slice(0, len)).ToString("X16", CultureInfo.InvariantCulture);
     }
 
     private static ulong Fnv1a64(ReadOnlySpan<byte> data)
     {
-        ulong h = 14695981039346656037UL;
-        foreach (byte b in data) { h ^= b; h *= 1099511628211UL; }
+        ulong h = FnvOffsetBasis64;
+        foreach (byte b in data) { h ^= b; h *= FnvPrime64; }
         return h;
     }
 }

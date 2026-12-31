@@ -41,94 +41,109 @@ public static class GameBmsNormalizer
         fixes = null;
         if (string.IsNullOrEmpty(content)) return content ?? "";
 
-        var notes = new List<Item>();
-        var bpms = new List<BpmItem>();
-        var bpmLines = new List<(int Measure, int Channel, string Data)>();
-        var stopDefinitions = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
-        var stopLines = new List<(int Measure, string Data)>();
-        var definitions = new Dictionary<string, float>(StringComparer.OrdinalIgnoreCase);
-        var exactDefinitions = new HashSet<string>(StringComparer.Ordinal);
-        var seenBpmKeys = new HashSet<string>(StringComparer.Ordinal);
-        var scales = new Dictionary<int, double>();
-        var unknown = new SortedSet<int>();
-        var seenLines = new HashSet<(int, int)>();
-        var lastLongMeasure = new Dictionary<int, int>();
-        float baseBpm = 0f;
-        bool bpmHeaderOk = false, sawBpmLine = false;
-        bool scaled = false, duplicated = false, longOutOfOrder = false, misread = false;
-
+        var state = new ScanState();
         foreach (var raw in Lines(content))
-        {
-            var line = raw.AsSpan().Trim();
-            if (line.Length < 3 || line[0] != '#') continue;
+            ScanLine(raw, state);
 
-            if (line.StartsWith("#BPM", StringComparison.OrdinalIgnoreCase))
-            {
-                ReadBpmHeader(raw, line, definitions, exactDefinitions, seenBpmKeys, ref baseBpm, ref bpmHeaderOk, ref sawBpmLine);
-                continue;
-            }
-            if (SxtgBmsConverter.TryParseStopDefinition(line, out string stopKey, out double stopUnits))
-            {
-                stopDefinitions[stopKey] = stopUnits;
-                continue;
-            }
-            if (!TryParseData(line, out int measure, out int channel, out var data))
-            {
-                misread |= IsDataShape(raw) && char.IsDigit(raw[4]) && char.IsDigit(raw[5]); // 전각 숫자: 게임은 데이터 줄로 보고 예외
-                continue;
-            }
-            misread |= !GameSeesSameData(raw, data);
-
-            if (channel == 2)
-            {
-                if (double.TryParse(data, NumberStyles.Float, CultureInfo.InvariantCulture, out double scale)
-                    && double.IsFinite(scale) && scale > 0.0 && scale <= 1000.0)
-                {
-                    scales[measure] = scale;
-                    scaled |= scale != 1.0;
-                }
-                if (data.Length >= 2) unknown.Add(2); // 한 글자("1")면 게임이 읽을 값이 없어 그대로 둬도 된다
-                continue;
-            }
-            if (channel is 3 or 8)
-            {
-                bpmLines.Add((measure, channel, data.ToString()));
-                continue;
-            }
-
-            if (channel == 9)
-            {
-                stopLines.Add((measure, data.ToString()));
-                continue;
-            }
-
-            bool known = IsLaneChannel(channel);
-            bool first = seenLines.Add((measure, channel));
-            if (known && channel >= 50)
-            {
-                if (lastLongMeasure.TryGetValue(channel, out int last) && measure < last) longOutOfOrder = true;
-                lastLongMeasure[channel] = measure;
-            }
-            int count = data.Length / 2;
-            for (int i = 0; i < count; i++)
-            {
-                if (!IsMarker(data.Slice(i * 2, 2))) continue;
-                if (!known) { unknown.Add(channel); break; }
-                notes.Add(new Item(measure, (double)i / count, channel));
-                if (!first) duplicated = true;
-            }
-        }
-
-        bool bpmBroken = ReadBpmEvents(bpmLines, definitions, exactDefinitions, bpms);
-        var stops = ReadStops(stopLines, stopDefinitions, scaled ? scales : null, out bool undefinedStop);
-        if (undefinedStop) unknown.Add(9);
-        bool headerBroken = !bpmHeaderOk || baseBpm <= 0f;
-        if (unknown.Count == 0 && stops.Count == 0 && !scaled && !duplicated && !longOutOfOrder && !misread && !bpmBroken && !headerBroken)
+        var bpms = new List<BpmItem>();
+        bool bpmBroken = ReadBpmEvents(state.BpmLines, state.Definitions, state.ExactDefinitions, bpms);
+        var stops = ReadStops(state.StopLines, state.StopDefinitions, state.Scaled ? state.Scales : null, out bool undefinedStop);
+        if (undefinedStop) state.Unknown.Add(9);
+        bool headerBroken = !state.BpmHeaderOk || state.BaseBpm <= 0f;
+        if (state.Unknown.Count == 0 && stops.Count == 0 && !state.Scaled && !state.Duplicated
+            && !state.LongOutOfOrder && !state.Misread && !bpmBroken && !headerBroken)
             return content;
 
-        string result = Rebuild(content, baseBpm > 0f ? baseBpm : DefaultBpm, notes, bpms, scaled ? scales : null, stops, out int dropped);
-        fixes = FormatFixes(headerBroken, baseBpm, scaled, scales.Count, stops.Count, unknown, duplicated, longOutOfOrder, misread, bpmBroken, dropped);
+        string result = Rebuild(content, state.BaseBpm > 0f ? state.BaseBpm : DefaultBpm,
+            state.Notes, bpms, state.Scaled ? state.Scales : null, stops, out int dropped);
+        fixes = FormatFixes(headerBroken, state.BaseBpm, state.Scaled, state.Scales.Count, stops.Count,
+            state.Unknown, state.Duplicated, state.LongOutOfOrder, state.Misread, bpmBroken, dropped);
         return result;
+    }
+
+    private sealed class ScanState
+    {
+        public readonly List<Item> Notes = new();
+        public readonly List<(int Measure, int Channel, string Data)> BpmLines = new();
+        public readonly Dictionary<string, double> StopDefinitions = new(StringComparer.OrdinalIgnoreCase);
+        public readonly List<(int Measure, string Data)> StopLines = new();
+        public readonly Dictionary<string, float> Definitions = new(StringComparer.OrdinalIgnoreCase);
+        public readonly HashSet<string> ExactDefinitions = new(StringComparer.Ordinal);
+        public readonly HashSet<string> SeenBpmKeys = new(StringComparer.Ordinal);
+        public readonly Dictionary<int, double> Scales = new();
+        public readonly SortedSet<int> Unknown = new();
+        public readonly HashSet<(int, int)> SeenLines = new();
+        public readonly Dictionary<int, int> LastLongMeasure = new();
+        public float BaseBpm;
+        public bool BpmHeaderOk, SawBpmLine;
+        public bool Scaled, Duplicated, LongOutOfOrder, Misread;
+    }
+
+    private static void ScanLine(string raw, ScanState state)
+    {
+        var line = raw.AsSpan().Trim();
+        if (line.Length < 3 || line[0] != '#') return;
+
+        if (line.StartsWith("#BPM", StringComparison.OrdinalIgnoreCase))
+        {
+            ReadBpmHeader(raw, line, state.Definitions, state.ExactDefinitions, state.SeenBpmKeys,
+                ref state.BaseBpm, ref state.BpmHeaderOk, ref state.SawBpmLine);
+            return;
+        }
+        if (SxtgBmsConverter.TryParseStopDefinition(line, out string stopKey, out double stopUnits))
+        {
+            state.StopDefinitions[stopKey] = stopUnits;
+            return;
+        }
+        if (!TryParseData(line, out int measure, out int channel, out var data))
+        {
+            state.Misread |= IsDataShape(raw) && char.IsDigit(raw[4]) && char.IsDigit(raw[5]); // 전각 숫자: 게임은 데이터 줄로 보고 예외
+            return;
+        }
+        state.Misread |= !GameSeesSameData(raw, data);
+
+        if (channel == 2)
+        {
+            if (double.TryParse(data, NumberStyles.Float, CultureInfo.InvariantCulture, out double scale)
+                && double.IsFinite(scale) && scale > 0.0 && scale <= 1000.0)
+            {
+                state.Scales[measure] = scale;
+                state.Scaled |= scale != 1.0;
+            }
+            if (data.Length >= 2) state.Unknown.Add(2); // 한 글자("1")면 게임이 읽을 값이 없어 그대로 둬도 된다
+            return;
+        }
+        if (channel is 3 or 8)
+        {
+            state.BpmLines.Add((measure, channel, data.ToString()));
+            return;
+        }
+        if (channel == 9)
+        {
+            state.StopLines.Add((measure, data.ToString()));
+            return;
+        }
+
+        ScanNoteChannelData(measure, channel, data, state);
+    }
+
+    private static void ScanNoteChannelData(int measure, int channel, ReadOnlySpan<char> data, ScanState state)
+    {
+        bool known = IsLaneChannel(channel);
+        bool first = state.SeenLines.Add((measure, channel));
+        if (known && channel >= 50)
+        {
+            if (state.LastLongMeasure.TryGetValue(channel, out int last) && measure < last) state.LongOutOfOrder = true;
+            state.LastLongMeasure[channel] = measure;
+        }
+        int count = data.Length / 2;
+        for (int i = 0; i < count; i++)
+        {
+            if (!IsMarker(data.Slice(i * 2, 2))) continue;
+            if (!known) { state.Unknown.Add(channel); break; }
+            state.Notes.Add(new Item(measure, (double)i / count, channel));
+            if (!first) state.Duplicated = true;
+        }
     }
 
     private static string FormatFixes(

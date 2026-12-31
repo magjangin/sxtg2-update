@@ -294,4 +294,13 @@ public class OfflineSaveStoreTests : IDisposable
         Assert.NotNull(read);
         Assert.Empty(read!);
     }
+
+    [Fact]
+    public void SanitizeName_FastPathPreservesValidAndReplacesInvalid()
+    {
+        Assert.Equal("PlayRecordModule", OfflineSaveStore.SanitizeName("PlayRecordModule"));
+        Assert.Equal("dir_sub_file_name.dat", OfflineSaveStore.SanitizeName("dir/sub/file:name.dat"));
+        Assert.Equal("_CON.txt", OfflineSaveStore.SanitizeName("CON.txt"));
+        OfflineSaveStore.PruneBackups(Path.Combine(_root, "missing-backup-dir"), 7);
+    }
 }

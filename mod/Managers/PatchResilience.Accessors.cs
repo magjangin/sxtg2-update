@@ -136,8 +136,15 @@ public static partial class PatchResilience
         if (type == null || candidateNames == null || candidateNames.Length == 0) return null;
         foreach (string name in candidateNames)
         {
-            var setter = AccessTools.PropertySetter(type, name);
-            if (setter != null) return setter;
+            try
+            {
+                var setter = AccessTools.PropertySetter(type, name);
+                if (setter != null) return setter;
+            }
+            catch (AmbiguousMatchException)
+            {
+                LogResolveWarning($"'{type.Name}.{name}': 같은 이름의 속성이 여럿이라 setter를 고르지 않음(게임 업데이트 확인 필요)");
+            }
         }
         return null;
     }
@@ -225,8 +232,17 @@ public static partial class PatchResilience
         {
             foreach (string name in preferredNames)
             {
-                var p = t.GetProperty(name, InstanceDeclared)
-                    ?? t.GetProperty($"_{name}_k__BackingField", InstanceDeclared);
+                PropertyInfo? p;
+                try
+                {
+                    p = t.GetProperty(name, InstanceDeclared)
+                        ?? t.GetProperty($"_{name}_k__BackingField", InstanceDeclared);
+                }
+                catch (AmbiguousMatchException)
+                {
+                    LogResolveWarning($"'{targetType.Name}.{name}': 같은 이름의 속성이 여럿이라 형식 기반 탐색으로 건너뜀");
+                    continue;
+                }
                 if (p != null && Matches(p))
                     return p;
             }

@@ -111,7 +111,7 @@ public static class SteamManifest
     /// (v2.8.4). 전에는 <see cref="File.ReadAllText(string)"/>(쓰기 공유 안 함)이 실패하면 빌드 확인 전체가 끝나 검증된 빌드도
     /// "검증되지 않은 빌드 ?"로 찍혔다. 끝내 못 읽으면 마지막 <see cref="IOException"/>을 그대로 던진다(호출자가 바이너리로 판별).
     /// </summary>
-    public static string? ReadText(string? path, int attempts = 3, int retryDelayMs = 50)
+    public static string? ReadText(string? path, int attempts = AtomicFile.DefaultReadAttempts, int retryDelayMs = AtomicFile.DefaultReadRetryDelayMs)
         => AtomicFile.ReadAllTextShared(path, attempts, retryDelayMs); // v2.10.4: 모드 캐시 파일 읽기와 같은 구현을 공유
 
     /// <summary>설치된 빌드 ID(숫자만). 없거나 숫자가 아니면 null.</summary>

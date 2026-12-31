@@ -158,6 +158,16 @@ public static class TextDecoder
             int picked = PickInfoCodePage(bytes, ansi);
             if (picked != 0 && TryDecodeStrict(picked, bytes, out string? pickedText, out encodingName)) return pickedText!;
         }
+        if (TryDecodeFallbackCodePages(bytes, fallbackCodePages, ansi, out string fallbackText, out encodingName))
+            return fallbackText;
+
+        encodingName = "utf-8 (lossy)";
+        return Encoding.UTF8.GetString(bytes);
+    }
+
+    private static bool TryDecodeFallbackCodePages(
+        byte[] bytes, int[] fallbackCodePages, int ansi, out string decodedText, out string encodingName)
+    {
         bool ansiTried = false;
         string? heldText = null;
         string heldName = "";
@@ -178,25 +188,28 @@ public static class TextDecoder
                 heldName = webName;
                 continue;
             }
-            if (heldText != null)
-            {
-                bool acceptOverride = IsMostlyHangul(text!) ||
-                    (codePage is 936 or 950 && HasHalfWidthKana(heldText) && !HasHalfWidthKana(text!) && IsMostlyCjk(text!));
-                if (!acceptOverride) continue;
-            }
+            if (heldText != null && !ShouldOverrideHeldDecode(codePage, heldText, text!))
+                continue;
             encodingName = webName;
-            return text!;
+            decodedText = text!;
+            return true;
         }
 
         if (heldText != null)
         {
             encodingName = heldName;
-            return heldText;
+            decodedText = heldText;
+            return true;
         }
 
-        encodingName = "utf-8 (lossy)";
-        return Encoding.UTF8.GetString(bytes);
+        decodedText = "";
+        encodingName = "";
+        return false;
     }
+
+    private static bool ShouldOverrideHeldDecode(int codePage, string heldText, string candidate)
+        => IsMostlyHangul(candidate) ||
+            (codePage is 936 or 950 && HasHalfWidthKana(heldText) && !HasHalfWidthKana(candidate) && IsMostlyCjk(candidate));
 
     private static bool TryDecodeBom(byte[] bytes, out string text, out string encodingName)
     {

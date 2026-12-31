@@ -59,10 +59,13 @@ internal static class OfflineSaveStore
         }
 
         string flat = Loaders.TextNormalizer.Compose(string.Join("_", segments));
-        var chars = flat.ToCharArray();
-        for (int i = 0; i < chars.Length; i++)
-            if (Array.IndexOf(InvalidNameChars, chars[i]) >= 0) chars[i] = '_';
-        flat = new string(chars);
+        if (flat.IndexOfAny(InvalidNameChars) >= 0)
+        {
+            var chars = flat.ToCharArray();
+            for (int i = 0; i < chars.Length; i++)
+                if (Array.IndexOf(InvalidNameChars, chars[i]) >= 0) chars[i] = '_';
+            flat = new string(chars);
+        }
 
         // Windows는 끝의 점·공백을 지워 "a."와 "a"가 같은 파일이 된다: 별칭이 생기지 않게 바꾼다.
         int end = flat.Length;
@@ -162,7 +165,10 @@ internal static class OfflineSaveStore
     {
         if (!Directory.Exists(backupRoot)) return;
         var days = new List<string>();
-        foreach (string dir in Directory.GetDirectories(backupRoot))
+        string[] dirs;
+        try { dirs = Directory.GetDirectories(backupRoot); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return; }
+        foreach (string dir in dirs)
         {
             string name = Path.GetFileName(dir);
             if (DateTime.TryParseExact(name, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _)) days.Add(dir);

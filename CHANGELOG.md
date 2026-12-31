@@ -2,6 +2,21 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.18.13] - 2026-12-31
+
+### 리팩토링
+- **로더·매니저 긴 메서드 헬퍼 분리 (`HwaScan`·`GameBmsNormalizer`·`TextDecoder`·`UpdateGuard`·`PatchResilience`·`LambdaTranslator`):** `CollectAlbumSlots`/`AddAlbumEntry`, `ScanState`/`ScanLine`/`ScanNoteChannelData`, `TryDecodeFallbackCodePages`/`ShouldOverrideHeldDecode`, `LogSteamManifestWarnings`/`VerifyManifestAgainstBinary`, `TryCollectCustomTargetMethods`/`ReadHarmonyPatchAttribute`, `ResolveCurrentBuildFingerprint`/`LoadCacheOrReset` 헬퍼를 분리했습니다.
+- **중복 로직·매직 상수 통합 (`ModConfigParser`·`ModConfig`·`BuildFingerprint`·`AtomicFile`·`SteamManifest`):** `SplitLines` 헬퍼로 4개 중복 줄 분리 호출을 통합하고, `BuildFingerprint`의 PE/메타데이터/FNV-1a 상수와 `AtomicFile` 공유 읽기 기본값(`DefaultReadAttempts`, `DefaultReadRetryDelayMs`, `WriteBufferSize`)을 명명된 상수로 통합했습니다.
+
+### 수정 · 개선
+- **안정성·생존 가드·정리 경로 보강 (`CustomBga`·`Overlay`·`MediaOverrideManager`):** `StartPlayer`/`HasEnded`/`PauseBGA`에 `player.Pointer != IntPtr.Zero` 생존 가드를 추가하고, `Overlay.MakeSprite`에 텍스처 크기·생성 null 가드를 추가했으며, 원시 텍스처 업로드 실패 시 정리 `Destroy`를 예외 격리했습니다.
+- **업데이트 내성·진단 강화 (`PatchResilience.Accessors`·`PatchSignatureCheck`):** `ResolvePropertySetter` 및 `FindPropertyCore`의 속성 탐색에서 `AmbiguousMatchException`을 격리·경고하고, `CompareResult`의 포인터 불일치 진단 메시지를 `Compare`와 일관되게 통일했습니다.
+- **성능·할당 최적화 (`HwaScan`·`UpdateGuard`·`OfflineSaveStore`):** `HwaScan.ReadFolderSlot`의 중간 `List<string>` 할당을 제거하고, `OfflineSaveStore.SanitizeName`에서 유효한 이름은 `ToCharArray` 없이 통과시키며, `UpdateGuard`의 `GameAssembly` 크기/시각 로그에 `CultureInfo.InvariantCulture`를 명시했습니다.
+- **인코딩·I/O 경계 보강 (`ModConfigParser`·`OfflineSaveStore`):** `ModConfigParser.SplitLines`에 단독 CR 정규화를 적용하고, `OfflineSaveStore.PruneBackups`의 디렉터리 열거에 `IOException`/`UnauthorizedAccessException` 가드를 추가했습니다.
+
+### 테스트
+- `ModConfigParser.SplitLines`(단독 CR·CRLF·LF), `PatchSignatureCheck` `__result` 포인터 불일치 진단, `OfflineSaveStore.SanitizeName` 고속 경로 및 없는 백업 폴더 `PruneBackups` 단위 테스트 3건을 추가했습니다(총 781건).
+
 ## [2.18.12] - 2026-12-31
 
 ### 리팩토링
