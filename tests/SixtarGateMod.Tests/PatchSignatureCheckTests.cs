@@ -436,4 +436,18 @@ public class PatchSignatureCheckTests
         Assert.NotNull(outOfRange);
         Assert.Contains("__5", outOfRange);
     }
+
+    private static class PointerResultMismatchPatch
+    {
+        public static void Postfix(IntPtr __result) { }
+    }
+
+    [Fact]
+    public void CompareResult_ReportsPointerMismatchExplicitly()
+    {
+        var rawPtr = new System.Reflection.Emit.DynamicMethod("GetRawPtr", typeof(int).MakePointerType(), Type.EmptyTypes, typeof(PatchSignatureCheckTests).Module);
+        string? err = PatchSignatureCheck.Check(typeof(PointerResultMismatchPatch), new MethodBase[] { rawPtr }, new List<string>());
+        Assert.NotNull(err);
+        Assert.Contains("포인터 형식", err);
+    }
 }
