@@ -17,8 +17,10 @@ internal static class AtomicFile
 {
     private static readonly UTF8Encoding Utf8NoBom = new(false);
 
-    /// <summary>교체 시도 횟수(첫 시도 포함). 대기는 25·50·75ms로 최악 150ms.</summary>
+    /// <summary>교체·삭제 시도 횟수(첫 시도 포함). 대기는 25·50·75ms로 최악 150ms.</summary>
     internal const int MoveAttempts = 4;
+    /// <summary>재시도 간격 배수(ms). n번째 재시도 전 <c>RetryStepMs * n</c> 대기.</summary>
+    internal const int RetryStepMs = 25;
 
     public static void WriteAllText(string path, string content, bool durable = false)
     {
@@ -112,7 +114,7 @@ internal static class AtomicFile
             }
             catch (Exception ex) when (attempt < MoveAttempts && IsTransient(ex))
             {
-                Thread.Sleep(25 * attempt);
+                Thread.Sleep(RetryStepMs * attempt);
             }
         }
     }
@@ -128,7 +130,7 @@ internal static class AtomicFile
             }
             catch (Exception ex) when (attempt < MoveAttempts && IsTransient(ex))
             {
-                Thread.Sleep(25 * attempt);
+                Thread.Sleep(RetryStepMs * attempt);
             }
         }
     }

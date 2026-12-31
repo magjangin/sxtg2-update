@@ -20,12 +20,17 @@ public static class ModConfig
     public static string ConfigPath { get; private set; } = "";
     private static DateTime _lastWrite = DateTime.MinValue;
 
+    internal const double DefaultMaxScore = 1000000d;
+    private static readonly Color DefaultKeyViewerPressedColor = new() { r = 0.15f, g = 0.75f, b = 0.85f, a = 0.85f };
+    private static readonly Color DefaultKeyViewerNormalColor = new() { r = 0.08f, g = 0.08f, b = 0.08f, a = 0.65f };
+    private static readonly Color DefaultKeyViewerGatePressedColor = new() { r = 1f, g = 0.25f, b = 0.5f, a = 0.9f };
+
     // [플레이]
     public static bool AutoPlay { get; private set; }
     public static bool AllPerfect { get; private set; }
     public static bool BlockSave { get; private set; } = true;
-    public static double MaxScore { get; private set; } = 1000000d;
-    public static bool IsMaxScoreCustom => Math.Abs(MaxScore - 1000000d) > 0.5d;
+    public static double MaxScore { get; private set; } = DefaultMaxScore;
+    public static bool IsMaxScoreCustom => Math.Abs(MaxScore - DefaultMaxScore) > 0.5d;
     public static bool ScoreInvertCountdown { get; private set; } = true;
 
     // [판정바]
@@ -40,9 +45,9 @@ public static class ModConfig
 
     // [키뷰어]
     public static bool EnableKeyViewer { get; private set; } = true;
-    public static Color KeyViewerPressedColor { get; private set; } = new() { r = 0.15f, g = 0.75f, b = 0.85f, a = 0.85f };
-    public static Color KeyViewerNormalColor { get; private set; } = new() { r = 0.08f, g = 0.08f, b = 0.08f, a = 0.65f };
-    public static Color KeyViewerGatePressedColor { get; private set; } = new() { r = 1f, g = 0.25f, b = 0.5f, a = 0.9f };
+    public static Color KeyViewerPressedColor { get; private set; } = DefaultKeyViewerPressedColor;
+    public static Color KeyViewerNormalColor { get; private set; } = DefaultKeyViewerNormalColor;
+    public static Color KeyViewerGatePressedColor { get; private set; } = DefaultKeyViewerGatePressedColor;
     // [커스텀 노트 스킨]
     public static bool CustomNotes { get; private set; } = true;
     public static bool RandomNoteSkin { get; private set; }
@@ -168,7 +173,7 @@ public static class ModConfig
         AutoPlay = Bool(m, "AutoPlay", false);
         AllPerfect = Bool(m, "AllPerfect", false);
         BlockSave = Bool(m, "BlockSave", true);
-        double rawMax = Double(m, "MaxScore", 1000000d);
+        double rawMax = Double(m, "MaxScore", DefaultMaxScore);
         MaxScore = ScoreMath.ClampMaxScore(rawMax, out bool maxClamped);
         if (maxClamped)
             Melon<Core>.Logger.Warning($"{LOG_PREFIX} MaxScore={rawMax}는 쓸 수 없어 {MaxScore:0}로 맞춤 (1 이상 {ScoreMath.MaxScoreLimit:0} 이하)");
@@ -189,9 +194,9 @@ public static class ModConfig
         }
 
         EnableKeyViewer = Bool(m, "EnableKeyViewer", true);
-        KeyViewerPressedColor = ColorValue(m, "KeyViewerPressedColor", new Color { r = 0.15f, g = 0.75f, b = 0.85f, a = 0.85f });
-        KeyViewerNormalColor = ColorValue(m, "KeyViewerNormalColor", new Color { r = 0.08f, g = 0.08f, b = 0.08f, a = 0.65f });
-        KeyViewerGatePressedColor = ColorValue(m, "KeyViewerGatePressedColor", new Color { r = 1f, g = 0.25f, b = 0.5f, a = 0.9f });
+        KeyViewerPressedColor = ColorValue(m, "KeyViewerPressedColor", DefaultKeyViewerPressedColor);
+        KeyViewerNormalColor = ColorValue(m, "KeyViewerNormalColor", DefaultKeyViewerNormalColor);
+        KeyViewerGatePressedColor = ColorValue(m, "KeyViewerGatePressedColor", DefaultKeyViewerGatePressedColor);
         CustomNotes = Bool(m, "CustomNotes", true);
         RandomNoteSkin = Bool(m, "RandomNoteSkin", false);
 
