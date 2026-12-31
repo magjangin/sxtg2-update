@@ -166,12 +166,15 @@ public static class ModConfigParser
         return false;
     }
 
+    internal static string[] SplitLines(string? text)
+        => string.IsNullOrEmpty(text) ? Array.Empty<string>() : text.Replace("\r", "").Split('\n');
+
     /// <summary>템플릿 문자열에서 대소문자 무시 키 집합을 추출한다.</summary>
     public static HashSet<string> ExtractKnownKeys(string? template)
     {
         var keys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         if (string.IsNullOrEmpty(template)) return keys;
-        foreach (var k in ParseLines(template.Replace("\r", "").Split('\n')).Keys)
+        foreach (var k in ParseLines(SplitLines(template)).Keys)
             keys.Add(k);
         return keys;
     }
@@ -251,7 +254,7 @@ public static class ModConfigParser
         var lookup = oldValues != null
             ? new Dictionary<string, string>(oldValues, StringComparer.OrdinalIgnoreCase)
             : new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        var lines = template.Replace("\r", "").Split('\n');
+        var lines = SplitLines(template);
         for (int i = 0; i < lines.Length; i++)
         {
             string t = lines[i].Trim();

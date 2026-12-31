@@ -121,7 +121,7 @@ public static class ModConfig
     private static string[] ReadConfigLines()
     {
         string text = Loaders.TextDecoder.ReadAllText(ConfigPath, Loaders.TextDecoder.InfoFallback);
-        return text.Replace("\r", "").Split('\n');
+        return ModConfigParser.SplitLines(text);
     }
 
     private static void MigrateIfOutdated()
@@ -129,7 +129,7 @@ public static class ModConfig
         // 백업과 파싱이 같은 바이트를 쓰도록 MaxTextBytes 상한으로 한 번만 읽는다(중복 I/O·TOCTOU 제거).
         byte[] rawBytes = Loaders.TextDecoder.ReadAllBytesShared(ConfigPath, Loaders.TextDecoder.MaxTextBytes);
         string text = Loaders.TextDecoder.DecodeNormalized(rawBytes, Loaders.TextDecoder.InfoFallback);
-        var old = ModConfigParser.ParseLines(text.Replace("\r", "").Split('\n'));
+        var old = ModConfigParser.ParseLines(ModConfigParser.SplitLines(text));
         if (old.TryGetValue("ConfigVersion", out var v) && int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out int ver) && ver >= TEMPLATE_VERSION)
             return;
 

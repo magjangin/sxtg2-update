@@ -19,8 +19,14 @@ internal static class AtomicFile
 
     /// <summary>교체·삭제 시도 횟수(첫 시도 포함). 대기는 25·50·75ms로 최악 150ms.</summary>
     internal const int MoveAttempts = 4;
+    /// <summary>공유 읽기 기본 시도 횟수.</summary>
+    internal const int DefaultReadAttempts = 3;
+    /// <summary>공유 읽기 기본 재시도 대기(ms).</summary>
+    internal const int DefaultReadRetryDelayMs = 50;
     /// <summary>재시도 간격 배수(ms). n번째 재시도 전 <c>RetryStepMs * n</c> 대기.</summary>
     internal const int RetryStepMs = 25;
+    /// <summary>원자적 임시 파일 쓰기 버퍼 크기.</summary>
+    private const int WriteBufferSize = 4096;
 
     public static void WriteAllText(string path, string content, bool durable = false)
     {
@@ -47,7 +53,7 @@ internal static class AtomicFile
     /// 쓰도록 여기로 옮겼다. 전에는 람다 번역 사전·ICF 결과를 <c>File.ReadAllText</c>(쓰기 공유 없음, 재시도 없음)로 읽어,
     /// 백신·검색 색인이 방금 쓴 캐시를 잠깐 열어 두면 부팅 때 사전 전체 재번역·IL2CPP 메서드 전체 재스캔으로 넘어갔다.
     /// </summary>
-    public static string? ReadAllTextShared(string? path, int attempts = 3, int retryDelayMs = 50)
+    public static string? ReadAllTextShared(string? path, int attempts = DefaultReadAttempts, int retryDelayMs = DefaultReadRetryDelayMs)
     {
         if (string.IsNullOrEmpty(path)) return null;
         if (attempts < 1) attempts = 1;
@@ -83,7 +89,7 @@ internal static class AtomicFile
         string tmp = $"{path}.{Environment.ProcessId}.{Guid.NewGuid():N}.tmp";
         try
         {
-            using (var fs = new FileStream(tmp, FileMode.CreateNew, FileAccess.Write, FileShare.None, 4096, FileOptions.None))
+            using (var fs = new FileStream(tmp, FileMode.CreateNew, FileAccess.Write, FileShare.None, WriteBufferSize, FileOptions.None))
             {
                 fs.Write(data, 0, data.Length);
                 if (durable) fs.Flush(flushToDisk: true);
