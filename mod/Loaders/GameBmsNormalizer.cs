@@ -378,8 +378,7 @@ public static class GameBmsNormalizer
                 line[idx] = channel >= 50 && line[idx] != 0 ? 0 : value;
             }
             if (channel >= 50 && Array.TrueForAll(line, v => v == 0)) continue;
-            sb.Append('#').Append(measure.ToString("D3", CultureInfo.InvariantCulture))
-                .Append(channel.ToString("D2", CultureInfo.InvariantCulture)).Append(':');
+            SxtgBmsConverter.AppendMeasureChannelHeader(sb, measure, channel);
             foreach (int value in line) AppendBase36(sb, value);
             sb.Append('\n');
         }

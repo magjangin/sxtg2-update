@@ -88,7 +88,8 @@ public static class LambdaNames
         {
             if (!CoroutineRx.TryGetValue(core, out rx!))
                 CoroutineRx[core] = rx = new Regex(
-                    "^(?:_" + Regex.Escape(core) + "_d__|<" + Regex.Escape(core) + ">d__)(\\d+)$", RegexOptions.CultureInvariant, RegexTimeout);
+                    "^(?:_" + Regex.Escape(core) + "_d__|<" + Regex.Escape(core) + ">d__)(\\d+)$",
+                    RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
         }
         var m = rx.Match(typeName);
         return m.Success && int.TryParse(m.Groups[1].Value, NumberStyles.None, CultureInfo.InvariantCulture, out int n) ? n : null;

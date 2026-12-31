@@ -451,13 +451,16 @@ public static class SxtgBmsConverter
                 else
                     slotBuf[slot * 2 + 1] = '1';
             }
-            // "#MMMCC:" 머리를 숫자 문자로 직접 쓴다(마디×채널마다 ToString("D3")/("D2") 문자열 2개 할당 제거, 문화권 무관).
-            output.Append('#')
-                .Append((char)('0' + measure / 100 % 10)).Append((char)('0' + measure / 10 % 10)).Append((char)('0' + measure % 10))
-                .Append((char)('0' + channel / 10 % 10)).Append((char)('0' + channel % 10))
-                .Append(':').Append(slotBuf, 0, slotLen).Append('\n');
+            AppendMeasureChannelHeader(output, measure, channel).Append(slotBuf, 0, slotLen).Append('\n');
         }
     }
+
+    /// <summary><c>#MMMCC:</c> 머리를 숫자 문자로 직접 쓴다(마디×채널마다 ToString 할당 제거, 문화권 무관).</summary>
+    internal static StringBuilder AppendMeasureChannelHeader(StringBuilder output, int measure, int channel)
+        => output.Append('#')
+            .Append((char)('0' + measure / 100 % 10)).Append((char)('0' + measure / 10 % 10)).Append((char)('0' + measure % 10))
+            .Append((char)('0' + channel / 10 % 10)).Append((char)('0' + channel % 10))
+            .Append(':');
 
     /// <summary>
     /// 앞 게이트가 열려 있는데 같은 위치에 시작이 끝보다 먼저 놓였으면 끝을 앞으로 옮긴다. OPEN은 여러 채널이 한 줄로 모여, 게이트가 닫히는
