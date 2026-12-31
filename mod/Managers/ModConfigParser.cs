@@ -167,7 +167,9 @@ public static class ModConfigParser
     }
 
     internal static string[] SplitLines(string? text)
-        => string.IsNullOrEmpty(text) ? Array.Empty<string>() : text.Replace("\r", "").Split('\n');
+        => string.IsNullOrEmpty(text)
+            ? Array.Empty<string>()
+            : Loaders.TextDecoder.NormalizeLoneCarriageReturns(text).Replace("\r\n", "\n").Split('\n');
 
     /// <summary>템플릿 문자열에서 대소문자 무시 키 집합을 추출한다.</summary>
     public static HashSet<string> ExtractKnownKeys(string? template)

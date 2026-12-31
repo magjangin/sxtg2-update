@@ -165,7 +165,10 @@ internal static class OfflineSaveStore
     {
         if (!Directory.Exists(backupRoot)) return;
         var days = new List<string>();
-        foreach (string dir in Directory.GetDirectories(backupRoot))
+        string[] dirs;
+        try { dirs = Directory.GetDirectories(backupRoot); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return; }
+        foreach (string dir in dirs)
         {
             string name = Path.GetFileName(dir);
             if (DateTime.TryParseExact(name, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _)) days.Add(dir);
