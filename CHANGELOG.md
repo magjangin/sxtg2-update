@@ -2,7 +2,7 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
-## [Unreleased]
+## [2.18.12] - 2026-12-31
 
 ### 리팩토링
 - **매니저·패치 준비 단계 분리 (`UpdateGuard`·`PatchResilience`·`PatchSignatureCheck`·`LambdaTranslator`):** `BuildPatchVerdict`/`FindMatchingBinaryBuild`, `PrepareSinglePatch`/`HasSignatureMismatch`, `CheckPositionalParameter`/`CheckNamedParameter`, `TryBindCachedCoroutine` 헬퍼를 분리해 긴 메서드와 중첩 분기를 정리했습니다.
