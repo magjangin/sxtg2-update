@@ -461,4 +461,21 @@ public class GameBmsNormalizerTests
         Assert.Contains("마디 길이(채널 02) 1곳", fixes);
         Near(4.0, Assert.Single(model.Notes).Time);
     }
+
+    [Fact]
+    public void DenseEmptySlotsInBpmAndStop_NormalizeCorrectlyAndCancelZeroLengthLongPair()
+    {
+        // "00" 빈칸이 많은 BPM(08)·STOP(09) 줄과 같은 자리 5x 롱노트 상쇄(AllZero) 경로 검증
+        string chart = "#BPM 120\n#BPM01 180\n#STOP01 48\n"
+            + "#00108:00000000000000000100000000000000\n"
+            + "#00109:00000000000000000100000000000000\n"
+            + "#00251:01\n#00251:01\n"
+            + "#00211:01\n";
+        string result = GameBmsNormalizer.Normalize(chart, out var fixes);
+        Assert.NotNull(fixes);
+        Assert.DoesNotContain("#00251:", result);
+        Assert.Equal(result, GameBmsNormalizer.Normalize(result, out _));
+        var model = GameModel.Parse(result);
+        Assert.Single(model.Notes);
+    }
 }

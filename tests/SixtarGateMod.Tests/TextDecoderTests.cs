@@ -343,4 +343,12 @@ public class TextDecoderTests
         Assert.Equal(sample, TextDecoder.Decode(utf32Be, Array.Empty<int>(), out string e32be));
         Assert.Equal("utf-32be", e32be);
     }
+
+    [Fact]
+    public void DecodeNormalized_ComposesNfdAndNormalizesLoneCr()
+    {
+        // macOS NFD("가") + 단독 CR 줄바꿈 -> NFC("가") + LF
+        byte[] bytes = Encoding.UTF8.GetBytes("ConfigVersion=6\r제목=\u1100\u1161");
+        Assert.Equal("ConfigVersion=6\n제목=가", TextDecoder.DecodeNormalized(bytes, TextDecoder.InfoFallback));
+    }
 }

@@ -130,4 +130,13 @@ public class AtomicFileTests : IDisposable
     [InlineData(typeof(InvalidOperationException), false)]
     public void IsTransient_OnlySharingStyleFailures(Type exceptionType, bool expected)
         => Assert.Equal(expected, AtomicFile.IsTransient((Exception)Activator.CreateInstance(exceptionType)!));
+
+    [Fact]
+    public void ReadAllTextShared_NormalizesLoneCarriageReturns()
+    {
+        Directory.CreateDirectory(_dir);
+        string path = Path.Combine(_dir, "mac-cr.txt");
+        File.WriteAllText(path, "line1\rline2\rline3", new System.Text.UTF8Encoding(false));
+        Assert.Equal("line1\nline2\nline3", AtomicFile.ReadAllTextShared(path));
+    }
 }
