@@ -60,7 +60,7 @@ internal static class AtomicFile
                 if (fs.Length > Loaders.TextDecoder.MaxTextBytes)
                     throw new InvalidDataException($"캐시/텍스트 파일이 너무 큽니다({fs.Length}바이트): '{Path.GetFileName(path)}'");
                 using var reader = new StreamReader(fs, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
-                return reader.ReadToEnd();
+                return Loaders.TextDecoder.NormalizeLoneCarriageReturns(reader.ReadToEnd());
             }
             catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
             {
