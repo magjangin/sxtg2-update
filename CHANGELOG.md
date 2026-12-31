@@ -2,7 +2,7 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
-## [Unreleased]
+## [2.18.13] - 2026-12-31
 
 ### 리팩토링
 - **로더·매니저 긴 메서드 헬퍼 분리 (`HwaScan`·`GameBmsNormalizer`·`TextDecoder`·`UpdateGuard`·`PatchResilience`·`LambdaTranslator`):** `CollectAlbumSlots`/`AddAlbumEntry`, `ScanState`/`ScanLine`/`ScanNoteChannelData`, `TryDecodeFallbackCodePages`/`ShouldOverrideHeldDecode`, `LogSteamManifestWarnings`/`VerifyManifestAgainstBinary`, `TryCollectCustomTargetMethods`/`ReadHarmonyPatchAttribute`, `ResolveCurrentBuildFingerprint`/`LoadCacheOrReset` 헬퍼를 분리했습니다.
