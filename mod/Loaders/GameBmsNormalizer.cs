@@ -458,8 +458,7 @@ public static class GameBmsNormalizer
     {
         for (int i = 0; i < span.Length; i++)
         {
-            char c = span[i];
-            if (!((uint)(c - '0') <= 9 || (uint)(c - 'A') <= 25 || (uint)(c - 'a') <= 25))
+            if (!SxtgBmsConverter.IsAsciiAlphaNum(span[i]))
                 return false;
         }
         return span.Length > 0;

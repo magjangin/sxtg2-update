@@ -211,8 +211,16 @@ public static class SxtgBmsConverter
         return found;
     }
 
-    private static bool IsAsciiAlphaNum(char c)
-        => (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
+    internal static bool IsAsciiAlphaNum(char c)
+        => (uint)(c - '0') <= 9 || (uint)(c - 'A') <= 25 || (uint)(c - 'a') <= 25;
+
+    internal static int CompareMeasureFracSeq(int measureA, double fracA, int seqA, int measureB, double fracB, int seqB)
+    {
+        int c = measureA.CompareTo(measureB);
+        if (c != 0) return c;
+        c = fracA.CompareTo(fracB);
+        return c != 0 ? c : seqA.CompareTo(seqB);
+    }
 
     private static ReadOnlySpan<char> NextLineSpan(string content, ref int pos, out bool hasMore)
     {
@@ -385,13 +393,7 @@ public static class SxtgBmsConverter
     {
         foreach (var (targetCh, evList) in longEvents)
         {
-            evList.Sort(static (a, b) =>
-            {
-                int c = a.Measure.CompareTo(b.Measure);
-                if (c != 0) return c;
-                c = a.Frac.CompareTo(b.Frac);
-                return c != 0 ? c : a.Seq.CompareTo(b.Seq);
-            });
+            evList.Sort(static (a, b) => CompareMeasureFracSeq(a.Measure, a.Frac, a.Seq, b.Measure, b.Frac, b.Seq));
 
             bool open = false;
             (int Measure, int Index, int Length) startEv = default;

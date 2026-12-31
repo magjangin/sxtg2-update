@@ -76,12 +76,7 @@ public static class JudgmentBar
         {
             Overlay.InvalidateSpriteCache();
             foreach (var s in ShapeCache.Values)
-            {
-                if (s == null) continue;
-                var t = s.texture;
-                UnityEngine.Object.Destroy(s);
-                if (t != null) UnityEngine.Object.Destroy(t);
-            }
+                Overlay.DestroySprite(s);
             ShapeCache.Clear();
         }
     }

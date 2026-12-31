@@ -166,33 +166,22 @@ public static class TextDecoder
                 if (ansiTried) continue;
                 ansiTried = true;
             }
-            try
+            if (!TryDecodeStrict(codePage, bytes, out string? text, out string webName))
+                continue;
+            if (heldText == null && (IsHalfWidthKanaOnly(text!) || (codePage == 932 && !HasShiftJisLeadByte(bytes))))
             {
-                if (!CachedEncodings.TryGetValue(codePage, out var enc))
-                {
-                    enc = Encoding.GetEncoding(codePage, EncoderFallback.ExceptionFallback, DecoderFallback.ExceptionFallback);
-                    CachedEncodings[codePage] = enc;
-                }
-                string text = enc.GetString(bytes);
-                if (heldText == null && (IsHalfWidthKanaOnly(text) || (codePage == 932 && !HasShiftJisLeadByte(bytes))))
-                {
-                    heldText = text; // CP949 한글을 Shift-JIS로 잘못 푼 것일 수 있음: 뒤 후보를 더 본다
-                    heldName = enc.WebName;
-                    continue;
-                }
-                if (heldText != null)
-                {
-                    bool acceptOverride = IsMostlyHangul(text) ||
-                        (codePage is 936 or 950 && HasHalfWidthKana(heldText) && !HasHalfWidthKana(text) && IsMostlyCjk(text));
-                    if (!acceptOverride) continue;
-                }
-                encodingName = enc.WebName;
-                return text;
+                heldText = text; // CP949 한글을 Shift-JIS로 잘못 푼 것일 수 있음: 뒤 후보를 더 본다
+                heldName = webName;
+                continue;
             }
-            catch (Exception ex) when (ex is DecoderFallbackException or ArgumentException or NotSupportedException)
+            if (heldText != null)
             {
-                // 이 코드 페이지로는 안 풀림(잘못된 바이트열이거나 이 런타임에 없는 페이지): 다음 후보로.
+                bool acceptOverride = IsMostlyHangul(text!) ||
+                    (codePage is 936 or 950 && HasHalfWidthKana(heldText) && !HasHalfWidthKana(text!) && IsMostlyCjk(text!));
+                if (!acceptOverride) continue;
             }
+            encodingName = webName;
+            return text!;
         }
 
         if (heldText != null)

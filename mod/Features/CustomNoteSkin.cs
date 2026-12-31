@@ -135,12 +135,7 @@ public static class CustomNoteSkin
     private static void DestroySpriteDict(Dictionary<string, Sprite> dict)
     {
         foreach (var s in dict.Values)
-        {
-            if (s == null) continue;
-            var t = s.texture;
-            UnityEngine.Object.Destroy(s);
-            if (t != null) UnityEngine.Object.Destroy(t);
-        }
+            Overlay.DestroySprite(s);
         dict.Clear();
     }
 
@@ -232,12 +227,8 @@ public static class CustomNoteSkin
                 sprite ??= MediaOverrideManager.LoadSpriteFromFile(d.Path);
                 if (sprite != null)
                 {
-                    if (nextSprites.TryGetValue(d.Name, out var prevSprite) && prevSprite != null)
-                    {
-                        var prevTex = prevSprite.texture;
-                        UnityEngine.Object.Destroy(prevSprite);
-                        if (prevTex != null) UnityEngine.Object.Destroy(prevTex);
-                    }
+                    if (nextSprites.TryGetValue(d.Name, out var prevSprite))
+                        Overlay.DestroySprite(prevSprite);
                     nextSprites[d.Name] = sprite;
                 }
                 else if (d.IoError) anyFailed = true;

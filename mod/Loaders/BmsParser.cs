@@ -80,13 +80,7 @@ public static partial class BmsParser
     /// <summary>A hold ends at its end marker; an end marker with no open start in its lane is ignored.</summary>
     private static (int Measure, double Frac)? LastValidNote(List<(int Measure, double Frac, int Seq, int Type)> lane)
     {
-        lane.Sort(static (a, b) =>
-        {
-            int c = a.Measure.CompareTo(b.Measure);
-            if (c != 0) return c;
-            c = a.Frac.CompareTo(b.Frac);
-            return c != 0 ? c : a.Seq.CompareTo(b.Seq);
-        });
+        lane.Sort(static (a, b) => SxtgBmsConverter.CompareMeasureFracSeq(a.Measure, a.Frac, a.Seq, b.Measure, b.Frac, b.Seq));
         bool pending = false;
         (int Measure, double Frac)? last = null;
         for (int i = 0; i < lane.Count; i++)
@@ -206,13 +200,7 @@ public static partial class BmsParser
         Dictionary<int, double>? measureScales,
         List<(int Measure, double Frac, int Seq, float Bpm)>? bpmEvents)
     {
-        bpmEvents?.Sort(static (a, b) =>
-        {
-            int c = a.Measure.CompareTo(b.Measure);
-            if (c != 0) return c;
-            c = a.Frac.CompareTo(b.Frac);
-            return c != 0 ? c : a.Seq.CompareTo(b.Seq);
-        });
+        bpmEvents?.Sort(static (a, b) => SxtgBmsConverter.CompareMeasureFracSeq(a.Measure, a.Frac, a.Seq, b.Measure, b.Frac, b.Seq));
 
         var segments = new List<(double Pos, double Time, float Bpm)>();
         var measureStartPos = new double[maxMeasure + 2];
@@ -275,8 +263,7 @@ public static partial class BmsParser
             && IsAlphaNum(line[4]) && IsAlphaNum(line[5]);
     }
 
-    private static bool IsAlphaNum(char c)
-        => (uint)(c - '0') <= 9 || (uint)(c - 'A') <= 25 || (uint)(c - 'a') <= 25;
+    private static bool IsAlphaNum(char c) => SxtgBmsConverter.IsAsciiAlphaNum(c);
 
     private static int LaneIndexOf(ReadOnlySpan<char> ch)
     {
