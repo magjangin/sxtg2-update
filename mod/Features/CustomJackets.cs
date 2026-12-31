@@ -18,9 +18,6 @@ namespace SixtarGateMod.Features;
 public static class CustomJackets
 {
     private static readonly float[] ReapplyDelays = { 0.1f, 0.4f, 1.0f };
-    // 훅 예외는 게임 메서드로 새지 않게 가두고 첫 번만 경고(v2.7.4). 업데이트로 UI 필드·인터롭이 바뀌어도
-    // 곡 선택 목록·플레이 화면이 끊기지 않고 게임 원래 동작으로 간다.
-    private static bool _hookErrorLogged;
 
     private static void SetJacketImage(Image img, Sprite sprite)
     {
@@ -42,6 +39,7 @@ public static class CustomJackets
     [HarmonyPatch(typeof(TrackInfoViewer), nameof(TrackInfoViewer.Set), new Type[] { typeof(ITrack), typeof(TrackSelectArgs) })]
     public static class TrackInfoViewer_Set_Patch
     {
+        private static bool _warned;
         private static string? _shownTrackId;
 
         internal static void Reset() => _shownTrackId = null;
@@ -79,7 +77,7 @@ public static class CustomJackets
                     Core.DebugLog($"[MusicSelect] 가운데 자켓 표시: '{album.Title}'");
                 });
             }
-            catch (Exception ex) { Core.WarnOnce(ref _hookErrorLogged, "[Jacket] 커스텀 자켓 적용 실패(이 화면은 게임 자켓)", ex); }
+            catch (Exception ex) { Core.WarnOnce(ref _warned, "[Jacket] TrackInfoViewer.Set 커스텀 자켓 적용 실패(이 화면은 게임 자켓)", ex); }
         }
     }
 
@@ -125,6 +123,7 @@ public static class CustomJackets
     [HarmonyPatch]
     public static class TrackObject_LoadThumbnailCallback_Patch
     {
+        private static bool _warned;
         private static Func<Il2CppObjectBase, TrackObject?>? _getOwner;
         private static Func<Il2CppObjectBase, ITrack?>? _getTrack;
 
@@ -143,20 +142,21 @@ public static class CustomJackets
             {
                 ApplyListThumbnail(_getOwner?.Invoke(__instance), _getTrack?.Invoke(__instance), isCallback: true);
             }
-            catch (Exception ex) { Core.WarnOnce(ref _hookErrorLogged, "[Jacket] 커스텀 자켓 적용 실패(이 화면은 게임 자켓)", ex); }
+            catch (Exception ex) { Core.WarnOnce(ref _warned, "[Jacket] LoadThumbnailCallback 커스텀 자켓 적용 실패(이 화면은 게임 자켓)", ex); }
         }
     }
 
     [HarmonyPatch(typeof(TrackObject), nameof(TrackObject.SetTrack), new Type[] { typeof(ITrack) })]
     public static class TrackObject_SetTrack_Patch
     {
+        private static bool _warned;
         public static void Postfix(TrackObject __instance, ITrack track)
         {
             try
             {
                 ApplyListThumbnail(__instance, track, isCallback: false);
             }
-            catch (Exception ex) { Core.WarnOnce(ref _hookErrorLogged, "[Jacket] 커스텀 자켓 적용 실패(이 화면은 게임 자켓)", ex); }
+            catch (Exception ex) { Core.WarnOnce(ref _warned, "[Jacket] SetTrack 커스텀 자켓 적용 실패(이 화면은 게임 자켓)", ex); }
         }
     }
 
@@ -187,6 +187,7 @@ public static class CustomJackets
     [HarmonyPatch(typeof(Il2CppSixtarGate.PlayLoading.PlayLoadingManager), nameof(Il2CppSixtarGate.PlayLoading.PlayLoadingManager.OnLoadResource_Travel))]
     public static class PlayLoading_OnLoadResource_Patch
     {
+        private static bool _warned;
         public static void Postfix(Il2CppSixtarGate.PlayLoading.PlayLoadingManager __instance)
         {
             try
@@ -202,7 +203,7 @@ public static class CustomJackets
                 else
                     ApplyCurrentAlbumJacketDeferred(__instance.trackThumbnail, "PlayLoading.trackThumbnail");
             }
-            catch (Exception ex) { Core.WarnOnce(ref _hookErrorLogged, "[Jacket] 커스텀 자켓 적용 실패(이 화면은 게임 자켓)", ex); }
+            catch (Exception ex) { Core.WarnOnce(ref _warned, "[Jacket] PlayLoading 커스텀 자켓 적용 실패(이 화면은 게임 자켓)", ex); }
         }
     }
 
@@ -210,6 +211,7 @@ public static class CustomJackets
     [IcfShared(2, "Outer Space 판 DisplayClass35_0의 같은 람다와 공유. 두 클로저의 <>4__this 위치가 같아 어느 쪽 this로 실행돼도 안전")]
     public static class PlayLoading_JacketCallback_Patch
     {
+        private static bool _warned;
         private static Func<Il2CppObjectBase, Il2CppSixtarGate.PlayLoading.PlayLoadingManager?>? _getOwner;
 
         public static MethodBase? TargetMethod()
@@ -223,7 +225,7 @@ public static class CustomJackets
             {
                 ApplyCurrentAlbumJacket(_getOwner?.Invoke(__instance)?.jacketFull, "PlayLoading.jacketFull (callback)");
             }
-            catch (Exception ex) { Core.WarnOnce(ref _hookErrorLogged, "[Jacket] 커스텀 자켓 적용 실패(이 화면은 게임 자켓)", ex); }
+            catch (Exception ex) { Core.WarnOnce(ref _warned, "[Jacket] PlayLoading.JacketCallback 커스텀 자켓 적용 실패(이 화면은 게임 자켓)", ex); }
         }
     }
 
@@ -231,6 +233,7 @@ public static class CustomJackets
     [IcfShared(2, "Outer Space 판 DisplayClass35_0의 같은 람다와 공유. 두 클로저의 <>4__this 위치가 같아 어느 쪽 this로 실행돼도 안전")]
     public static class PlayLoading_ThumbnailCallback_Patch
     {
+        private static bool _warned;
         private static Func<Il2CppObjectBase, Il2CppSixtarGate.PlayLoading.PlayLoadingManager?>? _getOwner;
 
         public static MethodBase? TargetMethod()
@@ -244,7 +247,7 @@ public static class CustomJackets
             {
                 ApplyCurrentAlbumJacket(_getOwner?.Invoke(__instance)?.trackThumbnail, "PlayLoading.trackThumbnail (callback)");
             }
-            catch (Exception ex) { Core.WarnOnce(ref _hookErrorLogged, "[Jacket] 커스텀 자켓 적용 실패(이 화면은 게임 자켓)", ex); }
+            catch (Exception ex) { Core.WarnOnce(ref _warned, "[Jacket] PlayLoading.ThumbnailCallback 커스텀 자켓 적용 실패(이 화면은 게임 자켓)", ex); }
         }
     }
 
@@ -284,19 +287,21 @@ public static class CustomJackets
     [HarmonyPatch(typeof(Il2CppSixtarGate.Play.Pause.TrackInfoViewerModule), nameof(Il2CppSixtarGate.Play.Pause.TrackInfoViewerModule.Set))]
     public static class PauseTrackInfo_Set_Patch
     {
+        private static bool _warned;
         public static void Postfix(Il2CppSixtarGate.Play.Pause.TrackInfoViewerModule __instance)
         {
             try
             {
                 if (__instance != null) ApplyCurrentAlbumJacketDeferred(__instance.jacket, "Pause.jacket");
             }
-            catch (Exception ex) { Core.WarnOnce(ref _hookErrorLogged, "[Jacket] 커스텀 자켓 적용 실패(이 화면은 게임 자켓)", ex); }
+            catch (Exception ex) { Core.WarnOnce(ref _warned, "[Jacket] PauseTrackInfo 커스텀 자켓 적용 실패(이 화면은 게임 자켓)", ex); }
         }
     }
 
     [HarmonyPatch]
     public static class ResultTrackInfo_Callback3_Patch
     {
+        private static bool _warned;
         private static Func<Il2CppObjectBase, Il2CppSixtarGate.Result.TrackInfoModule?>? _getOwner;
 
         public static MethodBase? TargetMethod()
@@ -310,13 +315,14 @@ public static class CustomJackets
             {
                 ApplyCurrentAlbumJacket(_getOwner?.Invoke(__instance)?.jacket, "Result.jacket");
             }
-            catch (Exception ex) { Core.WarnOnce(ref _hookErrorLogged, "[Jacket] 커스텀 자켓 적용 실패(이 화면은 게임 자켓)", ex); }
+            catch (Exception ex) { Core.WarnOnce(ref _warned, "[Jacket] ResultTrackInfo.jacket 커스텀 자켓 적용 실패(이 화면은 게임 자켓)", ex); }
         }
     }
 
     [HarmonyPatch]
     public static class ResultTrackInfo_Callback4_Patch
     {
+        private static bool _warned;
         private static Func<Il2CppObjectBase, Il2CppSixtarGate.Result.TrackInfoModule?>? _getOwner;
 
         public static MethodBase? TargetMethod()
@@ -330,13 +336,14 @@ public static class CustomJackets
             {
                 ApplyCurrentAlbumJacket(_getOwner?.Invoke(__instance)?.thumbnail, "Result.thumbnail");
             }
-            catch (Exception ex) { Core.WarnOnce(ref _hookErrorLogged, "[Jacket] 커스텀 자켓 적용 실패(이 화면은 게임 자켓)", ex); }
+            catch (Exception ex) { Core.WarnOnce(ref _warned, "[Jacket] ResultTrackInfo.thumbnail 커스텀 자켓 적용 실패(이 화면은 게임 자켓)", ex); }
         }
     }
 
     [HarmonyPatch]
     public static class ResultBackground_JacketCallback_Patch
     {
+        private static bool _warned;
         private static Func<Il2CppObjectBase, Il2CppSixtarGate.Result.TravelBackgroundModule?>? _getOwner;
 
         public static MethodBase? TargetMethod()
@@ -350,7 +357,7 @@ public static class CustomJackets
             {
                 ApplyCurrentAlbumJacket(_getOwner?.Invoke(__instance)?.jacket, "Result.background jacket");
             }
-            catch (Exception ex) { Core.WarnOnce(ref _hookErrorLogged, "[Jacket] 커스텀 자켓 적용 실패(이 화면은 게임 자켓)", ex); }
+            catch (Exception ex) { Core.WarnOnce(ref _warned, "[Jacket] ResultBackground 커스텀 자켓 적용 실패(이 화면은 게임 자켓)", ex); }
         }
     }
 }

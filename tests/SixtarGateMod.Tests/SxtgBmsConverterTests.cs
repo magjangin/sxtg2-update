@@ -383,4 +383,24 @@ public class SxtgBmsConverterTests
         Assert.Equal(2, SxtgBmsConverter.StopKeyLength("#STOP01 48".AsSpan()));
         Assert.Equal(3, SxtgBmsConverter.StopKeyLength("#STOP001 48".AsSpan()));
     }
+
+    [Theory]
+    [InlineData(0, 11, "#00011:")]
+    [InlineData(12, 56, "#01256:")]
+    [InlineData(999, 8, "#99908:")]
+    public void AppendMeasureChannelHeader_FormatsExpectedPrefix(int measure, int channel, string expected)
+    {
+        var sb = new System.Text.StringBuilder();
+        SxtgBmsConverter.AppendMeasureChannelHeader(sb, measure, channel);
+        Assert.Equal(expected, sb.ToString());
+    }
+
+    [Fact]
+    public void CompareMeasureFracSeq_OrdersByMeasureThenFracThenSeq()
+    {
+        Assert.True(SxtgBmsConverter.CompareMeasureFracSeq(1, 0.5, 9, 2, 0.0, 0) < 0);
+        Assert.True(SxtgBmsConverter.CompareMeasureFracSeq(1, 0.25, 9, 1, 0.5, 0) < 0);
+        Assert.True(SxtgBmsConverter.CompareMeasureFracSeq(1, 0.5, 1, 1, 0.5, 2) < 0);
+        Assert.Equal(0, SxtgBmsConverter.CompareMeasureFracSeq(3, 0.75, 4, 3, 0.75, 4));
+    }
 }

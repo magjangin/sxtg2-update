@@ -58,7 +58,7 @@ internal static class OfflineSaveStore
             if (s.Length == 0 || s == "." || s == "..") return null;
         }
 
-        string flat = string.Join("_", segments);
+        string flat = Loaders.TextNormalizer.Compose(string.Join("_", segments));
         var chars = flat.ToCharArray();
         for (int i = 0; i < chars.Length; i++)
             if (Array.IndexOf(InvalidNameChars, chars[i]) >= 0) chars[i] = '_';

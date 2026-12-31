@@ -214,6 +214,15 @@ public static class Overlay
         return s;
     }
 
+    /// <summary>Destroys a sprite and its backing texture when alive.</summary>
+    public static void DestroySprite(Sprite? sprite)
+    {
+        if (sprite == null) return;
+        var tex = sprite.texture;
+        UnityEngine.Object.Destroy(sprite);
+        if (tex != null) UnityEngine.Object.Destroy(tex);
+    }
+
     private static void Show(Item it, Box b, Color color)
     {
         if (it.Layout != _layout || it.Box != b)

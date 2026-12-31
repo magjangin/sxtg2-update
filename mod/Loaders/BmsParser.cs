@@ -80,13 +80,7 @@ public static partial class BmsParser
     /// <summary>A hold ends at its end marker; an end marker with no open start in its lane is ignored.</summary>
     private static (int Measure, double Frac)? LastValidNote(List<(int Measure, double Frac, int Seq, int Type)> lane)
     {
-        lane.Sort(static (a, b) =>
-        {
-            int c = a.Measure.CompareTo(b.Measure);
-            if (c != 0) return c;
-            c = a.Frac.CompareTo(b.Frac);
-            return c != 0 ? c : a.Seq.CompareTo(b.Seq);
-        });
+        lane.Sort(static (a, b) => SxtgBmsConverter.CompareMeasureFracSeq(a.Measure, a.Frac, a.Seq, b.Measure, b.Frac, b.Seq));
         bool pending = false;
         (int Measure, double Frac)? last = null;
         for (int i = 0; i < lane.Count; i++)
@@ -185,13 +179,28 @@ public static partial class BmsParser
         if (!hasCustomScale && !hasEffectiveBpmChange)
             return (m, f) => (float)((m + f) * 240.0 / baseBpm);
 
-        bpmEvents?.Sort(static (a, b) =>
+        var (measureStartPos, segPos, segTime, segBpm) = BuildTimeSegments(baseBpm, maxMeasure, measureScales, bpmEvents);
+
+        return (m, f) =>
         {
-            int c = a.Measure.CompareTo(b.Measure);
-            if (c != 0) return c;
-            c = a.Frac.CompareTo(b.Frac);
-            return c != 0 ? c : a.Seq.CompareTo(b.Seq);
-        });
+            int safeM = Math.Clamp(m, 0, measureStartPos.Length - 1);
+            double scale = measureScales != null && measureScales.TryGetValue(safeM, out double s) ? s : 1.0;
+            double targetPos = measureStartPos[safeM] + f * scale;
+            int idx = Array.BinarySearch(segPos, targetPos);
+            if (idx < 0) idx = (~idx) - 1;
+            if (idx < 0) idx = 0;
+            float bpm = Math.Max(0.1f, segBpm[idx]);
+            return (float)(segTime[idx] + (targetPos - segPos[idx]) * 240.0 / bpm);
+        };
+    }
+
+    private static (double[] MeasureStartPos, double[] SegPos, double[] SegTime, float[] SegBpm) BuildTimeSegments(
+        float baseBpm,
+        int maxMeasure,
+        Dictionary<int, double>? measureScales,
+        List<(int Measure, double Frac, int Seq, float Bpm)>? bpmEvents)
+    {
+        bpmEvents?.Sort(static (a, b) => SxtgBmsConverter.CompareMeasureFracSeq(a.Measure, a.Frac, a.Seq, b.Measure, b.Frac, b.Seq));
 
         var segments = new List<(double Pos, double Time, float Bpm)>();
         var measureStartPos = new double[maxMeasure + 2];
@@ -242,18 +251,7 @@ public static partial class BmsParser
             segTime[i + 1] = segments[i].Time;
             segBpm[i + 1] = segments[i].Bpm;
         }
-
-        return (m, f) =>
-        {
-            int safeM = Math.Clamp(m, 0, measureStartPos.Length - 1);
-            double scale = measureScales != null && measureScales.TryGetValue(safeM, out double s) ? s : 1.0;
-            double targetPos = measureStartPos[safeM] + f * scale;
-            int idx = Array.BinarySearch(segPos, targetPos);
-            if (idx < 0) idx = (~idx) - 1;
-            if (idx < 0) idx = 0;
-            float bpm = Math.Max(0.1f, segBpm[idx]);
-            return (float)(segTime[idx] + (targetPos - segPos[idx]) * 240.0 / bpm);
-        };
+        return (measureStartPos, segPos, segTime, segBpm);
     }
 
     private static bool IsAsciiDigit(char c) => (uint)(c - '0') <= 9;
@@ -265,8 +263,7 @@ public static partial class BmsParser
             && IsAlphaNum(line[4]) && IsAlphaNum(line[5]);
     }
 
-    private static bool IsAlphaNum(char c)
-        => (uint)(c - '0') <= 9 || (uint)(c - 'A') <= 25 || (uint)(c - 'a') <= 25;
+    private static bool IsAlphaNum(char c) => SxtgBmsConverter.IsAsciiAlphaNum(c);
 
     private static int LaneIndexOf(ReadOnlySpan<char> ch)
     {

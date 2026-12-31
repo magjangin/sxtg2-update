@@ -35,13 +35,12 @@ public static class NoteEffects
     // 노트별 모드는 노트 틱(풀 객체가 다른 노트로 재활용되면 달라짐)으로 비교한다(v2.6.5).
     private static IntPtr _lastNotePtr;
     private static float _lastNoteFactor = 1f;
-    // 훅 예외는 게임 메서드로 새지 않게 가두고 첫 번만 경고(v2.7.5): 업데이트로 인터롭이 바뀌어도 판정·노트 그리기가 끊기지 않게.
-    private static bool _hookErrorLogged;
     private static System.Random _random = new();
 
     [HarmonyPatch(typeof(StartrailPatternRenderer), nameof(StartrailPatternRenderer.Register))]
     public static class StartrailPatternRenderer_Register_Patch
     {
+        private static bool _warned;
         public static void Postfix(StartrailPatternRenderer? __instance)
         {
             try
@@ -81,7 +80,7 @@ public static class NoteEffects
                         $"[NoteEffects] SpeedChaos={speedChaosActive} ({ModConfig.NoteSpeedChaosMin}-{ModConfig.NoteSpeedChaosMax}, perLane={ModConfig.NoteSpeedChaosPerLane}), " +
                         $"Hidden={ModConfig.Hidden}%, FadeIn={ModConfig.FadeIn}, FadeOut={ModConfig.FadeOut}, 표시 범위 {_baseRenderRange:F2} -> {range:F2}"));
             }
-            catch (Exception ex) { Core.WarnOnce(ref _hookErrorLogged, "[NoteEffects] 노트 효과 훅 실패(게임 노트 그리기대로)", ex); }
+            catch (Exception ex) { Core.WarnOnce(ref _warned, "[NoteEffects] Register 훅 실패(게임 노트 그리기대로)", ex); }
         }
     }
 
@@ -284,6 +283,7 @@ public static class NoteEffects
 
     public static class NoteObject_SetHeadPosition_Patch
     {
+        private static bool _warned;
         public static void Prefix(NoteObject __instance, ref float value)
         {
             try
@@ -294,12 +294,13 @@ public static class NoteEffects
                 if (ModConfig.NoteSpeedChaos && _lengthPatchActive) value *= Factor(__instance, ptr);
                 ApplyLaneCover(__instance, ptr, value);
             }
-            catch (Exception ex) { Core.WarnOnce(ref _hookErrorLogged, "[NoteEffects] 노트 효과 훅 실패(게임 노트 그리기대로)", ex); }
+            catch (Exception ex) { Core.WarnOnce(ref _warned, "[NoteEffects] SetHeadPosition 훅 실패(게임 노트 그리기대로)", ex); }
         }
     }
 
     public static class NoteObject_SetNoteLength_Patch
     {
+        private static bool _warned;
         public static void Prefix(NoteObject __instance, ref float value)
         {
             try
@@ -307,7 +308,7 @@ public static class NoteEffects
                 if (PlayAssist.IsPlaying && __instance is not null && ModConfig.NoteSpeedChaos && _headPatchActive)
                     value *= Factor(__instance, __instance.Pointer);
             }
-            catch (Exception ex) { Core.WarnOnce(ref _hookErrorLogged, "[NoteEffects] 노트 효과 훅 실패(게임 노트 그리기대로)", ex); }
+            catch (Exception ex) { Core.WarnOnce(ref _warned, "[NoteEffects] SetNoteLength 훅 실패(게임 노트 그리기대로)", ex); }
         }
     }
 

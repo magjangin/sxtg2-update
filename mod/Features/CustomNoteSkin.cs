@@ -135,12 +135,7 @@ public static class CustomNoteSkin
     private static void DestroySpriteDict(Dictionary<string, Sprite> dict)
     {
         foreach (var s in dict.Values)
-        {
-            if (s == null) continue;
-            var t = s.texture;
-            UnityEngine.Object.Destroy(s);
-            if (t != null) UnityEngine.Object.Destroy(t);
-        }
+            Overlay.DestroySprite(s);
         dict.Clear();
     }
 
@@ -157,75 +152,17 @@ public static class CustomNoteSkin
     {
         ioSucceeded = true;
         if (_loaded && !forceReload) return Sprites.Count > 0;
-        var decode = _decode;
-        _decode = null;
-
-        List<Decoded>? items = null;
-        if (decode != null && !forceReload)
-        {
-            try { items = decode.Result; }
-            catch (Exception) { /* 백그라운드 해독 태스크 실패 시 아래에서 재시도 가능하도록 _loaded 미확정 */ }
-        }
-        else
-        {
-            if (decode is { IsFaulted: true }) _ = decode.Exception;
-            if (Directory.Exists(FolderPath))
-            {
-                try
-                {
-                    var fileInfos = GetPngFiles(new DirectoryInfo(FolderPath));
-                    items = DecodeAll(Array.ConvertAll(fileInfos, f => f.FullName));
-                }
-                catch (Exception) { /* 파일 I/O 실패 시 기존 스프라이트를 유지하고 다음 플레이에 재시도 */ }
-            }
-            else
-            {
-                items = new List<Decoded>();
-            }
-        }
-
+        var items = CollectDecodedItems(forceReload);
         if (items == null)
         {
             ioSucceeded = false;
             return Sprites.Count > 0;
         }
 
-        var nextSprites = new Dictionary<string, Sprite>(StringComparer.OrdinalIgnoreCase);
-        bool anyFailed = false;
-        try
+        var nextSprites = BuildSpriteDictionary(items, out bool anyFailed, out bool fatalError);
+        if (fatalError)
         {
-            foreach (var d in items)
-            {
-                Sprite? sprite = null;
-                if (d.Rgba != null && MediaOverrideManager.TextureFromRgba(d.Width, d.Height, d.Rgba) is { } tex)
-                {
-                    try { sprite = Overlay.MakeSprite(tex); }
-                    catch (Exception ex)
-                    {
-                        Core.DebugLog($"{LOG_PREFIX} 스프라이트 생성 실패 ({d.Name}): {ex.Message}");
-                        sprite = null;
-                    }
-                    if (sprite == null) UnityEngine.Object.Destroy(tex);
-                }
-                sprite ??= MediaOverrideManager.LoadSpriteFromFile(d.Path);
-                if (sprite != null)
-                {
-                    if (nextSprites.TryGetValue(d.Name, out var prevSprite) && prevSprite != null)
-                    {
-                        var prevTex = prevSprite.texture;
-                        UnityEngine.Object.Destroy(prevSprite);
-                        if (prevTex != null) UnityEngine.Object.Destroy(prevTex);
-                    }
-                    nextSprites[d.Name] = sprite;
-                }
-                else if (d.IoError) anyFailed = true;
-            }
-        }
-        catch (Exception ex)
-        {
-            DestroySpriteDict(nextSprites);
             ioSucceeded = false;
-            Melon<Core>.Logger.Error($"{LOG_PREFIX} CustomNotes 로드 실패: {ex.GetBaseException().Message}");
             return Sprites.Count > 0;
         }
 
@@ -246,6 +183,64 @@ public static class CustomNoteSkin
         if (Sprites.Count > 0 || forceReload)
             Melon<Core>.Logger.Msg($"{LOG_PREFIX} {FolderPath}에서 스프라이트 {Sprites.Count}개 로드: {string.Join(", ", Sprites.Keys)}");
         return Sprites.Count > 0;
+    }
+
+    private static List<Decoded>? CollectDecodedItems(bool forceReload)
+    {
+        var decode = _decode;
+        _decode = null;
+        if (decode != null && !forceReload)
+        {
+            try { return decode.Result; }
+            catch (Exception) { return null; } // 백그라운드 해독 태스크 실패 시 재시도 가능하도록 _loaded 미확정
+        }
+        if (decode is { IsFaulted: true }) _ = decode.Exception;
+        if (!Directory.Exists(FolderPath)) return new List<Decoded>();
+        try
+        {
+            var fileInfos = GetPngFiles(new DirectoryInfo(FolderPath));
+            return DecodeAll(Array.ConvertAll(fileInfos, f => f.FullName));
+        }
+        catch (Exception) { return null; } // 파일 I/O 실패 시 기존 스프라이트를 유지하고 다음 플레이에 재시도
+    }
+
+    private static Dictionary<string, Sprite> BuildSpriteDictionary(List<Decoded> items, out bool anyFailed, out bool fatalError)
+    {
+        var nextSprites = new Dictionary<string, Sprite>(StringComparer.OrdinalIgnoreCase);
+        anyFailed = false;
+        fatalError = false;
+        try
+        {
+            foreach (var d in items)
+            {
+                Sprite? sprite = null;
+                if (d.Rgba != null && MediaOverrideManager.TextureFromRgba(d.Width, d.Height, d.Rgba) is { } tex)
+                {
+                    try { sprite = Overlay.MakeSprite(tex); }
+                    catch (Exception ex)
+                    {
+                        Core.DebugLog($"{LOG_PREFIX} 스프라이트 생성 실패 ({d.Name}): {ex.Message}");
+                        sprite = null;
+                    }
+                    if (sprite == null) UnityEngine.Object.Destroy(tex);
+                }
+                sprite ??= MediaOverrideManager.LoadSpriteFromFile(d.Path);
+                if (sprite != null)
+                {
+                    if (nextSprites.TryGetValue(d.Name, out var prevSprite))
+                        Overlay.DestroySprite(prevSprite);
+                    nextSprites[d.Name] = sprite;
+                }
+                else if (d.IoError) anyFailed = true;
+            }
+        }
+        catch (Exception ex)
+        {
+            DestroySpriteDict(nextSprites);
+            fatalError = true;
+            Melon<Core>.Logger.Error($"{LOG_PREFIX} CustomNotes 로드 실패: {ex.GetBaseException().Message}");
+        }
+        return nextSprites;
     }
 
     public static void ResetForNewPlay() => Skinned.Clear();
@@ -310,7 +305,7 @@ public static class CustomNoteSkin
             Apply(note.bodyImage, sprites.Hold);
             Apply(note.holdImage, sprites.Hold);
             if (Skinned.Count == 1)
-                Melon<Core>.Logger.Msg($"{LOG_PREFIX} 노트에 커스텀 스프라이트 적용 시작 (첫 노트: 레인 {index}, '{note.gameObject.name}')");
+                Melon<Core>.Logger.Msg($"{LOG_PREFIX} 노트에 커스텀 스프라이트 적용 시작 (첫 노트: 레인 {index}, '{note.gameObject?.name ?? "?"}')");
         }
         catch (Exception ex)
         {

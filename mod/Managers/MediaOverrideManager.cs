@@ -251,30 +251,7 @@ public static class MediaOverrideManager
             if (path != null)
             {
                 bool tryRaw = !_rawUploadBroken;
-                var decode = System.Threading.Tasks.Task.Run(() =>
-                {
-                    byte[] file;
-                    // 이미지 편집기가 열어 둔 자켓도 읽는다(공유 읽기, v2.6.4). 전엔 File.ReadAllBytes라 실패가 Failed에 남아
-                    // 다음 hwa 재스캔 전까지 이 곡은 기본 자켓이었다.
-                    // 상한(64MB)을 넘는 파일은 InvalidDataException: 읽기 실패로 같이 처리해 메인 스레드가 다시 읽지 않게 한다(v2.12.20).
-                    try { file = TextDecoder.ReadImageBytesShared(path); }
-                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
-                    {
-                        return (ioFailed: true, ok: false, w: 0, h: 0, rgba: Array.Empty<byte>(), raw: (byte[]?)null, err: (string?)ex.Message);
-                    }
-                    if (!tryRaw)
-                        return (ioFailed: false, ok: false, w: 0, h: 0, rgba: Array.Empty<byte>(), raw: (byte[]?)file, err: (string?)null);
-                    try
-                    {
-                        bool ok = PngDecoder.TryDecode(file, 1024, out int w, out int h, out byte[] rgba);
-                        // 첫 TextureFromRgba 실패 시에도 디스크를 다시 읽지 않도록 원본 바이트를 넘겨 LoadSpriteFromBytes로 폴백한다.
-                        return (ioFailed: false, ok, w, h, rgba, raw: (byte[]?)file, err: (string?)null);
-                    }
-                    catch (Exception ex)
-                    {
-                        return (ioFailed: false, ok: false, w: 0, h: 0, rgba: Array.Empty<byte>(), raw: (byte[]?)file, err: (string?)ex.Message);
-                    }
-                });
+                var decode = StartDecodeTask(path, tryRaw);
                 while (!decode.IsCompleted) yield return null;
                 if (decode.IsFaulted)
                 {
@@ -283,50 +260,7 @@ public static class MediaOverrideManager
                 }
 
                 // 비동기 해독 도중 동기 경로(플레이 씬 등)가 먼저 캐시를 채웠으면 중복 GPU 텍스처를 만들지 않는다.
-                if (TryCached(key, out var already))
-                {
-                    sprite = already;
-                }
-                else
-                {
-                    byte[]? rawBytes = null;
-                    bool ioFailed = false;
-                    if (decode.Status == System.Threading.Tasks.TaskStatus.RanToCompletion)
-                    {
-                        var res = decode.Result;
-                        ioFailed = res.ioFailed;
-                        if (ioFailed)
-                            Melon<Core>.Logger.Warning($"{LOG_PREFIX} 자켓 파일 읽기 실패 '{path}': {res.err}");
-                        else if (res.err != null)
-                            Core.DebugLog($"{LOG_PREFIX} 비동기 자켓 해독 예외 ({album.Title}): {res.err}");
-                        rawBytes = res.raw;
-                        if (res.ok)
-                        {
-                            Texture2D? tex = null;
-                            try
-                            {
-                                tex = TextureFromRgba(res.w, res.h, res.rgba);
-                                if (tex != null)
-                                    sprite = Features.Overlay.MakeSprite(tex);
-                            }
-                            catch (Exception ex)
-                            {
-                                Melon<Core>.Logger.Warning($"{LOG_PREFIX} 자켓 텍스처 업로드 실패 ({album.Title}): {ex.Message}");
-                            }
-                            finally
-                            {
-                                if (sprite == null && tex != null) UnityEngine.Object.Destroy(tex);
-                            }
-                        }
-                    }
-
-                    // JPG, 16-bit / interlaced PNG or a failed upload: synchronous decoder (reusing bytes read on worker when available).
-                    // 파일 읽기 자체가 실패한 경우에는 메인 스레드에서 같은 파일을 다시 읽지 않는다.
-                    if (sprite == null && !ioFailed)
-                        sprite = rawBytes != null
-                            ? LoadSpriteFromBytes(rawBytes, album.JacketPath!)
-                            : LoadSpriteFromFile(album.JacketPath!);
-                }
+                sprite = ResolveDecodedJacket(album, key, path, decode);
             }
 
             if (sprite != null) Store(album, key, sprite);
@@ -343,6 +277,84 @@ public static class MediaOverrideManager
                 }
             }
         }
+    }
+
+    private static System.Threading.Tasks.Task<(bool ioFailed, bool ok, int w, int h, byte[] rgba, byte[]? raw, string? err)> StartDecodeTask(string path, bool tryRaw)
+    {
+        return System.Threading.Tasks.Task.Run(() =>
+        {
+            byte[] file;
+            // 이미지 편집기가 열어 둔 자켓도 읽는다(공유 읽기, v2.6.4). 전엔 File.ReadAllBytes라 실패가 Failed에 남아
+            // 다음 hwa 재스캔 전까지 이 곡은 기본 자켓이었다.
+            // 상한(64MB)을 넘는 파일은 InvalidDataException: 읽기 실패로 같이 처리해 메인 스레드가 다시 읽지 않게 한다(v2.12.20).
+            try { file = TextDecoder.ReadImageBytesShared(path); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+            {
+                return (ioFailed: true, ok: false, w: 0, h: 0, rgba: Array.Empty<byte>(), raw: (byte[]?)null, err: (string?)ex.Message);
+            }
+            if (!tryRaw)
+                return (ioFailed: false, ok: false, w: 0, h: 0, rgba: Array.Empty<byte>(), raw: (byte[]?)file, err: (string?)null);
+            try
+            {
+                bool ok = PngDecoder.TryDecode(file, 1024, out int w, out int h, out byte[] rgba);
+                // 첫 TextureFromRgba 실패 시에도 디스크를 다시 읽지 않도록 원본 바이트를 넘겨 LoadSpriteFromBytes로 폴백한다.
+                return (ioFailed: false, ok, w, h, rgba, raw: (byte[]?)file, err: (string?)null);
+            }
+            catch (Exception ex)
+            {
+                return (ioFailed: false, ok: false, w: 0, h: 0, rgba: Array.Empty<byte>(), raw: (byte[]?)file, err: (string?)ex.Message);
+            }
+        });
+    }
+
+    private static Sprite? ResolveDecodedJacket(
+        CustomAlbumInfo album,
+        JacketKey key,
+        string path,
+        System.Threading.Tasks.Task<(bool ioFailed, bool ok, int w, int h, byte[] rgba, byte[]? raw, string? err)> decode)
+    {
+        if (TryCached(key, out var already))
+            return already;
+
+        Sprite? sprite = null;
+        byte[]? rawBytes = null;
+        bool ioFailed = false;
+        if (decode.Status == System.Threading.Tasks.TaskStatus.RanToCompletion)
+        {
+            var res = decode.Result;
+            ioFailed = res.ioFailed;
+            if (ioFailed)
+                Melon<Core>.Logger.Warning($"{LOG_PREFIX} 자켓 파일 읽기 실패 '{path}': {res.err}");
+            else if (res.err != null)
+                Core.DebugLog($"{LOG_PREFIX} 비동기 자켓 해독 예외 ({album.Title}): {res.err}");
+            rawBytes = res.raw;
+            if (res.ok)
+            {
+                Texture2D? tex = null;
+                try
+                {
+                    tex = TextureFromRgba(res.w, res.h, res.rgba);
+                    if (tex != null)
+                        sprite = Features.Overlay.MakeSprite(tex);
+                }
+                catch (Exception ex)
+                {
+                    Melon<Core>.Logger.Warning($"{LOG_PREFIX} 자켓 텍스처 업로드 실패 ({album.Title}): {ex.Message}");
+                }
+                finally
+                {
+                    if (sprite == null && tex != null) UnityEngine.Object.Destroy(tex);
+                }
+            }
+        }
+
+        // JPG, 16-bit / interlaced PNG or a failed upload: synchronous decoder (reusing bytes read on worker when available).
+        // 파일 읽기 자체가 실패한 경우에는 메인 스레드에서 같은 파일을 다시 읽지 않는다.
+        if (sprite == null && !ioFailed)
+            sprite = rawBytes != null
+                ? LoadSpriteFromBytes(rawBytes, album.JacketPath!)
+                : LoadSpriteFromFile(album.JacketPath!);
+        return sprite;
     }
 
     public static Sprite? LoadSpriteFromFile(string filePath)

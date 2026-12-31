@@ -318,4 +318,29 @@ public class TextDecoderTests
         Assert.False(TextDecoder.HasHalfWidthKana(null!));
         Assert.False(TextDecoder.IsMostlyCjk(null!));
     }
+
+    [Fact]
+    public void Decode_AllSupportedBoms_ReturnExpectedEncoding()
+    {
+        const string sample = "곡名♪";
+        byte[] utf8 = new byte[] { 0xEF, 0xBB, 0xBF }.Concat(Encoding.UTF8.GetBytes(sample)).ToArray();
+        Assert.Equal(sample, TextDecoder.Decode(utf8, Array.Empty<int>(), out string e8));
+        Assert.Equal("utf-8", e8);
+
+        byte[] utf16Le = new byte[] { 0xFF, 0xFE }.Concat(Encoding.Unicode.GetBytes(sample)).ToArray();
+        Assert.Equal(sample, TextDecoder.Decode(utf16Le, Array.Empty<int>(), out string e16le));
+        Assert.Equal("utf-16le", e16le);
+
+        byte[] utf16Be = new byte[] { 0xFE, 0xFF }.Concat(Encoding.BigEndianUnicode.GetBytes(sample)).ToArray();
+        Assert.Equal(sample, TextDecoder.Decode(utf16Be, Array.Empty<int>(), out string e16be));
+        Assert.Equal("utf-16be", e16be);
+
+        byte[] utf32Le = new byte[] { 0xFF, 0xFE, 0x00, 0x00 }.Concat(Encoding.UTF32.GetBytes(sample)).ToArray();
+        Assert.Equal(sample, TextDecoder.Decode(utf32Le, Array.Empty<int>(), out string e32le));
+        Assert.Equal("utf-32", e32le);
+
+        byte[] utf32Be = new byte[] { 0x00, 0x00, 0xFE, 0xFF }.Concat(new UTF32Encoding(true, false).GetBytes(sample)).ToArray();
+        Assert.Equal(sample, TextDecoder.Decode(utf32Be, Array.Empty<int>(), out string e32be));
+        Assert.Equal("utf-32be", e32be);
+    }
 }

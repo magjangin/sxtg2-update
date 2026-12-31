@@ -144,6 +144,7 @@ public static class PlayAssist
     [HarmonyPatch(typeof(JudgeProcessor), nameof(JudgeProcessor.Judge))]
     public static class JudgeProcessor_Judge_Patch
     {
+        private static bool _warned;
         public static void Prefix(JudgeProcessor? __instance)
         {
             try
@@ -156,7 +157,7 @@ public static class PlayAssist
                     _autoJudgeApplied = true;
                 }
             }
-            catch (Exception ex) { Core.WarnOnce(ref _hookErrorLogged, "[PlayAssist] 플레이 보조 훅 실패(게임 판정대로)", ex); }
+            catch (Exception ex) { Core.WarnOnce(ref _warned, "[PlayAssist] Judge 훅 실패(게임 판정대로)", ex); }
         }
     }
 
@@ -165,6 +166,7 @@ public static class PlayAssist
     [HarmonyPatch(typeof(JudgeProcessor), nameof(JudgeProcessor.OnTickEvent))]
     public static class JudgeProcessor_OnTickEvent_Patch
     {
+        private static bool _warned;
         public static void Prefix(JudgeProcessor? __instance, JudgeResult? result)
         {
             try
@@ -182,7 +184,7 @@ public static class PlayAssist
                     _suppressFlash = !__instance.IsAutoJudge && (miss || !IsTickLanePressed(result));
                 }
             }
-            catch (Exception ex) { Core.WarnOnce(ref _hookErrorLogged, "[PlayAssist] 플레이 보조 훅 실패(게임 판정대로)", ex); }
+            catch (Exception ex) { Core.WarnOnce(ref _warned, "[PlayAssist] OnTickEvent 훅 실패(게임 판정대로)", ex); }
         }
 
         public static void Finalizer() => _suppressFlash = false;
@@ -204,8 +206,6 @@ public static class PlayAssist
     // an unpressed long-note tick from JudgeLongTick, a missed head from CheckMissBreak/Missbreak, or any other
     // judgement on a lane that is not held. OnNoteJudged reaches the gear synchronously.
     private static bool _suppressFlash;
-    // 훅 예외는 게임 메서드로 새지 않게 가두고 첫 번만 경고(v2.7.5): 업데이트로 인터롭이 바뀌어도 판정·노트 그리기가 끊기지 않게.
-    private static bool _hookErrorLogged;
 
     // GearObject.PlayNoteEffect -> NoteEffectObject.Play(judge) skips RedStar (no effect entry), so vanilla shows no
     // hit flash for missed ticks. Converted to BlueStar they lit the lane and the gear button as if the key were
@@ -221,6 +221,7 @@ public static class PlayAssist
     [HarmonyPatch(typeof(JudgeProcessor), nameof(JudgeProcessor.SetPressedState))]
     public static class JudgeProcessor_SetPressedState_Patch
     {
+        private static bool _warned;
         public static void Postfix(JudgeProcessor __instance, int lane, bool pressed)
         {
             try
@@ -229,7 +230,7 @@ public static class PlayAssist
                 if (lane >= 0 && lane < LanePressed.Length)
                     LanePressed[lane] = pressed;
             }
-            catch (Exception ex) { Core.WarnOnce(ref _hookErrorLogged, "[PlayAssist] 플레이 보조 훅 실패(게임 판정대로)", ex); }
+            catch (Exception ex) { Core.WarnOnce(ref _warned, "[PlayAssist] SetPressedState 훅 실패(게임 판정대로)", ex); }
         }
     }
 
@@ -249,6 +250,7 @@ public static class PlayAssist
         private static Il2CppSystem.Action<int>? _cachedScoreWrapper, _cachedReverseWrapper, _noOp;
         private static int _lastScore;
         private static bool _scored;
+        private static bool _prefixWarned, _postfixWarned, _finalizerWarned;
 
         private static int Scale(int v) => ModConfig.IsMaxScoreCustom ? ScoreMath.Scale(v, ModConfig.MaxScore) : v;
 
@@ -275,7 +277,7 @@ public static class PlayAssist
                 if (reverse != null)
                     __instance.OnReverseScoreUpdate = countdown ? NoOp() : ReverseWrapper(reverse);
             }
-            catch (Exception ex) { Core.WarnOnce(ref _hookErrorLogged, "[PlayAssist] 점수 훅 실패(게임 점수대로)", ex); }
+            catch (Exception ex) { Core.WarnOnce(ref _prefixWarned, "[PlayAssist] 점수 훅 Prefix 실패(게임 점수대로)", ex); }
         }
 
         public static void Postfix((Il2CppSystem.Action<int>? score, Il2CppSystem.Action<int>? reverse) __state)
@@ -285,7 +287,7 @@ public static class PlayAssist
                 if (ModConfig.ScoreInvertCountdown && __state.reverse != null && _scored)
                     __state.reverse.Invoke(Math.Max(0, MaxScoreTotal - _lastScore));
             }
-            catch (Exception ex) { Core.WarnOnce(ref _hookErrorLogged, "[PlayAssist] 점수 훅 실패(게임 점수대로)", ex); }
+            catch (Exception ex) { Core.WarnOnce(ref _postfixWarned, "[PlayAssist] 점수 훅 Postfix 실패(게임 점수대로)", ex); }
         }
 
         public static void Finalizer(ScoreProcessor __instance, (Il2CppSystem.Action<int>? score, Il2CppSystem.Action<int>? reverse) __state)
@@ -297,7 +299,7 @@ public static class PlayAssist
                 if (__state.score != null) __instance.OnScoreUpdate = __state.score;
                 if (__state.reverse != null) __instance.OnReverseScoreUpdate = __state.reverse;
             }
-            catch (Exception ex) { Core.WarnOnce(ref _hookErrorLogged, "[PlayAssist] 점수 훅 복원 실패", ex); }
+            catch (Exception ex) { Core.WarnOnce(ref _finalizerWarned, "[PlayAssist] 점수 훅 복원 실패", ex); }
         }
 
         private static Il2CppSystem.Action<int> ScoreWrapper(Il2CppSystem.Action<int> original)
@@ -350,6 +352,7 @@ public static class PlayAssist
     [HarmonyPatch(typeof(GearObject), nameof(GearObject.SubscribeObserver))]
     public static class GearObject_SubscribeObserver_Patch
     {
+        private static bool _warned;
         public static void Postfix(GearObject __instance)
         {
             try
@@ -360,7 +363,7 @@ public static class PlayAssist
                 score.targetNumber = MaxScoreTotal;
                 score.StartUpdater(0f, 0f);
             }
-            catch (Exception ex) { Core.WarnOnce(ref _hookErrorLogged, "[PlayAssist] 플레이 보조 훅 실패(게임 판정대로)", ex); }
+            catch (Exception ex) { Core.WarnOnce(ref _warned, "[PlayAssist] SubscribeObserver 훅 실패(게임 판정대로)", ex); }
         }
     }
 

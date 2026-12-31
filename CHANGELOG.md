@@ -2,6 +2,22 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.18.11] - 2026-12-31
+
+### 리팩토링
+- **파서·변환기·정규화기·디코더 긴 메서드 분리 (`Loaders/`):** `SxtgBmsConverter.Convert`/`NormalizeValueWidth`, `GameBmsNormalizer.Normalize`/`Rebuild`, `BmsParser.BuildTimeMapper`, `TextDecoder.Decode`를 역할별 도우미 메서드로 나눴습니다.
+- **패치·미디어·판정바·노트스킨 긴 메서드 분리 (`Managers/`, `Features/`):** `PatchResilience.ApplyAllPatches`/`ResolveDeclaredTargets`, `MediaOverrideManager.LoadAsync`, `JudgmentBar.Draw`, `CustomNoteSkin.EnsureLoadedCore`, `PatchSignatureCheck.CheckMethod`를 단계별 도우미 메서드로 나눴습니다.
+- **중복 코드 및 공통 유틸 통합:** `TextDecoder.TryDecodeStrict` 재사용, `Overlay.DestroySprite` 공통화, `SxtgBmsConverter.IsAsciiAlphaNum`/`CompareMeasureFracSeq` 공유로 중복 코드를 제거했습니다.
+
+### 수정 · 개선
+- **훅별 1회 경고 플래그 분리 (`CustomBga`·`CustomJackets`·`NoteEffects`·`PlayAssist`·`CustomAudioManager`):** 여러 훅이 하나의 `_hookErrorLogged` 플래그를 공유해 동시 장애 시 첫 번째 예외만 남던 문제를 각 훅별 독립 `_warned` 플래그로 고쳤습니다.
+- **생존 가드 보강:** `RandomNoteSkin.EnsureCatalog`의 `prefab.name ?? ""` 및 `CustomNoteSkin.ApplyCustom`의 `note.gameObject?.name ?? "?"` null 가드를 추가했습니다.
+- **성능·정규식 최적화:** `LambdaNames.StateMachineOrdinal` 정규식에 `RegexOptions.Compiled`를 추가하고, `GameBmsNormalizer.WriteRebuiltLines`의 `#MMMCC:` 헤더 작성을 `SxtgBmsConverter.AppendMeasureChannelHeader`로 통합해 마디×채널별 `ToString` 할당을 없앴습니다.
+- **파일 I/O 방어 강화:** `AtomicFile.ReadAllTextShared`에 `TextDecoder.MaxTextBytes` 크기 상한 가드를 추가하고, `AtomicFile.IsTransient`에서 비일시 예외 `EndOfStreamException`을 제외했으며, `OfflineSaveStore.SanitizeName`에 `TextNormalizer.Compose` NFC 정규화를 적용했습니다.
+
+### 테스트
+- BOM 5종 디코딩, NFD→NFC 세이브명 정규화, `#MMMCC:` 헤더 포맷, `(Measure, Frac, Seq)` 정렬, `EndOfStreamException` 비일시 판정 단위 테스트 8건을 추가했습니다(총 774건, Linux·`InvariantGlobalization` 호환).
+
 ## [2.18.10] - 2026-12-30
 
 12월 30일 게임 업데이트를 확인된 빌드로 등록했습니다. 플레이 동작은 그대로입니다.

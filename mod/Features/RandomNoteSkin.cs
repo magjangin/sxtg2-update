@@ -144,7 +144,7 @@ public static class RandomNoteSkin
         {
             var prefab = prefabs[i];
             if (prefab == null) continue;
-            string name = prefab.name;
+            string name = prefab.name ?? "";
             bool effector = false;
             foreach (var e in Effectors)
             {

@@ -55,6 +55,8 @@ internal static class AtomicFile
             try
             {
                 using var fs = new FileStream(path!, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                if (fs.Length > Loaders.TextDecoder.MaxTextBytes)
+                    throw new InvalidDataException($"캐시/텍스트 파일이 너무 큽니다({fs.Length}바이트): '{Path.GetFileName(path)}'");
                 using var reader = new StreamReader(fs, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
                 return reader.ReadToEnd();
             }
@@ -135,7 +137,7 @@ internal static class AtomicFile
     internal static bool IsTransient(Exception ex)
         => ex is UnauthorizedAccessException
            || (ex is IOException && ex is not FileNotFoundException && ex is not DirectoryNotFoundException
-               && ex is not PathTooLongException && ex is not DriveNotFoundException);
+               && ex is not PathTooLongException && ex is not DriveNotFoundException && ex is not EndOfStreamException);
 
     private static void TryDeleteTemp(string tmp)
     {
