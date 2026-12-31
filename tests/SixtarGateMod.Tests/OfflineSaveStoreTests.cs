@@ -31,6 +31,8 @@ public class OfflineSaveStoreTests : IDisposable
     [InlineData("lpt0", "_lpt0")]
     [InlineData("COM¹.dat", "_COM¹.dat")]
     [InlineData("LPT³", "_LPT³")]
+    [InlineData("e\u0301.dat", "é.dat")]
+    [InlineData("\u110F\u1175\u11A8.dat", "킥.dat")]
     public void SanitizeName_FlattensAndNeutralizes(string input, string expected)
         => Assert.Equal(expected, OfflineSaveStore.SanitizeName(input));
 

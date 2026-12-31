@@ -126,6 +126,7 @@ public class AtomicFileTests : IDisposable
     [InlineData(typeof(FileNotFoundException), false)]
     [InlineData(typeof(DirectoryNotFoundException), false)]
     [InlineData(typeof(PathTooLongException), false)]
+    [InlineData(typeof(EndOfStreamException), false)]
     [InlineData(typeof(InvalidOperationException), false)]
     public void IsTransient_OnlySharingStyleFailures(Type exceptionType, bool expected)
         => Assert.Equal(expected, AtomicFile.IsTransient((Exception)Activator.CreateInstance(exceptionType)!));
