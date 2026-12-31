@@ -35,11 +35,7 @@ public static class CustomBga
     private static bool HasEnded(VideoPlayer player)
         => _startedPlayer != IntPtr.Zero && _startedPlayer == player.Pointer
             && player.isPrepared && !player.isLooping && !player.isPlaying;
-    // 훅 예외는 게임 메서드로 새지 않게 가두고 첫 번만 경고(v2.7.4). 업데이트로 UI 필드·인터롭이 바뀌어도
-    // 곡 선택 목록·플레이 화면이 끊기지 않고 게임 원래 동작으로 간다.
-    private static bool _hookErrorLogged;
-
-    internal static bool IsCustomBga(BackgroundUIProcessor p)
+    private static bool IsCustomBga(BackgroundUIProcessor p)
     {
         var album = CustomTrackManager.CurrentSelectedAlbum;
         return Core.IsCustomTrackActive && album != null && album.HasCustomBga && p != null && p.bgaPlayer != null;
@@ -56,6 +52,7 @@ public static class CustomBga
     [HarmonyPatch(typeof(BackgroundUIProcessor), nameof(BackgroundUIProcessor.Initialize))]
     public static class BackgroundUIProcessor_Initialize_Patch
     {
+        private static bool _warned;
         public static void Postfix(BackgroundUIProcessor __instance)
         {
             try
@@ -67,13 +64,14 @@ public static class CustomBga
                 if (IsCustomBga(__instance))
                     MediaOverrideManager.OverrideBGA(__instance.bgaPlayer, CustomTrackManager.CurrentSelectedAlbum!);
             }
-            catch (Exception ex) { Core.WarnOnce(ref _hookErrorLogged, "[BGA] 커스텀 BGA 처리 실패(게임 동작으로)", ex); }
+            catch (Exception ex) { Core.WarnOnce(ref _warned, "[BGA] Initialize 커스텀 BGA 처리 실패(게임 동작으로)", ex); }
         }
     }
 
     [HarmonyPatch]
     public static class BackgroundUIProcessor_VideoCallback_Patch
     {
+        private static bool _warned;
         private static Func<Il2CppObjectBase, BackgroundUIProcessor?>? _getOwner;
 
         public static MethodBase? TargetMethod()
@@ -89,20 +87,21 @@ public static class CustomBga
                 if (p != null && IsCustomBga(p))
                     MediaOverrideManager.OverrideBGA(p.bgaPlayer, CustomTrackManager.CurrentSelectedAlbum!);
             }
-            catch (Exception ex) { Core.WarnOnce(ref _hookErrorLogged, "[BGA] 커스텀 BGA 처리 실패(게임 동작으로)", ex); }
+            catch (Exception ex) { Core.WarnOnce(ref _warned, "[BGA] VideoCallback 커스텀 BGA 처리 실패(게임 동작으로)", ex); }
         }
     }
 
     [HarmonyPatch(typeof(BackgroundUIProcessor), nameof(BackgroundUIProcessor.IsVideoPlayable), MethodType.Getter)]
     public static class BackgroundUIProcessor_IsVideoPlayable_Patch
     {
+        private static bool _warned;
         public static void Postfix(BackgroundUIProcessor __instance, ref bool __result)
         {
             try
             {
                 if (!__result && IsCustomBgaPlayable(__instance)) __result = true;
             }
-            catch (Exception ex) { Core.WarnOnce(ref _hookErrorLogged, "[BGA] 커스텀 BGA 처리 실패(게임 동작으로)", ex); }
+            catch (Exception ex) { Core.WarnOnce(ref _warned, "[BGA] IsVideoPlayable 커스텀 BGA 처리 실패(게임 동작으로)", ex); }
         }
     }
 
@@ -160,6 +159,7 @@ public static class CustomBga
             }
         }
 
+        private static bool _playAfterWarned;
         private static System.Collections.IEnumerator PlayAfter(VideoPlayer player, float delay, int seq)
         {
             yield return new WaitForSeconds(delay);
@@ -169,7 +169,7 @@ public static class CustomBga
                 if (player != null && player.isActiveAndEnabled)
                     StartPlayer(player);
             }
-            catch (Exception ex) { Core.WarnOnce(ref _hookErrorLogged, "[BGA] 커스텀 BGA 지연 재생 실패(게임 동작으로)", ex); }
+            catch (Exception ex) { Core.WarnOnce(ref _playAfterWarned, "[BGA] 커스텀 BGA 지연 재생 실패(게임 동작으로)", ex); }
         }
     }
 
