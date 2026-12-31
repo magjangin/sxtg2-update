@@ -153,17 +153,7 @@ public static partial class LambdaTranslator
             string userDataDir = Path.Combine(gameRoot, "UserData");
             if (!Directory.Exists(userDataDir)) Directory.CreateDirectory(userDataDir);
             _cacheFilePath = Path.Combine(userDataDir, CacheFileName);
-
-            _currentBuildFingerprint = UpdateGuard.BinaryFingerprint;
-            if (string.IsNullOrEmpty(_currentBuildFingerprint) || !UpdateGuard.HasReliableBinaryFingerprint)
-            {
-                var gaInfo = new FileInfo(Path.Combine(gameRoot, "GameAssembly.dll"));
-                string buildId = UpdateGuard.CurrentBuildId ?? "unknown";
-                _currentBuildFingerprint = gaInfo.Exists
-                    ? $"{buildId}|{gaInfo.Length}|{gaInfo.LastWriteTimeUtc.Ticks}"
-                    : $"{buildId}|missing";
-            }
-
+            _currentBuildFingerprint = ResolveCurrentBuildFingerprint(gameRoot);
             _gameAssemblyBase = FindGameAssemblyBase();
         }
         catch (Exception ex)
@@ -171,6 +161,23 @@ public static partial class LambdaTranslator
             LogWarning($"{LOG_PREFIX} 초기화 경고 (실시간 번역 모드로 동작): {ex.Message}");
         }
 
+        LoadCacheOrReset();
+    }
+
+    private static string ResolveCurrentBuildFingerprint(string gameRoot)
+    {
+        if (!string.IsNullOrEmpty(UpdateGuard.BinaryFingerprint) && UpdateGuard.HasReliableBinaryFingerprint)
+            return UpdateGuard.BinaryFingerprint;
+
+        var gaInfo = new FileInfo(Path.Combine(gameRoot, "GameAssembly.dll"));
+        string buildId = UpdateGuard.CurrentBuildId ?? "unknown";
+        return gaInfo.Exists
+            ? $"{buildId}|{gaInfo.Length}|{gaInfo.LastWriteTimeUtc.Ticks}"
+            : $"{buildId}|missing";
+    }
+
+    private static void LoadCacheOrReset()
+    {
         // 캐시 파일이 깨졌거나 못 읽으면 빈 사전으로 시작(전에는 읽기 예외가 나면 지문 비교를 건너뛰어
         // 일부만 읽힌 사전을 지문 확인 없이 그대로 썼음).
         try { LoadCache(); }

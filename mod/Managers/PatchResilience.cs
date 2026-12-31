@@ -341,38 +341,11 @@ public static partial class PatchResilience
         var list = new List<MethodBase?>();
         try
         {
-            var tm = patchType.GetMethod("TargetMethod", AllFlags);
-            if (tm != null && tm.IsStatic && tm.GetParameters().Length == 0)
-            {
-                list.Add(tm.Invoke(null, null) as MethodBase);
+            if (TryCollectCustomTargetMethods(patchType, list))
                 return list;
-            }
 
-            var tms = patchType.GetMethod("TargetMethods", AllFlags);
-            if (tms != null && tms.IsStatic && tms.GetParameters().Length == 0)
-            {
-                if (tms.Invoke(null, null) is System.Collections.IEnumerable seq)
-                {
-                    foreach (var item in seq)
-                        if (item is MethodBase mb) list.Add(mb);
-                }
-                return list;
-            }
-
-            Type? declType = null;
-            string? methodName = null;
-            MethodType methodType = MethodType.Normal;
-            Type[]? argTypes = null;
-
-            foreach (HarmonyPatch attr in patchType.GetCustomAttributes(typeof(HarmonyPatch), false))
-            {
-                var info = attr.info;
-                if (info == null) continue;
-                if (info.declaringType != null) declType = info.declaringType;
-                if (!string.IsNullOrEmpty(info.methodName)) methodName = info.methodName;
-                if (info.methodType.HasValue) methodType = info.methodType.Value;
-                if (info.argumentTypes != null) argTypes = info.argumentTypes;
-            }
+            object[] attrs = patchType.GetCustomAttributes(typeof(HarmonyPatch), false);
+            ReadHarmonyPatchAttribute(attrs, out Type? declType, out string? methodName, out MethodType methodType, out Type[]? argTypes);
 
             if (declType != null && methodType == MethodType.Constructor)
             {
@@ -394,6 +367,48 @@ public static partial class PatchResilience
             logger.Warning($"[Harmony] '{patchType.Name}' 대상 메서드 탐색 중 예외: {inner.GetType().Name}: {inner.Message}{hint}");
         }
         return list;
+    }
+
+    private static bool TryCollectCustomTargetMethods(Type patchType, List<MethodBase?> list)
+    {
+        var tm = patchType.GetMethod("TargetMethod", AllFlags);
+        if (tm != null && tm.IsStatic && tm.GetParameters().Length == 0)
+        {
+            list.Add(tm.Invoke(null, null) as MethodBase);
+            return true;
+        }
+
+        var tms = patchType.GetMethod("TargetMethods", AllFlags);
+        if (tms != null && tms.IsStatic && tms.GetParameters().Length == 0)
+        {
+            if (tms.Invoke(null, null) is System.Collections.IEnumerable seq)
+            {
+                foreach (var item in seq)
+                    if (item is MethodBase mb) list.Add(mb);
+            }
+            return true;
+        }
+        return false;
+    }
+
+    private static void ReadHarmonyPatchAttribute(
+        object[] attrs, out Type? declType, out string? methodName, out MethodType methodType, out Type[]? argTypes)
+    {
+        declType = null;
+        methodName = null;
+        methodType = MethodType.Normal;
+        argTypes = null;
+
+        foreach (var raw in attrs)
+        {
+            if (raw is not HarmonyPatch attr) continue;
+            var info = attr.info;
+            if (info == null) continue;
+            if (info.declaringType != null) declType = info.declaringType;
+            if (!string.IsNullOrEmpty(info.methodName)) methodName = info.methodName;
+            if (info.methodType.HasValue) methodType = info.methodType.Value;
+            if (info.argumentTypes != null) argTypes = info.argumentTypes;
+        }
     }
 
     private static MethodBase? ResolveNamedMethodTarget(

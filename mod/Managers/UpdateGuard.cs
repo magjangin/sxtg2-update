@@ -320,34 +320,44 @@ public static class UpdateGuard
             }
 
             CurrentBuildId = SteamManifest.BuildId(acfText) ?? binaryMatch;
-            // Steam이 새 빌드를 받았거나 받을 준비가 됐는데 아직 적용 전(AutoUpdateBehavior=0은 업데이트를 막지 못함)
-            string? pending = SteamManifest.PendingBuild(acfText);
-            if (pending != null)
-                Melon<Core>.Logger.Warning(
-                    $"{LOG_PREFIX} Steam이 게임 업데이트(빌드 {pending})를 기다리고 있습니다: 다음 실행 때 게임 파일이 바뀔 수 있습니다. " +
-                    "바뀐 뒤 첫 실행에서 패치 결과 요약과 이 [UpdateGuard] 경고를 확인하세요.");
-            // 파일 누락·손상 표시: Steam이 다음 실행(또는 검증) 때 파일을 다시 받으며 고정 빌드가 최신으로 바뀔 수 있다(v2.10.3)
-            if (SteamManifest.FilesNeedRepair(acfText))
-                Melon<Core>.Logger.Warning(
-                    $"{LOG_PREFIX} Steam이 게임 파일을 누락·손상으로 표시했습니다(StateFlags): 다음 실행이나 파일 검증 때 다시 받으면서 " +
-                    "최신 빌드로 바뀔 수 있습니다. 빌드를 고정해 쓰는 중이면 게임 폴더를 먼저 백업하세요.");
-
-            // .acf가 검증된 빌드라고 해도 바이너리 크기나 PE TimeDateStamp가 기록과 다르면 실제로는 다른 빌드
-            if (CurrentBuildId != null && ga.Exists
-                && VerifiedGameAssemblies.TryGetValue(CurrentBuildId, out var expected)
-                && (expected.Size != ga.Length || (gaStamp != "?" && !string.Equals(expected.Stamp, gaStamp, StringComparison.OrdinalIgnoreCase))))
-            {
-                Melon<Core>.Logger.Warning(
-                    $"{LOG_PREFIX} 매니페스트는 빌드 {CurrentBuildId}인데 GameAssembly가 기록({expected.Size:N0}바이트, PE {expected.Stamp})과 다름 ({gaInfo}). " +
-                    "매니페스트를 고쳤거나 게임 파일이 바뀐 것입니다.");
-                CurrentBuildId = binaryMatch ?? CurrentBuildId + "?"; // "?"를 붙여 검증 목록과 안 맞게 함
-            }
+            LogSteamManifestWarnings(acfText);
+            CurrentBuildId = VerifyManifestAgainstBinary(CurrentBuildId, binaryMatch, ga, gaStamp, gaInfo);
         }
         catch (Exception ex)
         {
             Melon<Core>.Logger.Warning($"{LOG_PREFIX} 빌드 확인 실패: {ex.Message}");
         }
         return gaInfo;
+    }
+
+    private static void LogSteamManifestWarnings(string acfText)
+    {
+        // Steam이 새 빌드를 받았거나 받을 준비가 됐는데 아직 적용 전(AutoUpdateBehavior=0은 업데이트를 막지 못함)
+        string? pending = SteamManifest.PendingBuild(acfText);
+        if (pending != null)
+            Melon<Core>.Logger.Warning(
+                $"{LOG_PREFIX} Steam이 게임 업데이트(빌드 {pending})를 기다리고 있습니다: 다음 실행 때 게임 파일이 바뀔 수 있습니다. " +
+                "바뀐 뒤 첫 실행에서 패치 결과 요약과 이 [UpdateGuard] 경고를 확인하세요.");
+        // 파일 누락·손상 표시: Steam이 다음 실행(또는 검증) 때 파일을 다시 받으며 고정 빌드가 최신으로 바뀔 수 있다(v2.10.3)
+        if (SteamManifest.FilesNeedRepair(acfText))
+            Melon<Core>.Logger.Warning(
+                $"{LOG_PREFIX} Steam이 게임 파일을 누락·손상으로 표시했습니다(StateFlags): 다음 실행이나 파일 검증 때 다시 받으면서 " +
+                "최신 빌드로 바뀔 수 있습니다. 빌드를 고정해 쓰는 중이면 게임 폴더를 먼저 백업하세요.");
+    }
+
+    private static string? VerifyManifestAgainstBinary(string? buildId, string? binaryMatch, FileInfo ga, string gaStamp, string gaInfo)
+    {
+        // .acf가 검증된 빌드라고 해도 바이너리 크기나 PE TimeDateStamp가 기록과 다르면 실제로는 다른 빌드
+        if (buildId != null && ga.Exists
+            && VerifiedGameAssemblies.TryGetValue(buildId, out var expected)
+            && (expected.Size != ga.Length || (gaStamp != "?" && !string.Equals(expected.Stamp, gaStamp, StringComparison.OrdinalIgnoreCase))))
+        {
+            Melon<Core>.Logger.Warning(
+                $"{LOG_PREFIX} 매니페스트는 빌드 {buildId}인데 GameAssembly가 기록({expected.Size:N0}바이트, PE {expected.Stamp})과 다름 ({gaInfo}). " +
+                "매니페스트를 고쳤거나 게임 파일이 바뀐 것입니다.");
+            return binaryMatch ?? buildId + "?"; // "?"를 붙여 검증 목록과 안 맞게 함
+        }
+        return buildId;
     }
 
     private static string? FindMatchingBinaryBuild(long size, string stamp)
