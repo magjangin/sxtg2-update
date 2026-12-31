@@ -83,16 +83,18 @@ public static class CustomMarathon
         else
         {
             _resultShownAt = -1f;
-            bool inPlayFlow = string.Equals(sceneName, "Renewal_Play", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(sceneName, "Loading", StringComparison.OrdinalIgnoreCase)
-                || sceneName.IndexOf("PlayLoading", StringComparison.OrdinalIgnoreCase) >= 0;
-            if (!_startingNext && !inPlayFlow)
+            if (!_startingNext && !IsPlayFlowScene(sceneName))
             {
                 IsActive = false;
                 Queue.Clear();
             }
         }
     }
+
+    private static bool IsPlayFlowScene(string sceneName)
+        => string.Equals(sceneName, "Renewal_Play", StringComparison.OrdinalIgnoreCase)
+           || string.Equals(sceneName, "Loading", StringComparison.OrdinalIgnoreCase)
+           || sceneName.IndexOf("PlayLoading", StringComparison.OrdinalIgnoreCase) >= 0;
 
     /// <summary>
     /// 마라톤을 접고 상태를 모두 비운다(Esc 중단, 다음 곡 시작 실패, Core의 GotoMusicSelect Prefix 예외). 전에는 세 곳이
@@ -231,6 +233,10 @@ public static class CustomMarathon
         }
     }
 
+    private const float ResultBannerWidth = 640f;
+    private const float ResultBannerHeight = 34f;
+    private const float ResultBannerY = 18f;
+    private const int ResultBannerFontSize = 16;
     private static readonly Color BannerBack = Overlay.Rgba(0.05f, 0.05f, 0.08f, 0.75f), BannerText = Overlay.Rgba(1f, 1f, 1f, 0.95f);
     private static int _bannerSecond = -1;
     private static string _banner = "";
@@ -256,8 +262,8 @@ public static class CustomMarathon
                 _banner = $"MARATHON {_played}/{_total}  ·  COMPLETE  ·  [Enter] menu  [Esc] stop";
             }
         }
-        var box = new Box(Overlay.ScreenWidth / 2f - 320f, 18f, 640f, 34f);
+        var box = new Box(Overlay.ScreenWidth / 2f - ResultBannerWidth / 2f, ResultBannerY, ResultBannerWidth, ResultBannerHeight);
         Overlay.Rect(box, BannerBack);
-        Overlay.Label(box, _banner, BannerText, 16, TextAnchor.MiddleCenter, outline: true);
+        Overlay.Label(box, _banner, BannerText, ResultBannerFontSize, TextAnchor.MiddleCenter, outline: true);
     }
 }

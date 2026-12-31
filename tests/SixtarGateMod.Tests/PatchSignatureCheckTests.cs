@@ -407,4 +407,33 @@ public class PatchSignatureCheckTests
         Assert.NotNull(PatchSignatureCheck.Check(typeof(InjectConstPatch), new MethodBase[] { run }, new List<string>()));
         Assert.NotNull(PatchSignatureCheck.Check(typeof(InjectConstByIndexPatch), new MethodBase[] { run }, new List<string>()));
     }
+
+    private static class PositionalAndSpecialPatch
+    {
+        public static void Prefix(int __0, int __unknown) { }
+    }
+
+    private static class OutOfRangePositionalPatch
+    {
+        public static void Prefix(int __5) { }
+    }
+
+    private static class PositionalTarget
+    {
+        public static void Call(int x) { }
+    }
+
+    [Fact]
+    public void PositionalAndUnknownSpecialParameters_ReportExpectedDiagnostics()
+    {
+        var call = typeof(PositionalTarget).GetMethod(nameof(PositionalTarget.Call))!;
+        var warnings = new List<string>();
+        Assert.Null(PatchSignatureCheck.Check(typeof(PositionalAndSpecialPatch), new MethodBase[] { call }, warnings));
+        Assert.Single(warnings);
+        Assert.Contains("__unknown", warnings[0]);
+
+        string? outOfRange = PatchSignatureCheck.Check(typeof(OutOfRangePositionalPatch), new MethodBase[] { call }, new List<string>());
+        Assert.NotNull(outOfRange);
+        Assert.Contains("__5", outOfRange);
+    }
 }

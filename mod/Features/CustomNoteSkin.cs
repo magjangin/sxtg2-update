@@ -102,14 +102,19 @@ public static class CustomNoteSkin
 
     private static long _lastNotesStamp = -1;
 
-    private static long ComputeFolderStamp(string folder)
+    private static bool TryComputeFolderStamp(string folder, out long stamp)
     {
-        if (!Directory.Exists(folder)) return 0;
-        try { return HwaStamp.FoldFiles(GetPngFiles(new DirectoryInfo(folder))); }
+        stamp = 0;
+        if (!Directory.Exists(folder)) return true;
+        try
+        {
+            stamp = HwaStamp.FoldFiles(GetPngFiles(new DirectoryInfo(folder)));
+            return true;
+        }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Core.DebugLog($"{LOG_PREFIX} 폴더 지문 계산 실패: {ex.Message}");
-            return 0;
+            Core.DebugLog($"{LOG_PREFIX} 폴더 지문 계산 실패(이전 지문 유지): {ex.Message}");
+            return false;
         }
     }
 
@@ -122,7 +127,11 @@ public static class CustomNoteSkin
         ResetForNewPlay();
         if (ModConfig.CustomNotes && !ModConfig.RandomNoteSkin)
         {
-            long stamp = ComputeFolderStamp(FolderPath);
+            if (!TryComputeFolderStamp(FolderPath, out long stamp))
+            {
+                if (!_loaded) EnsureLoadedCore(forceReload: false, out _);
+                return;
+            }
             bool changed = stamp != _lastNotesStamp;
             if (!_loaded || changed)
             {

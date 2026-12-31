@@ -34,7 +34,7 @@ Mono 時代の MOD **sxtg2** の機能を、現在の IL2CPP ビルドに移植�
 
 | 項目 | バージョン |
 | --- | --- |
-| ゲーム | Sixtar Gate: STARTRAIL（Steam AppID `1802720`、Build ID `26218612`、`26455233`、`26945073` で確認済み） |
+| ゲーム | Sixtar Gate: STARTRAIL（Steam AppID `1802720`、Build ID `26218612`、`26455233`、`26945073`、`27780741` で確認済み） |
 | MOD ローダー | MelonLoader **0.7.5** または 0.7.3（.NET 6） |
 | ビルド時 | .NET SDK 8.0 以降（MOD 本体は `net6.0` ターゲット、単体テスト・ツールは `net8.0`） |
 

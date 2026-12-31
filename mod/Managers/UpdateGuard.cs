@@ -172,7 +172,7 @@ public static class UpdateGuard
         return d;
     }
 
-    /// <summary>MelonLoader와 Il2CppInterop 어셈블리 버전("ML 0.7.3.0 / Interop 1.4.6.0"). 못 읽으면 "?".</summary>
+    /// <summary>MelonLoader와 Il2CppInterop 어셈블리 버전("ML 0.7.5.0 / Interop 1.5.1.0"). 못 읽으면 "?".</summary>
     private static string LoaderVersion()
     {
         try
@@ -229,26 +229,7 @@ public static class UpdateGuard
             bool allApplied = skippedIcf == 0 && skippedPreflight == 0 && failed == 0;
             bool reliableFp = HasReliableBinaryFingerprint;
             bool verified = IsVerified;
-            string verdict;
-            if (criticalMissing > 0)
-                verdict = $"문제 있음: 필수 패치 {criticalMissing}개가 빠졌습니다. 게임 업데이트로 모드가 깨졌을 가능성이 큽니다 (모드 수정 필요)";
-            else if (!allApplied)
-                verdict = $"일부 패치 빠짐 (ICF {skippedIcf}, 사전 검사(JIT·시그니처·준비) {skippedPreflight}, 실패 {failed}): 해당 기능만 동작하지 않습니다";
-            else if (fallbackResolved > 0)
-                verdict = $"패치는 전부 붙었지만 {fallbackResolved}개는 업데이트로 바뀐 대상을 대체 해석으로 찾았습니다([Harmony/Resolve] 경고): " +
-                          "커스텀 곡 1곡을 결과 화면까지 플레이해 확인하고 해당 [HarmonyPatch]를 새 시그니처로 고치세요";
-            else if (unverifiedLambdas > 0)
-                verdict = $"패치는 전부 붙었지만 람다 {unverifiedLambdas}개는 기계어로 확인하지 못했습니다([LambdaTranslator] 경고): " +
-                          "해당 화면/기능을 실기로 확인하고 필요하면 tools/version_diff/dis.py로 본문을 점검하세요";
-            else if (!reliableFp)
-                verdict = "패치는 전부 붙었지만 게임 바이너리 지문을 충분히 읽지 못했습니다: global-metadata.dat·GameAssembly.dll 접근 권한을 확인하세요";
-            else if (ListVerified && !_fingerprintChanged)
-                verdict = "정상 (검증된 빌드, 패치 전부 적용" + (_locallyVerified != null ? $", 이 PC 실기 확인: {_locallyVerified})" : ")");
-            else if (_locallyVerified != null)
-                verdict = $"정상 (이 PC에서 실기 플레이로 확인된 빌드: {_locallyVerified}, 패치 전부 적용)";
-            else
-                verdict = "패치는 전부 붙었지만 이 빌드의 동작은 검증되지 않았습니다: 커스텀 곡 1곡을 결과 화면까지 플레이해 확인하세요" +
-                          (_fingerprintChanged ? $" (달라진 것: {_fingerprintChangeNote})" : "");
+            string verdict = BuildPatchVerdict(allApplied, skippedIcf, skippedPreflight, failed, criticalMissing, fallbackResolved, unverifiedLambdas, reliableFp);
 
             if (criticalMissing > 0 || !allApplied || fallbackResolved > 0 || unverifiedLambdas > 0 || !verified)
                 Melon<Core>.Logger.Warning($"{LOG_PREFIX} 업데이트 점검 결과: {verdict}");
@@ -271,6 +252,30 @@ public static class UpdateGuard
         {
             Melon<Core>.Logger.Warning($"{LOG_PREFIX} 업데이트 점검 요약 실패: {ex.Message}");
         }
+    }
+
+    private static string BuildPatchVerdict(
+        bool allApplied, int skippedIcf, int skippedPreflight, int failed, int criticalMissing,
+        int fallbackResolved, int unverifiedLambdas, bool reliableFp)
+    {
+        if (criticalMissing > 0)
+            return $"문제 있음: 필수 패치 {criticalMissing}개가 빠졌습니다. 게임 업데이트로 모드가 깨졌을 가능성이 큽니다 (모드 수정 필요)";
+        if (!allApplied)
+            return $"일부 패치 빠짐 (ICF {skippedIcf}, 사전 검사(JIT·시그니처·준비) {skippedPreflight}, 실패 {failed}): 해당 기능만 동작하지 않습니다";
+        if (fallbackResolved > 0)
+            return $"패치는 전부 붙었지만 {fallbackResolved}개는 업데이트로 바뀐 대상을 대체 해석으로 찾았습니다([Harmony/Resolve] 경고): " +
+                   "커스텀 곡 1곡을 결과 화면까지 플레이해 확인하고 해당 [HarmonyPatch]를 새 시그니처로 고치세요";
+        if (unverifiedLambdas > 0)
+            return $"패치는 전부 붙었지만 람다 {unverifiedLambdas}개는 기계어로 확인하지 못했습니다([LambdaTranslator] 경고): " +
+                   "해당 화면/기능을 실기로 확인하고 필요하면 tools/version_diff/dis.py로 본문을 점검하세요";
+        if (!reliableFp)
+            return "패치는 전부 붙었지만 게임 바이너리 지문을 충분히 읽지 못했습니다: global-metadata.dat·GameAssembly.dll 접근 권한을 확인하세요";
+        if (ListVerified && !_fingerprintChanged)
+            return "정상 (검증된 빌드, 패치 전부 적용" + (_locallyVerified != null ? $", 이 PC 실기 확인: {_locallyVerified})" : ")");
+        if (_locallyVerified != null)
+            return $"정상 (이 PC에서 실기 플레이로 확인된 빌드: {_locallyVerified}, 패치 전부 적용)";
+        return "패치는 전부 붙었지만 이 빌드의 동작은 검증되지 않았습니다: 커스텀 곡 1곡을 결과 화면까지 플레이해 확인하세요" +
+               (_fingerprintChanged ? $" (달라진 것: {_fingerprintChangeNote})" : "");
     }
 
     private static void SaveState(string gameRoot, int applied, string? verifiedPlay)
@@ -298,18 +303,7 @@ public static class UpdateGuard
                 gaStamp = BuildFingerprint.PeTimestamp(ReadHead(ga.FullName, 0x1000));
             }
             gaInfo = ga.Exists ? $"GameAssembly {ga.Length:N0}바이트, PE {gaStamp}, {ga.LastWriteTime:yyyy-MM-dd HH:mm}" : "GameAssembly 없음";
-            string? binaryMatch = null;
-            if (ga.Exists && gaStamp != "?")
-            {
-                foreach (var kv in VerifiedGameAssemblies)
-                {
-                    if (kv.Value.Size == ga.Length && string.Equals(kv.Value.Stamp, gaStamp, StringComparison.OrdinalIgnoreCase))
-                    {
-                        binaryMatch = kv.Key;
-                        break;
-                    }
-                }
-            }
+            string? binaryMatch = ga.Exists ? FindMatchingBinaryBuild(ga.Length, gaStamp) : null;
 
             // 매니페스트는 Steam이 게임 실행 때 고쳐 쓰므로 공유 읽기·재시도(SteamManifest.ReadText). 그래도 못 읽으면
             // 매니페스트 없는 설치와 같게 바이너리로 판별한다(전에는 예외로 빌드 ID 없이 끝나 검증된 빌드도 경고, v2.8.4).
@@ -354,6 +348,17 @@ public static class UpdateGuard
             Melon<Core>.Logger.Warning($"{LOG_PREFIX} 빌드 확인 실패: {ex.Message}");
         }
         return gaInfo;
+    }
+
+    private static string? FindMatchingBinaryBuild(long size, string stamp)
+    {
+        if (stamp == "?") return null;
+        foreach (var kv in VerifiedGameAssemblies)
+        {
+            if (kv.Value.Size == size && string.Equals(kv.Value.Stamp, stamp, StringComparison.OrdinalIgnoreCase))
+                return kv.Key;
+        }
+        return null;
     }
 
     private static void LogBuildVerdict(string gaInfo)

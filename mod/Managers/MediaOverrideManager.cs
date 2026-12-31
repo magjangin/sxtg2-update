@@ -351,9 +351,12 @@ public static class MediaOverrideManager
         // JPG, 16-bit / interlaced PNG or a failed upload: synchronous decoder (reusing bytes read on worker when available).
         // 파일 읽기 자체가 실패한 경우에는 메인 스레드에서 같은 파일을 다시 읽지 않는다.
         if (sprite == null && !ioFailed)
+        {
+            string label = album.JacketPath ?? path;
             sprite = rawBytes != null
-                ? LoadSpriteFromBytes(rawBytes, album.JacketPath!)
-                : LoadSpriteFromFile(album.JacketPath!);
+                ? LoadSpriteFromBytes(rawBytes, label)
+                : LoadSpriteFromFile(label);
+        }
         return sprite;
     }
 

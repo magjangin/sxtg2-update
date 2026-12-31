@@ -385,7 +385,7 @@ public static partial class PatchResilience
     {
         var excluded = excludeNames.Length > 0 ? new HashSet<string>(excludeNames, StringComparer.Ordinal) : null;
         var seen = new HashSet<string>(StringComparer.Ordinal);
-        var actions = new List<Action<T, T>>();
+        var entries = new List<(string Name, Action<T, T> Copy)>();
         for (Type? t = typeof(T); t != null && t != typeof(Il2CppObjectBase) && t != typeof(object); t = t.BaseType)
         {
             foreach (var prop in t.GetProperties(InstanceDeclared))
@@ -401,7 +401,7 @@ public static partial class PatchResilience
                     var srcParam = Expression.Parameter(typeof(T), "src");
                     var dstParam = Expression.Parameter(typeof(T), "dst");
                     var assign = Expression.Assign(Expression.Property(dstParam, prop), Expression.Property(srcParam, prop));
-                    actions.Add(Expression.Lambda<Action<T, T>>(assign, srcParam, dstParam).Compile());
+                    entries.Add((prop.Name, Expression.Lambda<Action<T, T>>(assign, srcParam, dstParam).Compile()));
                 }
                 catch
                 {
@@ -410,14 +410,14 @@ public static partial class PatchResilience
             }
         }
 
-        var copyArray = actions.ToArray();
+        var copyArray = entries.ToArray();
         return (src, dst) =>
         {
             if (src == null || dst == null) return;
             for (int i = 0; i < copyArray.Length; i++)
             {
-                try { copyArray[i](src, dst); }
-                catch (Exception ex) { Core.DebugLog($"[PropertyCloner] 속성 #{i} 복제 실패(건너뜀): {ex.Message}"); }
+                try { copyArray[i].Copy(src, dst); }
+                catch (Exception ex) { Core.DebugLog($"[PropertyCloner] 속성 '{copyArray[i].Name}' 복제 실패(건너뜀): {ex.Message}"); }
             }
         };
     }

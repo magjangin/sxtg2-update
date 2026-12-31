@@ -200,30 +200,39 @@ public static class PatchSignatureCheck
             // __0, __1 등 위치 인자: 대상의 idx번째 인자 형식과 대조
             if (name.StartsWith("__", StringComparison.Ordinal))
             {
-                if (int.TryParse(name.AsSpan(2), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int idx) && idx >= 0)
-                {
-                    if (idx >= targetParams.Length)
-                        return $"위치 인자 '{name}'가 대상 인자 수({targetParams.Length})를 벗어남 (대상 인자: {ParamList(targetParams)})";
-                    string? posErr = Compare(pt, Strip(targetParams[idx].ParameterType), p.ParameterType.IsByRef, name, target, warnings);
-                    if (posErr != null) return posErr;
-                }
-                else
-                {
-                    warnings.Add($"{Describe(target)}: 알 수 없는 Harmony 특수 인자 '{name}' (오타 확인 필요)");
-                }
+                string? posErr = CheckPositionalParameter(target, targetParams, name, pt, p.ParameterType.IsByRef, warnings);
+                if (posErr != null) return posErr;
                 continue;
             }
 
-            ParameterInfo? tp = null;
-            foreach (var cand in targetParams)
-                if (string.Equals(cand.Name, name, StringComparison.Ordinal)) { tp = cand; break; }
-            if (tp == null)
-                return $"대상에 '{name}' 인자가 없음 (대상 인자: {ParamList(targetParams)})";
-
-            string? err = Compare(pt, Strip(tp.ParameterType), p.ParameterType.IsByRef, name, target, warnings);
+            string? err = CheckNamedParameter(target, targetParams, name, pt, p.ParameterType.IsByRef, warnings);
             if (err != null) return err;
         }
         return null;
+    }
+
+    private static string? CheckPositionalParameter(
+        MethodBase target, ParameterInfo[] targetParams, string name, Type pt, bool isByRef, List<string> warnings)
+    {
+        if (int.TryParse(name.AsSpan(2), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int idx) && idx >= 0)
+        {
+            if (idx >= targetParams.Length)
+                return $"위치 인자 '{name}'가 대상 인자 수({targetParams.Length})를 벗어남 (대상 인자: {ParamList(targetParams)})";
+            return Compare(pt, Strip(targetParams[idx].ParameterType), isByRef, name, target, warnings);
+        }
+        warnings.Add($"{Describe(target)}: 알 수 없는 Harmony 특수 인자 '{name}' (오타 확인 필요)");
+        return null;
+    }
+
+    private static string? CheckNamedParameter(
+        MethodBase target, ParameterInfo[] targetParams, string name, Type pt, bool isByRef, List<string> warnings)
+    {
+        foreach (var cand in targetParams)
+        {
+            if (string.Equals(cand.Name, name, StringComparison.Ordinal))
+                return Compare(pt, Strip(cand.ParameterType), isByRef, name, target, warnings);
+        }
+        return $"대상에 '{name}' 인자가 없음 (대상 인자: {ParamList(targetParams)})";
     }
 
     private static string? CheckInstanceParameter(MethodBase target, Type pt, List<string> warnings)

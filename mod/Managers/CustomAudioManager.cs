@@ -65,7 +65,10 @@ public static class CustomAudioManager
         PatchResilience.CreateValueGetter<float>(typeof(SoundModuleForFMOD), "CurrectionVolume", "CorrectionVolume");
 
     private static float GetCorrectionVolume(SoundModuleForFMOD module)
-        => _getCurrectionVolume != null ? _getCurrectionVolume(module) : 1f;
+    {
+        float value = _getCurrectionVolume != null ? _getCurrectionVolume(module) : 1f;
+        return float.IsFinite(value) ? value : 1f;
+    }
 
     /// <param name="loop">
     /// 곡 선택 프리뷰는 반복한다(v2.6.4). 전에는 본곡과 같이 LOOP_OFF라 프리뷰 파일(보통 15~30초)이 끝나면 곡을 다시
@@ -139,7 +142,6 @@ public static class CustomAudioManager
         // Unity null 비교·보정 볼륨 getter(IL2CPP 호출)를 아예 부르지 않도록 관리 조건을 먼저 본다.
         if (Streams.Count == 0 || module == null) return;
         float correction = GetCorrectionVolume(module);
-        if (!float.IsFinite(correction)) correction = 1f;
         foreach (var pair in Streams)
         {
             try

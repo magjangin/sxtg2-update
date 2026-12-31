@@ -244,7 +244,7 @@ $notes = @"
 $(if ($changelogBody) { $changelogBody } else { "$tag" })
 
 ## 설치
-${bt}SixtarGateMod.dll${bt}을 ${bt}{게임 폴더}\Mods\${bt}에 넣습니다 (MelonLoader 0.7.3 필요). 게임 빌드 $gameBuild 기준이며, 게임 실행 중에는 DLL이 잠겨 있으니 종료 후 복사하세요.
+${bt}SixtarGateMod.dll${bt}을 ${bt}{게임 폴더}\Mods\${bt}에 넣습니다 (MelonLoader 0.7.5 필요). 게임 빌드 $gameBuild 기준이며, 게임 실행 중에는 DLL이 잠겨 있으니 종료 후 복사하세요.
 
 ## 릴리즈 스크립트 검증
 - Release 빌드 성공, $testLine

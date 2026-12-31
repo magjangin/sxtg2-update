@@ -34,7 +34,7 @@
 
 | 项目 | 版本 |
 | --- | --- |
-| 游戏 | Sixtar Gate: STARTRAIL（Steam AppID `1802720`，已在 Build ID `26218612`、`26455233`、`26945073` 上确认） |
+| 游戏 | Sixtar Gate: STARTRAIL（Steam AppID `1802720`，已在 Build ID `26218612`、`26455233`、`26945073`、`27780741` 上确认） |
 | 模组加载器 | MelonLoader **0.7.5** 或 0.7.3（.NET 6） |
 | 构建时 | .NET SDK 8.0 或更高版本（模组本体以 `net6.0` 为目标，单元测试和工具为 `net8.0`） |
 

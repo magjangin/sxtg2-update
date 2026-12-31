@@ -200,8 +200,9 @@ public static class GameBmsNormalizer
             int count = data.Length / 2;
             for (int i = 0; i < count; i++)
             {
-                string token = data.Substring(i * 2, 2);
-                if (token == "00") continue;
+                int at = i * 2;
+                if (data[at] == '0' && data[at + 1] == '0') continue;
+                string token = data.Substring(at, 2);
                 float bpm = 0f;
                 if (channel == 3)
                 {
@@ -242,8 +243,9 @@ public static class GameBmsNormalizer
             int count = data.Length / 2;
             for (int i = 0; i < count; i++)
             {
-                string token = data.Substring(i * 2, 2);
-                if (token == "00") continue;
+                int at = i * 2;
+                if (data[at] == '0' && data[at + 1] == '0') continue;
+                string token = data.Substring(at, 2);
                 if (definitions.TryGetValue(token, out double units))
                     found.Add((Position(starts, scales, measure, (double)i / count), found.Count, units / 192.0));
                 else undefined = true;
@@ -377,7 +379,7 @@ public static class GameBmsNormalizer
                 int idx = Math.Min(resolution - 1, (int)Math.Round(frac * resolution));
                 line[idx] = channel >= 50 && line[idx] != 0 ? 0 : value;
             }
-            if (channel >= 50 && Array.TrueForAll(line, v => v == 0)) continue;
+            if (channel >= 50 && AllZero(line)) continue;
             SxtgBmsConverter.AppendMeasureChannelHeader(sb, measure, channel);
             foreach (int value in line) AppendBase36(sb, value);
             sb.Append('\n');
@@ -448,6 +450,13 @@ public static class GameBmsNormalizer
         measure = (line[1] - '0') * 100 + (line[2] - '0') * 10 + (line[3] - '0');
         channel = (line[4] - '0') * 10 + (line[5] - '0');
         data = SxtgBmsConverter.DataPart(line);
+        return true;
+    }
+
+    private static bool AllZero(int[] values)
+    {
+        for (int i = 0; i < values.Length; i++)
+            if (values[i] != 0) return false;
         return true;
     }
 

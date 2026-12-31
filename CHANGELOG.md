@@ -2,6 +2,24 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.18.12] - 2026-12-31
+
+### 리팩토링
+- **매니저·패치 준비 단계 분리 (`UpdateGuard`·`PatchResilience`·`PatchSignatureCheck`·`LambdaTranslator`):** `BuildPatchVerdict`/`FindMatchingBinaryBuild`, `PrepareSinglePatch`/`HasSignatureMismatch`, `CheckPositionalParameter`/`CheckNamedParameter`, `TryBindCachedCoroutine` 헬퍼를 분리해 긴 메서드와 중첩 분기를 정리했습니다.
+- **매직 상수·중복 상수 통합 (`AtomicFile`·`ModConfig`·`CustomMarathon`):** 재시도 간격 `RetryStepMs`, 기본 점수 `DefaultMaxScore`, 키뷰어 기본 색 상수, 마라톤 결과 배너 크기/위치 상수 및 `IsPlayFlowScene` 헬퍼로 통합했습니다.
+
+### 수정 · 개선
+- **안정성·생존 가드 보강 (`CustomNoteSkin`·`CustomAudioManager`·`MediaOverrideManager`):** `TryComputeFolderStamp`로 일시 I/O 실패 시 이전 스탬프를 유지하고, `GetCorrectionVolume`의 비유한 값(`NaN`/`Infinity`)을 `1f`로 방어하며, 자켓 폴백 경로 null 가드를 보강했습니다.
+- **업데이트 내성·진단 강화 (`PatchResilience.Accessors`·`LambdaTranslator.NativeScan`·`UpdateGuard`):** `CreatePropertyCloner` 실패 로그에 실제 속성 이름을 표시하고, `SafeReadableBytes`의 주소 계산을 `ulong` 오버플로 안전 연산으로 바꿨으며, `UpdateGuard` 주석의 로더 버전 표기를 최신화했습니다.
+- **성능·할당 최적화 (`GameBmsNormalizer`·`LambdaTranslator.CacheAndReflection`):** BPM/STOP 채널의 `"00"` 빈칸을 `Substring` 할당 전에 스킵하고, 5x 롱노트 상쇄 검사를 무할당 `AllZero`로 바꿨으며, `SortByOrdinal`의 문자열 결합 할당을 제거했습니다.
+- **인코딩·플랫폼 경계 일관화 (`TextDecoder`·`ModConfig`·`AtomicFile`):** `DecodeNormalized`를 통해 설정 마이그레이션에서도 NFD→NFC 조합과 단독 CR 정규화를 동일하게 적용하고, `AtomicFile.ReadAllTextShared`에 단독 CR 정규화를 추가했습니다.
+
+### 문서 · 릴리스 도구
+- 4개 언어 `README`의 확인된 빌드 ID 목록에 `27780741`을 반영하고, `tools/release.ps1` 릴리스 노트 설치 안내의 MelonLoader 버전을 `0.7.5`로 맞췄습니다.
+
+### 테스트
+- 단독 CR 캐시 읽기, `DecodeNormalized`(NFD+CR), `"00"` 빈 토큰 스킵·5x 롱노트 상쇄, 위치 인자 범위 초과·알 수 없는 `__` 특수 인자 경고 단위 테스트 4건을 추가했습니다(총 778건).
+
 ## [2.18.11] - 2026-12-31
 
 ### 리팩토링

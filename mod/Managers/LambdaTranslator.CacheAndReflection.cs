@@ -51,22 +51,8 @@ public static partial class LambdaTranslator
         // 1단계 래퍼 (Fast-Path)
         if (!_retranslating && _entries.TryGetValue(key, out var cached))
         {
-            var nested = outerType.GetNestedType(cached.ClosureTypeName, BindingFlags.Public | BindingFlags.NonPublic);
-            var moveNext = nested != null ? AccessTools.Method(nested, cached.MethodName) : null;
-            string? why = moveNext == null ? "상태머신/메서드 없음" : RvaMismatch(moveNext, cached);
-            if (nested != null && moveNext != null && why == null)
-            {
-                BindState(nested, out getState, out setState);
-                _resolvedMethods[key] = moveNext;
-                _fastHits++;
-                if (getState == null || setState == null)
-                {
-                    if (!How.Unverified(cached.How)) _unverifiedCount++;
-                    LogWarning($"{LOG_PREFIX} '{key}' {nested.Name}에 상태 필드(<>1__state)가 없음 → 패치는 붙지만 아무것도 안 함");
-                }
-                WarnIfUnverified(key, cached);
-                return moveNext;
-            }
+            var fast = TryBindCachedCoroutine(key, outerType, cached, out getState, out setState, out string? why);
+            if (fast != null) return fast;
             LogWarning($"{LOG_PREFIX} '{key}' 캐시 항목({cached.ClosureTypeName})이 현재 바이너리와 달라 재번역합니다: {why}");
         }
 
@@ -108,6 +94,33 @@ public static partial class LambdaTranslator
         _resolvedMethods[key] = chosen.MoveNext;
         RecordTranslation(key, outerType, outerType, chosen.MoveNext, -1, how, matches.Count);
         return chosen.MoveNext;
+    }
+
+    private static MethodInfo? TryBindCachedCoroutine(
+        string key,
+        Type outerType,
+        LambdaEntry cached,
+        out Func<Il2CppObjectBase, int>? getState,
+        out Action<Il2CppObjectBase, int>? setState,
+        out string? why)
+    {
+        getState = null;
+        setState = null;
+        var nested = outerType.GetNestedType(cached.ClosureTypeName, BindingFlags.Public | BindingFlags.NonPublic);
+        var moveNext = nested != null ? AccessTools.Method(nested, cached.MethodName) : null;
+        why = moveNext == null ? "상태머신/메서드 없음" : RvaMismatch(moveNext, cached);
+        if (nested == null || moveNext == null || why != null) return null;
+
+        BindState(nested, out getState, out setState);
+        _resolvedMethods[key] = moveNext;
+        _fastHits++;
+        if (getState == null || setState == null)
+        {
+            if (!How.Unverified(cached.How)) _unverifiedCount++;
+            LogWarning($"{LOG_PREFIX} '{key}' {nested.Name}에 상태 필드(<>1__state)가 없음 → 패치는 붙지만 아무것도 안 함");
+        }
+        WarnIfUnverified(key, cached);
+        return moveNext;
     }
 
     private static void BindState(Type stateMachine, out Func<Il2CppObjectBase, int>? getState, out Action<Il2CppObjectBase, int>? setState)
@@ -191,7 +204,9 @@ public static partial class LambdaTranslator
         => list.Sort((a, b) =>
         {
             int c = a.Ordinal.CompareTo(b.Ordinal);
-            return c != 0 ? c : string.CompareOrdinal(a.Method.DeclaringType?.Name + a.Method.Name, b.Method.DeclaringType?.Name + b.Method.Name);
+            if (c != 0) return c;
+            c = string.CompareOrdinal(a.Method.DeclaringType?.Name, b.Method.DeclaringType?.Name);
+            return c != 0 ? c : string.CompareOrdinal(a.Method.Name, b.Method.Name);
         });
 
     private static List<Candidate> CollectClosureCandidates(Type outerType, string methodPrefix, Type[] paramTypes)
