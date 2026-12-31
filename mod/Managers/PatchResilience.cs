@@ -73,15 +73,52 @@ public static partial class PatchResilience
     /// </summary>
     public static void ApplyAllPatches(HarmonyLib.Harmony harmony, MelonLogger.Instance logger, string gameRoot)
     {
-        int applied = 0, failed = 0, skippedIcf = 0, skippedPreflight = 0;
         var criticalMissing = new List<string>();
         var total = Stopwatch.StartNew();
         var preflightTime = new Stopwatch();
         var patchTimes = new List<(string Name, double Ms)>();
 
-        // 1) 패치 클래스별 대상과 네이티브 주소를 먼저 모두 구한다(LambdaTranslator가 결과를 기억하므로 Harmony가
-        //    다시 TargetMethod를 불러도 같은 값). 그 전에 패치 코드를 미리 JIT해, 게임 업데이트로 인터롭 멤버가
-        //    사라진 패치는 붙이지 않는다(붙이면 처음 불릴 때마다 트램펄린 오류).
+        // 1) 패치 클래스별 대상과 네이티브 주소를 먼저 모두 구한다.
+        var (plan, addresses, skippedPreflight) = CollectPatchPlan(logger, criticalMissing, preflightTime);
+        CollectDynamicTargets(addresses, logger);
+
+        // 2) 그 주소들을 다른 메서드가 같이 쓰는지 런타임에서 센다(같은 빌드면 캐시). 실패해도 빈 스텁 검사는 남으므로
+        //    패치 적용은 계속한다(전에는 여기서 예외가 나면 패치가 하나도 붙지 않았다).
+        try { IcfScanner.Prepare(addresses, gameRoot); }
+        catch (Exception ex) { logger.Warning($"[Harmony/ICFGuard] 주소 공유 검사 준비 실패 — 빈 스텁 검사만 함: {ex.GetType().Name}: {ex.Message}"); }
+
+        // 3) 대상별로 검사하고 패치
+        var (applied, skippedIcf, failed) = ExecutePatchPlan(harmony, plan, logger, criticalMissing, patchTimes);
+
+        total.Stop();
+        string timing = $"{total.Elapsed.TotalSeconds:F2}초, 사전 JIT 검사 메서드 {PatchPreflight.MethodsChecked}개 {preflightTime.Elapsed.TotalMilliseconds:F0}ms";
+        if (failed == 0 && skippedIcf == 0 && skippedPreflight == 0)
+            logger.Msg($"[Harmony] 패치 {applied}개 모두 적용 완료 ({timing})");
+        else
+            logger.Warning($"[Harmony] 패치 {applied}개 적용, ICF 보호로 {skippedIcf}개 건너뜀, 사전 검사(JIT·시그니처)로 {skippedPreflight}개 건너뜀, {failed}개 실패 ({timing})");
+        foreach (var line in criticalMissing)
+            logger.Error($"[Harmony] 필수 패치 빠짐: {line}");
+
+        // 부팅 병목 확인용: Harmony 적용(IL2CPP 디트로 생성)이 오래 걸린 패치
+        if (ModConfig.DebugLog && patchTimes.Count > 0)
+        {
+            patchTimes.Sort((a, b) => b.Ms.CompareTo(a.Ms));
+            var top = new List<string>();
+            for (int i = 0; i < patchTimes.Count && i < 5; i++) top.Add($"{patchTimes[i].Name} {patchTimes[i].Ms:F0}ms");
+            double sum = 0;
+            foreach (var p in patchTimes) sum += p.Ms;
+            logger.Msg($"[Harmony] Harmony 적용 시간 합계 {sum:F0}ms (평균 {sum / patchTimes.Count:F1}ms), 느린 순: {string.Join(", ", top)}");
+        }
+
+        LambdaTranslator.FlushSummary();
+        UpdateGuard.ReportPatchSummary(applied, skippedIcf, skippedPreflight, failed, criticalMissing.Count, FallbackResolved, LambdaTranslator.UnverifiedCount);
+        PatchPreflight.TrimStartupCaches();
+    }
+
+    private static (List<(Type Type, List<(MethodBase Method, IntPtr Code)> Targets)> Plan, HashSet<IntPtr> Addresses, int SkippedPreflight)
+        CollectPatchPlan(MelonLogger.Instance logger, List<string> criticalMissing, Stopwatch preflightTime)
+    {
+        int skippedPreflight = 0;
         var plan = new List<(Type Type, List<(MethodBase Method, IntPtr Code)> Targets)>();
         var addresses = new HashSet<IntPtr>();
         var signatureWarnings = new List<string>();
@@ -153,6 +190,11 @@ public static partial class PatchResilience
                 NoteCritical(type, criticalMissing);
             }
         }
+        return (plan, addresses, skippedPreflight);
+    }
+
+    private static void CollectDynamicTargets(HashSet<IntPtr> addresses, MelonLogger.Instance logger)
+    {
         foreach (var resolve in DynamicPatchTargets)
         {
             try
@@ -165,13 +207,16 @@ public static partial class PatchResilience
                 logger.Warning($"[Harmony/ICFGuard] 동적 패치 대상 수집 중 예외 (실행 시 재확인됨): {ex.Message}");
             }
         }
+    }
 
-        // 2) 그 주소들을 다른 메서드가 같이 쓰는지 런타임에서 센다(같은 빌드면 캐시). 실패해도 빈 스텁 검사는 남으므로
-        //    패치 적용은 계속한다(전에는 여기서 예외가 나면 패치가 하나도 붙지 않았다).
-        try { IcfScanner.Prepare(addresses, gameRoot); }
-        catch (Exception ex) { logger.Warning($"[Harmony/ICFGuard] 주소 공유 검사 준비 실패 — 빈 스텁 검사만 함: {ex.GetType().Name}: {ex.Message}"); }
-
-        // 3) 대상별로 검사하고 패치
+    private static (int Applied, int SkippedIcf, int Failed) ExecutePatchPlan(
+        HarmonyLib.Harmony harmony,
+        List<(Type Type, List<(MethodBase Method, IntPtr Code)> Targets)> plan,
+        MelonLogger.Instance logger,
+        List<string> criticalMissing,
+        List<(string Name, double Ms)> patchTimes)
+    {
+        int applied = 0, skippedIcf = 0, failed = 0;
         foreach (var (type, targets) in plan)
         {
             try
@@ -205,30 +250,7 @@ public static partial class PatchResilience
                 NoteCritical(type, criticalMissing);
             }
         }
-
-        total.Stop();
-        string timing = $"{total.Elapsed.TotalSeconds:F2}초, 사전 JIT 검사 메서드 {PatchPreflight.MethodsChecked}개 {preflightTime.Elapsed.TotalMilliseconds:F0}ms";
-        if (failed == 0 && skippedIcf == 0 && skippedPreflight == 0)
-            logger.Msg($"[Harmony] 패치 {applied}개 모두 적용 완료 ({timing})");
-        else
-            logger.Warning($"[Harmony] 패치 {applied}개 적용, ICF 보호로 {skippedIcf}개 건너뜀, 사전 검사(JIT·시그니처)로 {skippedPreflight}개 건너뜀, {failed}개 실패 ({timing})");
-        foreach (var line in criticalMissing)
-            logger.Error($"[Harmony] 필수 패치 빠짐: {line}");
-
-        // 부팅 병목 확인용: Harmony 적용(IL2CPP 디트로 생성)이 오래 걸린 패치
-        if (ModConfig.DebugLog && patchTimes.Count > 0)
-        {
-            patchTimes.Sort((a, b) => b.Ms.CompareTo(a.Ms));
-            var top = new List<string>();
-            for (int i = 0; i < patchTimes.Count && i < 5; i++) top.Add($"{patchTimes[i].Name} {patchTimes[i].Ms:F0}ms");
-            double sum = 0;
-            foreach (var p in patchTimes) sum += p.Ms;
-            logger.Msg($"[Harmony] Harmony 적용 시간 합계 {sum:F0}ms (평균 {sum / patchTimes.Count:F1}ms), 느린 순: {string.Join(", ", top)}");
-        }
-
-        LambdaTranslator.FlushSummary();
-        UpdateGuard.ReportPatchSummary(applied, skippedIcf, skippedPreflight, failed, criticalMissing.Count, FallbackResolved, LambdaTranslator.UnverifiedCount);
-        PatchPreflight.TrimStartupCaches();
+        return (applied, skippedIcf, failed);
     }
 
     /// <summary>형식 로드 실패면 업데이트로 게임 형식이 없어지거나 이름이 바뀐 것이라는 안내.</summary>
@@ -340,41 +362,7 @@ public static partial class PatchResilience
             }
             else if (declType != null && !string.IsNullOrEmpty(methodName))
             {
-                MethodBase? resolved = null;
-                if (methodType == MethodType.Normal && argTypes == null)
-                {
-                    // Harmony AccessTools.Method(type, name, null)은 0-인자 오버로드가 있으면 AmbiguousMatchException을 삼키고
-                    // 0-인자 메서드를 반환해 다른 오버로드 패치를 깨뜨린다. 먼저 같은 이름 후보를 직접 센다.
-                    var candidates = PatchSignatureCheck.SameNameMethods(declType, methodName!);
-                    if (candidates.Count == 1)
-                    {
-                        resolved = candidates[0];
-                        if (HasGenericMethodNamed(declType, methodName!))
-                            ManualTargets.Add(patchType);
-                    }
-                    else if (candidates.Count > 1)
-                    {
-                        resolved = PickOverloadForPatch(patchType, declType, methodName!, candidates, logger);
-                        if (resolved != null) ManualTargets.Add(patchType);
-                    }
-                }
-                else
-                {
-                    resolved = methodType switch
-                    {
-                        MethodType.Getter => AccessTools.PropertyGetter(declType, methodName),
-                        MethodType.Setter => AccessTools.PropertySetter(declType, methodName),
-                        _ => AccessTools.Method(declType, methodName, argTypes),
-                    };
-                }
-                // 인자 형식을 지정했는데 정확히 맞는 메서드가 없음: 업데이트로 인자가 늘거나 형식이 바뀐 경우.
-                // 같은 이름이 하나뿐이고 패치 인자와 맞으면 그것을 고른다(2026-11-23). 전에는 필수 패치가 그대로 빠졌다.
-                if (resolved == null && methodType == MethodType.Normal && argTypes != null)
-                {
-                    resolved = PickChangedSignatureForPatch(patchType, declType, methodName!, argTypes, logger);
-                    if (resolved != null) ManualTargets.Add(patchType);
-                }
-                if (resolved != null)
+                if (ResolveNamedMethodTarget(patchType, declType, methodName!, methodType, argTypes, logger) is MethodBase resolved)
                     list.Add(resolved);
             }
         }
@@ -387,6 +375,46 @@ public static partial class PatchResilience
             logger.Warning($"[Harmony] '{patchType.Name}' 대상 메서드 탐색 중 예외: {inner.GetType().Name}: {inner.Message}{hint}");
         }
         return list;
+    }
+
+    private static MethodBase? ResolveNamedMethodTarget(
+        Type patchType, Type declType, string methodName, MethodType methodType, Type[]? argTypes, MelonLogger.Instance logger)
+    {
+        MethodBase? resolved = null;
+        if (methodType == MethodType.Normal && argTypes == null)
+        {
+            // Harmony AccessTools.Method(type, name, null)은 0-인자 오버로드가 있으면 AmbiguousMatchException을 삼키고
+            // 0-인자 메서드를 반환해 다른 오버로드 패치를 깨뜨린다. 먼저 같은 이름 후보를 직접 센다.
+            var candidates = PatchSignatureCheck.SameNameMethods(declType, methodName);
+            if (candidates.Count == 1)
+            {
+                resolved = candidates[0];
+                if (HasGenericMethodNamed(declType, methodName))
+                    ManualTargets.Add(patchType);
+            }
+            else if (candidates.Count > 1)
+            {
+                resolved = PickOverloadForPatch(patchType, declType, methodName, candidates, logger);
+                if (resolved != null) ManualTargets.Add(patchType);
+            }
+        }
+        else
+        {
+            resolved = methodType switch
+            {
+                MethodType.Getter => AccessTools.PropertyGetter(declType, methodName),
+                MethodType.Setter => AccessTools.PropertySetter(declType, methodName),
+                _ => AccessTools.Method(declType, methodName, argTypes),
+            };
+        }
+        // 인자 형식을 지정했는데 정확히 맞는 메서드가 없음: 업데이트로 인자가 늘거나 형식이 바뀐 경우.
+        // 같은 이름이 하나뿐이고 패치 인자와 맞으면 그것을 고른다(2026-11-23). 전에는 필수 패치가 그대로 빠졌다.
+        if (resolved == null && methodType == MethodType.Normal && argTypes != null)
+        {
+            resolved = PickChangedSignatureForPatch(patchType, declType, methodName, argTypes, logger);
+            if (resolved != null) ManualTargets.Add(patchType);
+        }
+        return resolved;
     }
 
     /// <summary>오버로드가 생겨 Harmony 속성만으로는 대상을 못 정한 패치 클래스(직접 붙임).</summary>

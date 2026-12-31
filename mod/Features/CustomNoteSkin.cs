@@ -157,41 +157,63 @@ public static class CustomNoteSkin
     {
         ioSucceeded = true;
         if (_loaded && !forceReload) return Sprites.Count > 0;
-        var decode = _decode;
-        _decode = null;
-
-        List<Decoded>? items = null;
-        if (decode != null && !forceReload)
-        {
-            try { items = decode.Result; }
-            catch (Exception) { /* 백그라운드 해독 태스크 실패 시 아래에서 재시도 가능하도록 _loaded 미확정 */ }
-        }
-        else
-        {
-            if (decode is { IsFaulted: true }) _ = decode.Exception;
-            if (Directory.Exists(FolderPath))
-            {
-                try
-                {
-                    var fileInfos = GetPngFiles(new DirectoryInfo(FolderPath));
-                    items = DecodeAll(Array.ConvertAll(fileInfos, f => f.FullName));
-                }
-                catch (Exception) { /* 파일 I/O 실패 시 기존 스프라이트를 유지하고 다음 플레이에 재시도 */ }
-            }
-            else
-            {
-                items = new List<Decoded>();
-            }
-        }
-
+        var items = CollectDecodedItems(forceReload);
         if (items == null)
         {
             ioSucceeded = false;
             return Sprites.Count > 0;
         }
 
+        var nextSprites = BuildSpriteDictionary(items, out bool anyFailed, out bool fatalError);
+        if (fatalError)
+        {
+            ioSucceeded = false;
+            return Sprites.Count > 0;
+        }
+
+        // 일시적인 파일 읽기 실패로 기존 정상 스킨이 날아가거나 스탬프가 앞서 나가지 않게 한다.
+        if (anyFailed && Sprites.Count > 0)
+        {
+            DestroySpriteDict(nextSprites);
+            ioSucceeded = false;
+            Melon<Core>.Logger.Warning($"{LOG_PREFIX} CustomNotes 파일 일부 읽기 실패 — 기존 스킨을 유지합니다.");
+            return true;
+        }
+
+        if (forceReload || Sprites.Count > 0) ClearLoadedSprites();
+        foreach (var kv in nextSprites) Sprites[kv.Key] = kv.Value;
+        RebuildColorGroups();
+        _loaded = !anyFailed;
+        ioSucceeded = !anyFailed;
+        if (Sprites.Count > 0 || forceReload)
+            Melon<Core>.Logger.Msg($"{LOG_PREFIX} {FolderPath}에서 스프라이트 {Sprites.Count}개 로드: {string.Join(", ", Sprites.Keys)}");
+        return Sprites.Count > 0;
+    }
+
+    private static List<Decoded>? CollectDecodedItems(bool forceReload)
+    {
+        var decode = _decode;
+        _decode = null;
+        if (decode != null && !forceReload)
+        {
+            try { return decode.Result; }
+            catch (Exception) { return null; } // 백그라운드 해독 태스크 실패 시 재시도 가능하도록 _loaded 미확정
+        }
+        if (decode is { IsFaulted: true }) _ = decode.Exception;
+        if (!Directory.Exists(FolderPath)) return new List<Decoded>();
+        try
+        {
+            var fileInfos = GetPngFiles(new DirectoryInfo(FolderPath));
+            return DecodeAll(Array.ConvertAll(fileInfos, f => f.FullName));
+        }
+        catch (Exception) { return null; } // 파일 I/O 실패 시 기존 스프라이트를 유지하고 다음 플레이에 재시도
+    }
+
+    private static Dictionary<string, Sprite> BuildSpriteDictionary(List<Decoded> items, out bool anyFailed, out bool fatalError)
+    {
         var nextSprites = new Dictionary<string, Sprite>(StringComparer.OrdinalIgnoreCase);
-        bool anyFailed = false;
+        anyFailed = false;
+        fatalError = false;
         try
         {
             foreach (var d in items)
@@ -224,28 +246,10 @@ public static class CustomNoteSkin
         catch (Exception ex)
         {
             DestroySpriteDict(nextSprites);
-            ioSucceeded = false;
+            fatalError = true;
             Melon<Core>.Logger.Error($"{LOG_PREFIX} CustomNotes 로드 실패: {ex.GetBaseException().Message}");
-            return Sprites.Count > 0;
         }
-
-        // 일시적인 파일 읽기 실패로 기존 정상 스킨이 날아가거나 스탬프가 앞서 나가지 않게 한다.
-        if (anyFailed && Sprites.Count > 0)
-        {
-            DestroySpriteDict(nextSprites);
-            ioSucceeded = false;
-            Melon<Core>.Logger.Warning($"{LOG_PREFIX} CustomNotes 파일 일부 읽기 실패 — 기존 스킨을 유지합니다.");
-            return true;
-        }
-
-        if (forceReload || Sprites.Count > 0) ClearLoadedSprites();
-        foreach (var kv in nextSprites) Sprites[kv.Key] = kv.Value;
-        RebuildColorGroups();
-        _loaded = !anyFailed;
-        ioSucceeded = !anyFailed;
-        if (Sprites.Count > 0 || forceReload)
-            Melon<Core>.Logger.Msg($"{LOG_PREFIX} {FolderPath}에서 스프라이트 {Sprites.Count}개 로드: {string.Join(", ", Sprites.Keys)}");
-        return Sprites.Count > 0;
+        return nextSprites;
     }
 
     public static void ResetForNewPlay() => Skinned.Clear();

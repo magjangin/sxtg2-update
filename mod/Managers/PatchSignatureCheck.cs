@@ -175,17 +175,8 @@ public static class PatchSignatureCheck
 
             if (name == "__instance")
             {
-                if (target.IsStatic) return "정적 메서드인데 패치가 __instance를 받음";
-                Type? decl = target.DeclaringType;
-                if (decl != null)
-                {
-                    if (pt.IsValueType != decl.IsValueType)
-                        return $"__instance 형식이 바뀜: 패치 {pt.Name} ↔ 대상 클래스 {decl.Name} (값/참조 형식 불일치)";
-                    if (pt.IsValueType && decl.IsValueType && pt != decl && !SameSizeInteger(pt, decl))
-                        return $"__instance 형식이 바뀜: 패치 {pt.Name} ↔ 대상 구조체 {decl.Name} (값 형식 크기·배치가 달라 잘못된 값을 읽음)";
-                    if (!pt.IsAssignableFrom(decl) && !decl.IsAssignableFrom(pt))
-                        warnings.Add($"{Describe(target)}: __instance 형식 {pt.Name} ↔ 대상 클래스 {decl.Name}");
-                }
+                string? errInstance = CheckInstanceParameter(target, pt, warnings);
+                if (errInstance != null) return errInstance;
                 continue;
             }
 
@@ -201,18 +192,8 @@ public static class PatchSignatureCheck
             // ___field(필드 주입): HarmonyX AccessTools.Field / DeclaredField(decl, int)와 동일한 정확한 필드만 허용
             if (name.StartsWith("___", StringComparison.Ordinal))
             {
-                string fieldName = name.Substring(3);
-                if (fieldName.Length == 0)
-                    return "빈 필드 주입 인자 '___'";
-                Type? decl = target.DeclaringType;
-                if (decl != null)
-                {
-                    Type? memberType = FindInjectedMemberType(decl, fieldName, target.IsStatic);
-                    if (memberType == null)
-                        return $"필드 주입 '{name}'의 대상 필드 '{fieldName}'가 {decl.Name}에 없음";
-                    string? fieldErr = Compare(pt, memberType, p.ParameterType.IsByRef, name, target, warnings);
-                    if (fieldErr != null) return fieldErr;
-                }
+                string? errField = CheckInjectedFieldParameter(target, name, pt, p.ParameterType.IsByRef, warnings);
+                if (errField != null) return errField;
                 continue;
             }
 
@@ -243,6 +224,33 @@ public static class PatchSignatureCheck
             if (err != null) return err;
         }
         return null;
+    }
+
+    private static string? CheckInstanceParameter(MethodBase target, Type pt, List<string> warnings)
+    {
+        if (target.IsStatic) return "정적 메서드인데 패치가 __instance를 받음";
+        Type? decl = target.DeclaringType;
+        if (decl == null) return null;
+        if (pt.IsValueType != decl.IsValueType)
+            return $"__instance 형식이 바뀜: 패치 {pt.Name} ↔ 대상 클래스 {decl.Name} (값/참조 형식 불일치)";
+        if (pt.IsValueType && decl.IsValueType && pt != decl && !SameSizeInteger(pt, decl))
+            return $"__instance 형식이 바뀜: 패치 {pt.Name} ↔ 대상 구조체 {decl.Name} (값 형식 크기·배치가 달라 잘못된 값을 읽음)";
+        if (!pt.IsAssignableFrom(decl) && !decl.IsAssignableFrom(pt))
+            warnings.Add($"{Describe(target)}: __instance 형식 {pt.Name} ↔ 대상 클래스 {decl.Name}");
+        return null;
+    }
+
+    private static string? CheckInjectedFieldParameter(MethodBase target, string name, Type pt, bool isByRef, List<string> warnings)
+    {
+        string fieldName = name.Substring(3);
+        if (fieldName.Length == 0)
+            return "빈 필드 주입 인자 '___'";
+        Type? decl = target.DeclaringType;
+        if (decl == null) return null;
+        Type? memberType = FindInjectedMemberType(decl, fieldName, target.IsStatic);
+        if (memberType == null)
+            return $"필드 주입 '{name}'의 대상 필드 '{fieldName}'가 {decl.Name}에 없음";
+        return Compare(pt, memberType, isByRef, name, target, warnings);
     }
 
     private static Type? FindInjectedMemberType(Type decl, string name, bool isStatic)

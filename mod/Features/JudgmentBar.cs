@@ -90,17 +90,7 @@ public static class JudgmentBar
     {
         if (!ModConfig.EnableJudgmentBar || !PlayAssist.IsPlaying) return;
 
-        // Ticks are appended in time order, so the expired ones are always at the front.
-        while (_firstActiveIndex < HitHistory.Count && now - HitHistory[_firstActiveIndex].TimeAdded > Duration)
-            _firstActiveIndex++;
-
-        // 매 프레임 RemoveRange로 Array.Copy(메모리 이동)가 일어나는 것을 방지:
-        // 만료된 항목이 16개 이상 쌓였거나 전체의 절반 이상일 때만 한 번에 정리한다.
-        if (_firstActiveIndex >= 16 || (_firstActiveIndex > 0 && _firstActiveIndex * 2 >= HitHistory.Count))
-        {
-            HitHistory.RemoveRange(0, _firstActiveIndex);
-            _firstActiveIndex = 0;
-        }
+        PruneExpiredTicks(now);
 
         float screenW = Overlay.ScreenWidth, screenH = Overlay.ScreenHeight;
         bool vertical = ModConfig.JudgmentBarVertical;
@@ -147,20 +137,43 @@ public static class JudgmentBar
                 : new Box(cx + off - 1f, cy - barH / 2f - extend, 2f, barH + extend * 2f), c);
         }
 
+        DrawTrendMark(cx, cy, barW, barH, vertical, right, maxMs, pxPerMs);
+        DrawLastHitLabel(now, cx, cy, barW, barH, vertical, right);
+    }
+
+    private static void PruneExpiredTicks(float now)
+    {
+        // Ticks are appended in time order, so the expired ones are always at the front.
+        while (_firstActiveIndex < HitHistory.Count && now - HitHistory[_firstActiveIndex].TimeAdded > Duration)
+            _firstActiveIndex++;
+
+        // 매 프레임 RemoveRange로 Array.Copy(메모리 이동)가 일어나는 것을 방지:
+        // 만료된 항목이 16개 이상 쌓였거나 전체의 절반 이상일 때만 한 번에 정리한다.
+        if (_firstActiveIndex >= 16 || (_firstActiveIndex > 0 && _firstActiveIndex * 2 >= HitHistory.Count))
+        {
+            HitHistory.RemoveRange(0, _firstActiveIndex);
+            _firstActiveIndex = 0;
+        }
+    }
+
+    private static void DrawTrendMark(float cx, float cy, float barW, float barH, bool vertical, bool right, float maxMs, float pxPerMs)
+    {
         // 최근 판정 평균: 라벨 반대쪽 가장자리에서 부드럽게 따라간다
         float trendAlpha = _trend.Step(HudMotion.Now(), out float trendMs);
-        if (trendAlpha > 0f)
-        {
-            float along = Math.Clamp(trendMs, -maxMs, maxMs) * pxPerMs;
-            float markX = vertical ? (right ? cx + barW / 2f + OffsetTrend.MarkGap : cx - barW / 2f - OffsetTrend.MarkGap - OffsetTrend.MarkLength) : cx + along - OffsetTrend.MarkWidth / 2f;
-            float markY = vertical ? cy - along - OffsetTrend.MarkWidth / 2f : cy + barH / 2f + OffsetTrend.MarkGap;
-            float width = vertical ? OffsetTrend.MarkLength : OffsetTrend.MarkWidth, height = vertical ? OffsetTrend.MarkWidth : OffsetTrend.MarkLength;
-            const float edge = OffsetTrend.MarkEdge;
-            float markAlpha = trendAlpha * (0.72f + 0.28f * _trend.Tightness);
-            Overlay.Rect(new Box(markX - edge, markY - edge, width + 2f * edge, height + 2f * edge), Overlay.Rgba(0f, 0f, 0f, trendAlpha * 0.6f));
-            Overlay.Rect(new Box(markX, markY, width, height), Overlay.WithAlpha(CenterLine, markAlpha));
-        }
+        if (trendAlpha <= 0f) return;
 
+        float along = Math.Clamp(trendMs, -maxMs, maxMs) * pxPerMs;
+        float markX = vertical ? (right ? cx + barW / 2f + OffsetTrend.MarkGap : cx - barW / 2f - OffsetTrend.MarkGap - OffsetTrend.MarkLength) : cx + along - OffsetTrend.MarkWidth / 2f;
+        float markY = vertical ? cy - along - OffsetTrend.MarkWidth / 2f : cy + barH / 2f + OffsetTrend.MarkGap;
+        float width = vertical ? OffsetTrend.MarkLength : OffsetTrend.MarkWidth, height = vertical ? OffsetTrend.MarkWidth : OffsetTrend.MarkLength;
+        const float edge = OffsetTrend.MarkEdge;
+        float markAlpha = trendAlpha * (0.72f + 0.28f * _trend.Tightness);
+        Overlay.Rect(new Box(markX - edge, markY - edge, width + 2f * edge, height + 2f * edge), Overlay.Rgba(0f, 0f, 0f, trendAlpha * 0.6f));
+        Overlay.Rect(new Box(markX, markY, width, height), Overlay.WithAlpha(CenterLine, markAlpha));
+    }
+
+    private static void DrawLastHitLabel(float now, float cx, float cy, float barW, float barH, bool vertical, bool right)
+    {
         float sinceLast = now - _lastHitTime;
         if (sinceLast < 0f || sinceLast >= Duration) return;
 
