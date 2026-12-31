@@ -74,74 +74,82 @@ public static class HwaScan
         }
 
         // 단일 순회에서 HwaStamp.Compute와 같은 공식으로 전체 지문을 함께 계산해 중복 디렉터리 열거를 없앤다.
-        long totalStamp = 0;
-        for (int di = 0; di < slots.Length; di++)
-        {
-            var slot = slots[di];
-            totalStamp = di == 0 ? HwaStamp.Begin(slot.Stamp, subDirs.Length) : HwaStamp.AddFolder(totalStamp, albumFolders[di].Name, slot.Stamp);
-            AddAlbum(albumFolders[di].FullName, slot);
-            bool hasSong = di == 0 || slot.Album != null || slot.ErrorMessage != null;
-            if (slot.Inner != null)
-                foreach (var (dir, inner) in slot.Inner)
-                {
-                    totalStamp = HwaStamp.AddFolder(totalStamp, HwaStamp.InnerKey(albumFolders[di], dir), inner.Stamp);
-                    AddAlbum(dir.FullName, inner);
-                    hasSong |= inner.Album != null || inner.ErrorMessage != null;
-                }
-            if (!hasSong) result.FoldersWithoutChart.Add(albumFolders[di].Name);
-        }
-        result.Stamp = totalStamp;
+        result.Stamp = CollectAlbumSlots(albumFolders, slots, subDirs.Length, previous, result);
         if (result.FoldersWithoutChart.Count > 0)
             ModLog.Warning($"{LogPrefix} 차트(.bms/.bme/.bml)가 없어 건너뛴 폴더 {result.FoldersWithoutChart.Count}개: " +
                 string.Join(", ", result.FoldersWithoutChart.GetRange(0, Math.Min(MaxListedFolders, result.FoldersWithoutChart.Count))) +
                 (result.FoldersWithoutChart.Count > MaxListedFolders ? " …" : ""));
         return result;
+    }
 
-        void AddAlbum(string folder, SlotResult slot)
+    private static long CollectAlbumSlots(
+        List<DirectoryInfo> albumFolders, SlotResult[] slots, int subDirCount,
+        IReadOnlyDictionary<string, CacheEntry>? previous, Result result)
+    {
+        long totalStamp = 0;
+        for (int di = 0; di < slots.Length; di++)
         {
-            if (slot.ErrorMessage != null)
-            {
-                ModLog.Warning($"{LogPrefix} 곡 폴더 로드 실패 '{Path.GetFileName(folder)}': {slot.ErrorMessage}");
-                return;
-            }
-            if (slot.Album == null)
-                return;
-
-            var album = slot.Album;
-            string baseId = slot.BaseId!;
-            if (slot.Reused)
-            {
-                album.TrackId = baseId; // 충돌 번호는 아래에서 이번 스캔 순서로 다시 붙인다
-                result.Reused++;
-            }
-            else if (slot.Problem != null)
-            {
-                // 새로 읽은 곡만: 재사용한 곡은 처음 읽을 때 이미 알렸다
-                ModLog.Warning($"{LogPrefix} '{Path.GetFileName(folder)}' 확인 필요: {slot.Problem}");
-            }
-            // 못 읽은 곡을 재사용 기록에 넣으면 파일이 풀려도 지문이 그대로라, 기본값(BPM 150·폴더 이름)이 파일을 다시 저장할 때까지 남는다.
-            // 지난번에 읽은 기록은 남겨 둔다(지문이 달라 재사용되지는 않고, 연달아 못 읽어도 지난 값을 계속 보여 주는 데 쓴다).
-            if (!album.ReadFailed) result.Cache[folder] = new CacheEntry(slot.Stamp, baseId, album);
-            else
-            {
-                result.ReadFailures++;
-                if (previous != null && previous.TryGetValue(folder, out var old)) result.Cache[folder] = old;
-            }
-            // "A B" and "A_B" folders map to the same ID; keep both by numbering the later one.
-            if (result.ById.ContainsKey(album.TrackId))
-            {
-                int n = 2;
-                while (result.ById.ContainsKey($"{baseId}_{n}")) n++;
-                album.TrackId = $"{baseId}_{n}";
-                ModLog.Warning($"{LogPrefix} 곡 ID '{baseId}'가 겹쳐 '{Path.GetFileName(folder)}'는 '{album.TrackId}'로 등록");
-            }
-            result.Albums.Add(album);
-            result.ById[album.TrackId] = album;
-            // DebugLog=0(기본)이면 곡마다 긴 경로 6개를 붙인 문자열을 만들지 않는다(재스캔·대형 라이브러리에서 곡 수만큼 할당되던 것, v2.10.2).
-            if (ModLog.DebugEnabled)
-                ModLog.Debug(string.Create(CultureInfo.InvariantCulture,
-                    $"{LogPrefix} 커스텀 곡 로드: '{album.Title}' - '{album.Artist}' (BPM: {album.Bpm}, 노트 길이: {album.Duration:F1}초, 자켓: {album.JacketPath}, BGA: {album.BgaPath}, 음원: {album.BgmPath}, 프리뷰: {album.PreviewPath})"));
+            var slot = slots[di];
+            totalStamp = di == 0 ? HwaStamp.Begin(slot.Stamp, subDirCount) : HwaStamp.AddFolder(totalStamp, albumFolders[di].Name, slot.Stamp);
+            AddAlbumEntry(albumFolders[di].FullName, slot, previous, result);
+            bool hasSong = di == 0 || slot.Album != null || slot.ErrorMessage != null;
+            if (slot.Inner != null)
+                foreach (var (dir, inner) in slot.Inner)
+                {
+                    totalStamp = HwaStamp.AddFolder(totalStamp, HwaStamp.InnerKey(albumFolders[di], dir), inner.Stamp);
+                    AddAlbumEntry(dir.FullName, inner, previous, result);
+                    hasSong |= inner.Album != null || inner.ErrorMessage != null;
+                }
+            if (!hasSong) result.FoldersWithoutChart.Add(albumFolders[di].Name);
         }
+        return totalStamp;
+    }
+
+    private static void AddAlbumEntry(
+        string folder, SlotResult slot, IReadOnlyDictionary<string, CacheEntry>? previous, Result result)
+    {
+        if (slot.ErrorMessage != null)
+        {
+            ModLog.Warning($"{LogPrefix} 곡 폴더 로드 실패 '{Path.GetFileName(folder)}': {slot.ErrorMessage}");
+            return;
+        }
+        if (slot.Album == null)
+            return;
+
+        var album = slot.Album;
+        string baseId = slot.BaseId!;
+        if (slot.Reused)
+        {
+            album.TrackId = baseId; // 충돌 번호는 아래에서 이번 스캔 순서로 다시 붙인다
+            result.Reused++;
+        }
+        else if (slot.Problem != null)
+        {
+            // 새로 읽은 곡만: 재사용한 곡은 처음 읽을 때 이미 알렸다
+            ModLog.Warning($"{LogPrefix} '{Path.GetFileName(folder)}' 확인 필요: {slot.Problem}");
+        }
+        // 못 읽은 곡을 재사용 기록에 넣으면 파일이 풀려도 지문이 그대로라, 기본값(BPM 150·폴더 이름)이 파일을 다시 저장할 때까지 남는다.
+        // 지난번에 읽은 기록은 남겨 둔다(지문이 달라 재사용되지는 않고, 연달아 못 읽어도 지난 값을 계속 보여 주는 데 쓴다).
+        if (!album.ReadFailed) result.Cache[folder] = new CacheEntry(slot.Stamp, baseId, album);
+        else
+        {
+            result.ReadFailures++;
+            if (previous != null && previous.TryGetValue(folder, out var old)) result.Cache[folder] = old;
+        }
+        // "A B" and "A_B" folders map to the same ID; keep both by numbering the later one.
+        if (result.ById.ContainsKey(album.TrackId))
+        {
+            int n = 2;
+            while (result.ById.ContainsKey($"{baseId}_{n}")) n++;
+            album.TrackId = $"{baseId}_{n}";
+            ModLog.Warning($"{LogPrefix} 곡 ID '{baseId}'가 겹쳐 '{Path.GetFileName(folder)}'는 '{album.TrackId}'로 등록");
+        }
+        result.Albums.Add(album);
+        result.ById[album.TrackId] = album;
+        // DebugLog=0(기본)이면 곡마다 긴 경로 6개를 붙인 문자열을 만들지 않는다(재스캔·대형 라이브러리에서 곡 수만큼 할당되던 것, v2.10.2).
+        if (ModLog.DebugEnabled)
+            ModLog.Debug(string.Create(CultureInfo.InvariantCulture,
+                $"{LogPrefix} 커스텀 곡 로드: '{album.Title}' - '{album.Artist}' (BPM: {album.Bpm}, 노트 길이: {album.Duration:F1}초, 자켓: {album.JacketPath}, BGA: {album.BgaPath}, 음원: {album.BgmPath}, 프리뷰: {album.PreviewPath})"));
     }
 
     // 안쪽 폴더 결과를 품으므로 구조체가 아니라 클래스(자기 자신을 담은 제네릭 필드가 있는 구조체는 런타임마다 형식 로드가 까다롭다).
