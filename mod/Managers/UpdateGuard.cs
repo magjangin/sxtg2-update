@@ -172,7 +172,7 @@ public static class UpdateGuard
         return d;
     }
 
-    /// <summary>MelonLoader와 Il2CppInterop 어셈블리 버전("ML 0.7.3.0 / Interop 1.4.6.0"). 못 읽으면 "?".</summary>
+    /// <summary>MelonLoader와 Il2CppInterop 어셈블리 버전("ML 0.7.5.0 / Interop 1.5.1.0"). 못 읽으면 "?".</summary>
     private static string LoaderVersion()
     {
         try

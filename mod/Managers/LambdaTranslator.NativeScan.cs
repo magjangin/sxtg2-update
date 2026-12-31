@@ -162,9 +162,14 @@ public static partial class LambdaTranslator
                 return 0;
             if (mbi.State != MEM_COMMIT || (mbi.Protect & PAGE_GUARD) != 0 || (mbi.Protect & READABLE) == 0)
                 return 0;
-            long avail = mbi.BaseAddress.ToInt64() + mbi.RegionSize.ToInt64() - ptr.ToInt64();
-            if (avail <= 0) return 0;
-            return (int)Math.Min(maxBytes, avail);
+            ulong ptrAddr = (ulong)ptr.ToInt64();
+            ulong baseAddr = (ulong)mbi.BaseAddress.ToInt64();
+            ulong regionSize = (ulong)mbi.RegionSize.ToInt64();
+            if (ptrAddr < baseAddr || regionSize == 0) return 0;
+            ulong offset = ptrAddr - baseAddr;
+            if (offset >= regionSize) return 0;
+            ulong avail = regionSize - offset;
+            return (int)Math.Min((ulong)Math.Max(maxBytes, 0), avail);
         }
         catch (Exception)
         {
