@@ -222,7 +222,11 @@ public static class MediaOverrideManager
         }
         catch (Exception ex)
         {
-            if (tex != null) UnityEngine.Object.Destroy(tex);
+            if (tex != null)
+            {
+                try { UnityEngine.Object.Destroy(tex); }
+                catch (Exception) { /* 업로드 실패 후 정리 중 파괴된 텍스처 */ }
+            }
             if (!_rawUploadSucceeded || ex is MissingMethodException or EntryPointNotFoundException or NotSupportedException)
             {
                 _rawUploadBroken = true;
