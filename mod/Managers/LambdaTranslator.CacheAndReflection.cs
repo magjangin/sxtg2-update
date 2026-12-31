@@ -204,7 +204,9 @@ public static partial class LambdaTranslator
         => list.Sort((a, b) =>
         {
             int c = a.Ordinal.CompareTo(b.Ordinal);
-            return c != 0 ? c : string.CompareOrdinal(a.Method.DeclaringType?.Name + a.Method.Name, b.Method.DeclaringType?.Name + b.Method.Name);
+            if (c != 0) return c;
+            c = string.CompareOrdinal(a.Method.DeclaringType?.Name, b.Method.DeclaringType?.Name);
+            return c != 0 ? c : string.CompareOrdinal(a.Method.Name, b.Method.Name);
         });
 
     private static List<Candidate> CollectClosureCandidates(Type outerType, string methodPrefix, Type[] paramTypes)
