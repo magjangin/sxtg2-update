@@ -129,68 +129,87 @@ public static partial class PatchResilience
             // 밖으로 나가 패치가 하나도 붙지 않았다(오프라인 우회 포함). IsDefined는 속성 형식만 본다(실험으로 확인).
             if (!type.IsDefined(typeof(HarmonyPatch), false)) continue;
 
-            // 준비 단계(사전 JIT·대상 해석·시그니처 대조)의 예상 밖 예외는 그 패치만 건너뛴다.
-            try
-            {
-                preflightTime.Start();
-                string? broken;
-                try { broken = PatchPreflight.Check(type); }
-                finally { preflightTime.Stop(); }
-                if (broken != null)
-                {
-                    skippedPreflight++;
-                    logger.Error($"[Harmony/Preflight] '{type.Name}' 건너뜀: 게임 업데이트로 모드가 쓰는 멤버가 바뀜 — {broken}");
-                    NoteCritical(type, criticalMissing);
-                    continue;
-                }
-
-                var targets = new List<(MethodBase, IntPtr)>();
-                var resolved = new List<MethodBase>();
-                foreach (var target in ResolveDeclaredTargets(type, logger))
-                {
-                    if (target == null) continue;
-                    resolved.Add(target);
-                }
-
-                // 패치 인자 ↔ 대상 시그니처 대조(2026-11-19): Harmony는 인자를 이름으로만 묶어, 업데이트로 형식이 바뀌면
-                // 그대로 붙은 뒤 첫 호출에서 잘못된 값을 읽거나 크래시한다.
-                if (resolved.Count > 0)
-                {
-                    signatureWarnings.Clear();
-                    string? mismatch;
-                    try { mismatch = PatchSignatureCheck.Check(type, resolved, signatureWarnings); }
-                    catch (Exception ex) when (ex is TypeLoadException or MissingMemberException or System.IO.FileNotFoundException or System.IO.FileLoadException)
-                    {
-                        mismatch = $"시그니처 대조 중 형식·멤버 로드 실패: {ex.Message}";
-                    }
-                    catch (Exception ex) { mismatch = null; logger.Warning($"[Harmony/Signature] '{type.Name}' 대조 중 예외(건너뛰지 않음): {ex.Message}"); }
-                    foreach (var w in signatureWarnings)
-                        logger.Warning($"[Harmony/Signature] '{type.Name}' {w} — 업데이트로 형식이 바뀌었을 수 있음");
-                    if (mismatch != null)
-                    {
-                        skippedPreflight++;
-                        logger.Error($"[Harmony/Signature] '{type.Name}' 건너뜀: 게임 업데이트로 훅 대상 시그니처가 바뀜 — {mismatch}");
-                        NoteCritical(type, criticalMissing);
-                        continue;
-                    }
-                }
-
-                foreach (var target in resolved)
-                {
-                    IntPtr code = GetNativeCodePointer(target);
-                    targets.Add((target, code));
-                    if (code != IntPtr.Zero) addresses.Add(code);
-                }
+            if (PrepareSinglePatch(type, logger, criticalMissing, preflightTime, signatureWarnings, addresses, out var targets))
                 plan.Add((type, targets));
-            }
-            catch (Exception ex)
-            {
+            else
                 skippedPreflight++;
-                logger.Error($"[Harmony/Preflight] '{type.Name}' 건너뜀: 패치 준비 중 예외 — {ex.GetType().Name}: {ex.Message}{MissingTypeHint(ex)}");
-                NoteCritical(type, criticalMissing);
-            }
         }
         return (plan, addresses, skippedPreflight);
+    }
+
+    private static bool PrepareSinglePatch(
+        Type type,
+        MelonLogger.Instance logger,
+        List<string> criticalMissing,
+        Stopwatch preflightTime,
+        List<string> signatureWarnings,
+        HashSet<IntPtr> addresses,
+        out List<(MethodBase Method, IntPtr Code)> targets)
+    {
+        targets = new List<(MethodBase, IntPtr)>();
+        // 준비 단계(사전 JIT·대상 해석·시그니처 대조)의 예상 밖 예외는 그 패치만 건너뛴다.
+        try
+        {
+            preflightTime.Start();
+            string? broken;
+            try { broken = PatchPreflight.Check(type); }
+            finally { preflightTime.Stop(); }
+            if (broken != null)
+            {
+                logger.Error($"[Harmony/Preflight] '{type.Name}' 건너뜀: 게임 업데이트로 모드가 쓰는 멤버가 바뀜 — {broken}");
+                NoteCritical(type, criticalMissing);
+                return false;
+            }
+
+            var resolved = new List<MethodBase>();
+            foreach (var target in ResolveDeclaredTargets(type, logger))
+            {
+                if (target != null) resolved.Add(target);
+            }
+
+            // 패치 인자 ↔ 대상 시그니처 대조(2026-11-19): Harmony는 인자를 이름으로만 묶어, 업데이트로 형식이 바뀌면
+            // 그대로 붙은 뒤 첫 호출에서 잘못된 값을 읽거나 크래시한다.
+            if (resolved.Count > 0 && HasSignatureMismatch(type, resolved, signatureWarnings, logger))
+            {
+                NoteCritical(type, criticalMissing);
+                return false;
+            }
+
+            foreach (var target in resolved)
+            {
+                IntPtr code = GetNativeCodePointer(target);
+                targets.Add((target, code));
+                if (code != IntPtr.Zero) addresses.Add(code);
+            }
+            return true;
+        }
+        catch (Exception ex)
+        {
+            logger.Error($"[Harmony/Preflight] '{type.Name}' 건너뜀: 패치 준비 중 예외 — {ex.GetType().Name}: {ex.Message}{MissingTypeHint(ex)}");
+            NoteCritical(type, criticalMissing);
+            return false;
+        }
+    }
+
+    private static bool HasSignatureMismatch(Type type, List<MethodBase> resolved, List<string> signatureWarnings, MelonLogger.Instance logger)
+    {
+        signatureWarnings.Clear();
+        string? mismatch;
+        try { mismatch = PatchSignatureCheck.Check(type, resolved, signatureWarnings); }
+        catch (Exception ex) when (ex is TypeLoadException or MissingMemberException or System.IO.FileNotFoundException or System.IO.FileLoadException)
+        {
+            mismatch = $"시그니처 대조 중 형식·멤버 로드 실패: {ex.Message}";
+        }
+        catch (Exception ex)
+        {
+            mismatch = null;
+            logger.Warning($"[Harmony/Signature] '{type.Name}' 대조 중 예외(건너뛰지 않음): {ex.Message}");
+        }
+        foreach (var w in signatureWarnings)
+            logger.Warning($"[Harmony/Signature] '{type.Name}' {w} — 업데이트로 형식이 바뀌었을 수 있음");
+        if (mismatch == null) return false;
+        logger.Error($"[Harmony/Signature] '{type.Name}' 건너뜀: 게임 업데이트로 훅 대상 시그니처가 바뀜 — {mismatch}");
+        return true;
     }
 
     private static void CollectDynamicTargets(HashSet<IntPtr> addresses, MelonLogger.Instance logger)
