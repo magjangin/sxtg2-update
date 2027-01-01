@@ -181,9 +181,7 @@ public static class GameBmsNormalizer
             && float.IsFinite(value) && value > 0f;
         bool tinyBpm = valid && value < 0.1f;
         if (tinyBpm) value = 0.1f; // BmsParser와 동일 하한: 5e-7 미만은 Number()가 "0"으로 반올림해 게임에서 240/0=Infinity 유발
-        // 게임이 보는 모양: 줄 맨 앞부터 대문자 "#BPM", 이름과 값 사이는 빈칸 정확히 하나, 값은 지수 표기 없는 수
-        bool gameReadable = valid && !tinyBpm && raw.StartsWith("#BPM", StringComparison.Ordinal) && line[sep] == ' '
-            && sep + 1 < line.Length && line[sep + 1] != ' ' && line[sep + 1] != '\t' && line.Slice(sep + 1).IndexOfAny('e', 'E') < 0;
+        bool gameReadable = valid && !tinyBpm && raw.StartsWith("#BPM", StringComparison.Ordinal) && HasGameValueShape(line, sep);
         if (sep == 4)
         {
             if (baseBpm > 0f) return; // 첫 유효 값만(BmsParser와 같음)
@@ -200,6 +198,11 @@ public static class GameBmsNormalizer
         }
         sawBpmLine = true;
     }
+
+    /// <summary>게임이 보는 모양: 이름과 값 사이는 빈칸 정확히 하나, 값은 지수 표기 없는 수(줄 맨 앞의 대문자 "#BPM"은 부르는 쪽이 본다).</summary>
+    private static bool HasGameValueShape(ReadOnlySpan<char> line, int sep) =>
+        line[sep] == ' ' && sep + 1 < line.Length && line[sep + 1] != ' ' && line[sep + 1] != '\t'
+        && line.Slice(sep + 1).IndexOfAny('e', 'E') < 0;
 
     /// <returns>게임이 그대로 읽으면 틀리거나 예외가 나는 변속이 있으면 true.</returns>
     private static bool ReadBpmEvents(List<(int Measure, int Channel, string Data)> lines, Dictionary<string, float> definitions,

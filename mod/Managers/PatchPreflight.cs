@@ -75,40 +75,14 @@ public static class PatchPreflight
             var m = queue.Dequeue();
             if (clean.Contains(m)) continue;
 
-            if (prepareMethod)
-            {
-                string? why = Prepare(m);
-                if (why != null) return $"{Describe(m)}: {why}";
-            }
-
-            if (!prepareMethod)
-            {
-                string? sigErr = ResolveSignatureTypes(m);
-                if (sigErr != null) return $"{Describe(m)}: {sigErr}";
-            }
+            string? why = prepareMethod ? Prepare(m) : ResolveSignatureTypes(m);
+            if (why != null) return $"{Describe(m)}: {why}";
 
             var (callees, resolveError) = GetOrParseCallees(m);
             if (resolveError != null) return $"{Describe(m)}: {resolveError}";
             foreach (var callee in callees)
             {
-                if (callee.Module != module) continue;
-                if (!clean.Contains(callee) && seen.Add(callee))
-                    queue.Enqueue(callee);
-                // 외부 도우미 클래스의 정적 생성자(.cctor)가 게임 인터롭 타입/속성에 닿는 경우도 함께 검사한다.
-                if (callee.DeclaringType is { ContainsGenericParameters: false, TypeInitializer: { } cctor }
-                    && !clean.Contains(cctor) && seen.Add(cctor))
-                    queue.Enqueue(cctor);
-                // 외부 도우미 클래스의 코루틴(IEnumerator)은 EnqueueDeclared로 중첩 상태 머신이 들어오지 않으므로,
-                // 생성자 호출 시 상태 머신의 MoveNext()도 함께 큐에 넣어 본문 IL·피호출자를 사전 검사한다.
-                if (callee is ConstructorInfo && callee.DeclaringType is { ContainsGenericParameters: false } smType
-                    && typeof(System.Collections.IEnumerator).IsAssignableFrom(smType))
-                {
-                    foreach (var smMethod in smType.GetMethods(Declared))
-                    {
-                        if (smMethod.Name == "MoveNext" && !clean.Contains(smMethod) && seen.Add(smMethod))
-                            queue.Enqueue(smMethod);
-                    }
-                }
+                if (callee.Module == module) EnqueueCallee(callee, clean, seen, queue);
             }
         }
 
@@ -116,6 +90,26 @@ public static class PatchPreflight
         foreach (var m in seen)
             clean.Add(m);
         return null;
+    }
+
+    private static void EnqueueCallee(MethodBase callee, HashSet<MethodBase> clean, HashSet<MethodBase> seen, Queue<MethodBase> queue)
+    {
+        void Enqueue(MethodBase method)
+        {
+            if (!clean.Contains(method) && seen.Add(method)) queue.Enqueue(method);
+        }
+
+        Enqueue(callee);
+        if (callee.DeclaringType is not { ContainsGenericParameters: false } owner) return;
+        // 외부 도우미 클래스의 정적 생성자(.cctor)가 게임 인터롭 타입/속성에 닿는 경우도 함께 검사한다.
+        if (owner.TypeInitializer is { } cctor) Enqueue(cctor);
+        // 외부 도우미 클래스의 코루틴(IEnumerator)은 EnqueueDeclared로 중첩 상태 머신이 들어오지 않으므로,
+        // 생성자 호출 시 상태 머신의 MoveNext()도 함께 큐에 넣어 본문 IL·피호출자를 사전 검사한다.
+        if (callee is not ConstructorInfo || !typeof(System.Collections.IEnumerator).IsAssignableFrom(owner)) return;
+        foreach (var method in owner.GetMethods(Declared))
+        {
+            if (method.Name == "MoveNext") Enqueue(method);
+        }
     }
 
     private static string? ResolveSignatureTypes(MethodBase m)

@@ -2,6 +2,19 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.18.16] - 2027-01-01
+
+곡 정보 파일을 더 너그럽게 읽습니다. 플레이 동작은 그대로입니다.
+
+### 개선
+- 같은 곡 폴더를 다른 커스텀 차트 모드와 함께 쓸 수 있게, `info.txt`의 이름표를 일곱 모드가 같은 목록으로 읽습니다. 이름표와 값 사이에 `=`·`＝`도 쓸 수 있습니다.
+
+### 리팩토링
+- 곡 정보 해석(`TrackInfoParser.ParseLines`)을 `TrySplitLine`·`IsOtherCredit`으로, 분기 목적지 읽기(`NativeLambdaScan`)를 표 모양으로, 노트 효과 해제·훅 사전 점검의 긴 함수를 단계별로 나눴습니다.
+
+### 확인
+- 글자·곡 정보·채보 무작위 입력 100,000건을 이전 버전과 견줘 결과가 같습니다. 시험 784개(3개 추가) 통과.
+
 ## [2.18.15] - 2027-01-01
 
 리팩토링 중심이며 플레이 동작은 그대로입니다.

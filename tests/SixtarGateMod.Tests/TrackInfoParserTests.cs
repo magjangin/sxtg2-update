@@ -185,6 +185,15 @@ public class TrackInfoParserTests
         Assert.Empty(info.Difficulties);
     }
 
+    [Theory]
+    [InlineData("제목 = A:B", "A:B")]
+    [InlineData("タイトル＝A = B", "A = B")]
+    [InlineData("title : A = B", "A = B")]
+    public void ParseLines_AcceptsEqualsAsSeparator(string line, string expected)
+    {
+        Assert.Equal(expected, TrackInfoParser.ParseLines(new[] { line }).Title);
+    }
+
     [Fact]
     public void ParseTrackInfo_IgnoresAppleDoubleFilesOnDirectScan()
     {

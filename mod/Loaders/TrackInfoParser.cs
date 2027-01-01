@@ -45,6 +45,7 @@ public static class TrackInfoParser
     private static readonly string[] TitleExactKeys = { "제목", "曲目" };
     private static readonly string[] ArtistKeys = { "아티스트", "artist", "composer", "작곡", "艺术家", "藝術家", "曲师", "曲師", "作曲", "作者", "アーティスト" };
     private static readonly string[] LevelKeys = { "난이도", "difficulty", "level", "难度", "難度", "等级", "等級", "難易度", "レベル" };
+    private static readonly char[] KeyValueSeparators = { ':', '：', '=', '＝' };
     private static readonly char[] LevelPositionSeparators = { ',', '，', '、', '/', '／', ';', '；' };
     private static readonly char[] LevelSpaces = { ' ', '\t', '　' };
 
@@ -106,21 +107,34 @@ public static class TrackInfoParser
         }
     }
 
+    /// <summary>"키: 값" 한 줄을 나눈다. 주석·빈 줄·값이 없는 줄이면 false. 키는 소문자다.</summary>
+    private static bool TrySplitLine(string? raw, out string key, out string value)
+    {
+        key = value = "";
+        if (raw == null) return false;
+        string line = raw.Trim();
+        // 문화권 비교(string.StartsWith(string))는 ICU에서 보이지 않는 문자를 건너뛰므로 서수 비교로 판별한다.
+        if (line.Length == 0 || line[0] == '#' || line.StartsWith("//", StringComparison.Ordinal)) return false;
+        int separator = SeparatorIndex(line);
+        if (separator <= 0) return false;
+        key = line.Substring(0, separator).Trim().ToLowerInvariant();
+        value = line.Substring(separator + 1).Trim();
+        return value.Length > 0;
+    }
+
+    /// <summary>채보 제작자·작사·원작처럼 제목·아티스트로 읽으면 안 되는 줄인가("작곡"이 들어 있으면 아티스트로 본다).</summary>
+    private static bool IsOtherCredit(string key) =>
+        ContainsAnyOrdinal(key, ChartAuthorKeyParts)
+        || (ContainsAnyOrdinal(key, OtherCreditParts) && !ContainsAnyOrdinal(key, ComposerParts))
+        || ContainsAnyOrdinal(key, OtherWorkParts);
+
     public static TrackInfo ParseLines(IEnumerable<string> lines)
     {
         var info = new TrackInfo();
         if (lines == null) return info;
         foreach (var raw in lines)
         {
-            if (raw == null) continue;
-            string line = raw.Trim();
-            // 문화권 비교(string.StartsWith(string))는 ICU에서 보이지 않는 문자를 건너뛰므로 서수 비교로 판별한다.
-            if (line.Length == 0 || line[0] == '#' || line.StartsWith("//", StringComparison.Ordinal)) continue;
-            int colon = SeparatorIndex(line);
-            if (colon <= 0) continue;
-            string key = line.Substring(0, colon).Trim().ToLowerInvariant();
-            string value = line.Substring(colon + 1).Trim();
-            if (value.Length == 0) continue;
+            if (!TrySplitLine(raw, out string key, out string value)) continue;
             if (ContainsAnyOrdinal(key, SubtitleKeyParts)) continue;
             // "谱面难度", "채보 난이도", "Chart Level" 등 난이도 키는 차트 접두사 거부 전에 먼저 허용한다.
             if (Matches(key, LevelKeys, Array.Empty<string>()))
@@ -128,9 +142,7 @@ public static class TrackInfoParser
                 if (info.Difficulties.Count == 0) info.Difficulties = ParseLevels(value);
                 continue;
             }
-            if (ContainsAnyOrdinal(key, ChartAuthorKeyParts)) continue;
-            if (ContainsAnyOrdinal(key, OtherCreditParts) && !ContainsAnyOrdinal(key, ComposerParts)) continue;
-            if (ContainsAnyOrdinal(key, OtherWorkParts)) continue;
+            if (IsOtherCredit(key)) continue;
 
             if (Matches(key, TitleKeys, TitleExactKeys))
             {
@@ -165,11 +177,8 @@ public static class TrackInfoParser
         return count;
     }
 
-    private static int SeparatorIndex(string line)
-    {
-        int half = line.IndexOf(':'), full = line.IndexOf('：');
-        return half < 0 ? full : full < 0 ? half : Math.Min(half, full);
-    }
+    /// <summary>키와 값을 나누는 첫 기호. 다른 커스텀 모드의 info.txt처럼 <c>제목 = 값</c>도 받는다.</summary>
+    private static int SeparatorIndex(string line) => line.IndexOfAny(KeyValueSeparators);
 
     private static bool ContainsAnyOrdinal(string key, string[] parts)
     {

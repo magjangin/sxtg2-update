@@ -207,18 +207,8 @@ public static class NoteEffects
         var length = LengthSetter();
 
         // 해제부터 먼저 처리해 한쪽 훅 부착이 실패하더라도 더 이상 필요 없는 훅이 남지 않게 한다.
-        if (!needHead && _headPatchActive)
-        {
-            try { if (head != null) harmony.Unpatch(head, HarmonyPatchType.Prefix, harmony.Id); }
-            catch (Exception ex) { Core.DebugLog($"[NoteEffects] HeadPosition 훅 해제 실패(무시): {ex.Message}"); }
-            finally { _headPatchActive = false; }
-        }
-        if (!needLength && _lengthPatchActive)
-        {
-            try { if (length != null) harmony.Unpatch(length, HarmonyPatchType.Prefix, harmony.Id); }
-            catch (Exception ex) { Core.DebugLog($"[NoteEffects] NoteLength 훅 해제 실패(무시): {ex.Message}"); }
-            finally { _lengthPatchActive = false; }
-        }
+        if (!needHead && _headPatchActive) DetachNotePatch(harmony, head, ref _headPatchActive, "HeadPosition");
+        if (!needLength && _lengthPatchActive) DetachNotePatch(harmony, length, ref _lengthPatchActive, "NoteLength");
 
         bool attachHead = needHead && !_headPatchActive;
         bool attachLength = needLength && !_lengthPatchActive;
@@ -229,18 +219,18 @@ public static class NoteEffects
 
         // 속도 카오스는 Head·Length 쌍방이 모두 붙어야 안전하다: 한쪽 부착이 실패하면 불필요한 나머지 훅도 즉시 해제한다.
         if (needLength && _lengthPatchActive && !_headPatchActive)
-        {
-            try { if (length != null) harmony.Unpatch(length, HarmonyPatchType.Prefix, harmony.Id); }
-            catch (Exception ex) { Core.DebugLog($"[NoteEffects] 부분 부착 NoteLength 훅 해제 실패(무시): {ex.Message}"); }
-            finally { _lengthPatchActive = false; }
-        }
+            DetachNotePatch(harmony, length, ref _lengthPatchActive, "부분 부착 NoteLength");
         else if (needHead && needLength && _headPatchActive && !_lengthPatchActive && !ModConfig.AnyLaneCover)
-        {
-            try { if (head != null) harmony.Unpatch(head, HarmonyPatchType.Prefix, harmony.Id); }
-            catch (Exception ex) { Core.DebugLog($"[NoteEffects] 부분 부착 HeadPosition 훅 해제 실패(무시): {ex.Message}"); }
-            finally { _headPatchActive = false; }
-        }
+            DetachNotePatch(harmony, head, ref _headPatchActive, "부분 부착 HeadPosition");
         Core.DebugLog($"[NoteEffects] NoteObject 위치 훅 상태: Head={_headPatchActive}, Length={_lengthPatchActive}");
+    }
+
+    /// <summary>훅을 떼고 상태를 꺼짐으로 둔다. 떼기에 실패해도 상태는 꺼짐이다(다음에 다시 붙일 수 있게).</summary>
+    private static void DetachNotePatch(HarmonyLib.Harmony harmony, MethodBase? target, ref bool active, string label)
+    {
+        try { if (target != null) harmony.Unpatch(target, HarmonyPatchType.Prefix, harmony.Id); }
+        catch (Exception ex) { Core.DebugLog($"[NoteEffects] {label} 훅 해제 실패(무시): {ex.Message}"); }
+        finally { active = false; }
     }
 
     private static bool TryAttachNotePatch(HarmonyLib.Harmony harmony, MethodBase? target, Type patchType, string methodName, string label)

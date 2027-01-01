@@ -211,36 +211,23 @@ public static class TextDecoder
         => IsMostlyHangul(candidate) ||
             (codePage is 936 or 950 && HasHalfWidthKana(heldText) && !HasHalfWidthKana(candidate) && IsMostlyCjk(candidate));
 
+    // 순서가 뜻이다: UTF-16 LE의 표식(FF FE)은 UTF-32 LE 표식의 앞부분이라 UTF-32를 먼저 본다.
+    private static readonly (byte[] Mark, Encoding Encoding, string Name)[] ByteOrderMarks =
+    {
+        (new byte[] { 0xFF, 0xFE, 0x00, 0x00 }, Encoding.UTF32, "utf-32"),
+        (new byte[] { 0x00, 0x00, 0xFE, 0xFF }, Utf32Be, "utf-32be"),
+        (new byte[] { 0xEF, 0xBB, 0xBF }, Encoding.UTF8, "utf-8"),
+        (new byte[] { 0xFF, 0xFE }, Encoding.Unicode, "utf-16le"),
+        (new byte[] { 0xFE, 0xFF }, Encoding.BigEndianUnicode, "utf-16be"),
+    };
+
     private static bool TryDecodeBom(byte[] bytes, out string text, out string encodingName)
     {
-        if (bytes.Length >= 4 && bytes[0] == 0xFF && bytes[1] == 0xFE && bytes[2] == 0x00 && bytes[3] == 0x00)
+        foreach (var (mark, encoding, name) in ByteOrderMarks)
         {
-            encodingName = "utf-32";
-            text = Encoding.UTF32.GetString(bytes, 4, bytes.Length - 4);
-            return true;
-        }
-        if (bytes.Length >= 4 && bytes[0] == 0x00 && bytes[1] == 0x00 && bytes[2] == 0xFE && bytes[3] == 0xFF)
-        {
-            encodingName = "utf-32be";
-            text = Utf32Be.GetString(bytes, 4, bytes.Length - 4);
-            return true;
-        }
-        if (bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF)
-        {
-            encodingName = "utf-8";
-            text = Encoding.UTF8.GetString(bytes, 3, bytes.Length - 3);
-            return true;
-        }
-        if (bytes.Length >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE)
-        {
-            encodingName = "utf-16le";
-            text = Encoding.Unicode.GetString(bytes, 2, bytes.Length - 2);
-            return true;
-        }
-        if (bytes.Length >= 2 && bytes[0] == 0xFE && bytes[1] == 0xFF)
-        {
-            encodingName = "utf-16be";
-            text = Encoding.BigEndianUnicode.GetString(bytes, 2, bytes.Length - 2);
+            if (!bytes.AsSpan().StartsWith(mark)) continue;
+            encodingName = name;
+            text = encoding.GetString(bytes, mark.Length, bytes.Length - mark.Length);
             return true;
         }
         text = "";
