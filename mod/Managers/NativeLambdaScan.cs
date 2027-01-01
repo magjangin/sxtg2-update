@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System;
 
 namespace SixtarGateMod.Managers;
@@ -114,27 +115,16 @@ public static class NativeLambdaScan
 
     private static bool TryGetForwardBranchTarget(ReadOnlySpan<byte> code, int start, int next, out int target)
     {
-        target = 0;
-        int len = next - start;
-        if (len == 2 && ((code[start] >= 0x70 && code[start] <= 0x7F) || code[start] == 0xEB))
+        var ins = code.Slice(start, next - start);
+        int rel = ins.Length switch
         {
-            int rel = (sbyte)code[start + 1];
-            target = next + rel;
-            return rel > 0;
-        }
-        if (len == 5 && code[start] == 0xE9)
-        {
-            int rel = code[start + 1] | (code[start + 2] << 8) | (code[start + 3] << 16) | (code[start + 4] << 24);
-            target = next + rel;
-            return rel > 0;
-        }
-        if (len == 6 && code[start] == 0x0F && code[start + 1] >= 0x80 && code[start + 1] <= 0x8F)
-        {
-            int rel = code[start + 2] | (code[start + 3] << 8) | (code[start + 4] << 16) | (code[start + 5] << 24);
-            target = next + rel;
-            return rel > 0;
-        }
-        return false;
+            2 when ins[0] is (>= 0x70 and <= 0x7F) or 0xEB => (sbyte)ins[1],                            // jcc/jmp rel8
+            5 when ins[0] == 0xE9 => BinaryPrimitives.ReadInt32LittleEndian(ins[1..]),                  // jmp rel32
+            6 when ins[0] == 0x0F && ins[1] is >= 0x80 and <= 0x8F => BinaryPrimitives.ReadInt32LittleEndian(ins[2..]), // jcc rel32
+            _ => 0,
+        };
+        target = rel == 0 ? 0 : next + rel;
+        return rel > 0;
     }
 
     /// <summary>2026-11-09 ~ 11-11의 방식: 변위가 ownerPtrOffset → targetFieldOffset 순서로 나오면 맞음(레지스터는 안 봄).</summary>
