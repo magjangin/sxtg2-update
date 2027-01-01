@@ -15,7 +15,7 @@ using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using SixtarGateMod.Managers;
 using SixtarGateMod.Features;
 
-[assembly: MelonInfo(typeof(SixtarGateMod.Core), "SixtarGateMod", "2.18.14", "화영왕 (Hwa-young-wang)")]
+[assembly: MelonInfo(typeof(SixtarGateMod.Core), "SixtarGateMod", "2.18.15", "화영왕 (Hwa-young-wang)")]
 [assembly: MelonGame("Lyrebird Studio", "Sixtar Gate STARTRAIL")]
 // OnInitializeMelon calls PatchAll itself; without this MelonLoader auto-patches too and every hook runs twice.
 [assembly: HarmonyDontPatchAll]
@@ -276,16 +276,23 @@ public partial class Core : MelonMod
         // 일시정지 메뉴가 열려 있으면 판정바·키뷰어를 숨긴다(메뉴를 가림).
         if (!playOverlay && !showingBanner)
         {
-            if (!_overlayIdle)
-            {
-                try { Overlay.HideAll(); }
-                catch (Exception ex) { LogOnce(ref _overlaySetupErrorLogged, "[Overlay] 숨기기 오류", ex); }
-                _overlayIdle = true;
-            }
+            HideOverlayOnce();
             return;
         }
         _overlayIdle = false;
+        DrawOverlay(now);
+    }
 
+    private void HideOverlayOnce()
+    {
+        if (_overlayIdle) return;
+        try { Overlay.HideAll(); }
+        catch (Exception ex) { LogOnce(ref _overlaySetupErrorLogged, "[Overlay] 숨기기 오류", ex); }
+        _overlayIdle = true;
+    }
+
+    private void DrawOverlay(float now)
+    {
         bool begun = false;
         try
         {
