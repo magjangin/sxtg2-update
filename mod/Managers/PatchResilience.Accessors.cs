@@ -248,31 +248,34 @@ public static partial class PatchResilience
             }
         }
 
-        PropertyInfo? singleMatch = null;
-        int count = 0;
+        PropertyInfo? singleMatch = FindUniqueByType(targetType, valueType, requireSetter);
+        if (singleMatch != null)
+        {
+            if (preferredNames is { Length: > 0 })
+                LogResolveWarning($"'{targetType.Name}': 요청 속성({string.Join("/", preferredNames)})을 못 찾아 형식이 유일하게 맞는 '{singleMatch.Name}'으로 대체함", countsAsFallback: true);
+        }
+        return singleMatch;
+    }
+
+    /// <summary>형식이 맞는 속성이 상속 사슬 전체에 하나뿐이면 그것(없거나 여럿이면 null). 같은 이름은 가장 파생된 것만 센다.</summary>
+    private static PropertyInfo? FindUniqueByType(Type targetType, Type valueType, bool requireSetter)
+    {
+        PropertyInfo? match = null;
         var seenPropNames = new HashSet<string>(StringComparer.Ordinal);
         for (Type? t = targetType; t != null && t != typeof(Il2CppObjectBase) && t != typeof(object); t = t.BaseType)
         {
             foreach (var p in t.GetProperties(InstanceDeclared))
             {
                 if (p.GetIndexParameters().Length > 0 || BasePropertyNames.Contains(p.Name) || !seenPropNames.Add(p.Name)) continue;
-                bool ok = requireSetter
-                    ? p.SetMethod != null && (p.PropertyType == valueType || (valueType != typeof(Il2CppObjectBase) && p.PropertyType.IsAssignableFrom(valueType)))
-                    : p.GetMethod != null && (p.PropertyType == valueType || (valueType != typeof(Il2CppObjectBase) && valueType.IsAssignableFrom(p.PropertyType)));
-                if (ok)
-                {
-                    singleMatch = p;
-                    count++;
-                }
+                if ((requireSetter ? p.SetMethod : p.GetMethod) == null) continue;
+                bool compatible = p.PropertyType == valueType || (valueType != typeof(Il2CppObjectBase) &&
+                    (requireSetter ? p.PropertyType.IsAssignableFrom(valueType) : valueType.IsAssignableFrom(p.PropertyType)));
+                if (!compatible) continue;
+                if (match != null) return null;
+                match = p;
             }
         }
-        if (count == 1 && singleMatch != null)
-        {
-            if (preferredNames is { Length: > 0 })
-                LogResolveWarning($"'{targetType.Name}': 요청 속성({string.Join("/", preferredNames)})을 못 찾아 형식이 유일하게 맞는 '{singleMatch.Name}'으로 대체함", countsAsFallback: true);
-            return singleMatch;
-        }
-        return null;
+        return match;
     }
 
     /// <summary>

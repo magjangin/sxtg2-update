@@ -287,18 +287,8 @@ public static partial class LambdaTranslator
         Type? ownerType)
     {
         // 1단계 래퍼 (Fast-Path): 버전 지문이 일치하고 사전에 등록된 경우 O(1) 직행
-        if (!_retranslating && _entries.TryGetValue(key, out var cached))
-        {
-            var fastMethod = TryBindCachedMethod(outerType, cached, paramTypes, out string? why);
-            if (fastMethod != null)
-            {
-                _resolvedMethods[key] = fastMethod;
-                _fastHits++;
-                WarnIfUnverified(key, cached);
-                return fastMethod;
-            }
-            LogWarning($"{LOG_PREFIX} '{key}' 캐시 항목({cached.ClosureTypeName}.{cached.MethodName})이 현재 바이너리와 달라 재번역합니다: {why}");
-        }
+        if (TryUseCachedEntry(key, outerType, paramTypes) is { } cachedMethod)
+            return cachedMethod;
 
         // 2단계 래퍼 (Smart Translator)
         var candidates = CollectClosureCandidates(outerType, methodPrefix, paramTypes);
@@ -308,21 +298,7 @@ public static partial class LambdaTranslator
             return null;
         }
 
-        bool degraded = false;
-        if (requiredClosureMembers is { Length: > 0 })
-        {
-            candidates = Filter(candidates, c => HasMembers(c.Method.DeclaringType!, requiredClosureMembers), key,
-                $"캡처 필드({string.Join(", ", requiredClosureMembers)})가 있는 클로저", out bool fellBack);
-            degraded |= fellBack;
-        }
-        if (ownerType != null)
-        {
-            candidates = Filter(candidates, c => CanReachOwner(c, outerType, ownerType), key,
-                $"소유자({ownerType.Name})에 닿는 람다", out bool fellBack);
-            degraded |= fellBack;
-        }
-        if (candidates.Exists(c => c.Exact))
-            candidates = candidates.FindAll(c => c.Exact);
+        candidates = NarrowCandidates(key, outerType, candidates, requiredClosureMembers, ownerType, out bool degraded);
 
         MethodInfo chosen;
         string how;
@@ -357,5 +333,41 @@ public static partial class LambdaTranslator
         _resolvedMethods[key] = chosen;
         RecordTranslation(key, outerType, ownerType ?? outerType, chosen, targetFieldOffset, how, candidates.Count);
         return chosen;
+    }
+
+    /// <summary>버전 지문이 맞고 사전에 등록된 항목이면 바로 쓴다. 지금 바이너리와 다르면 알리고 null(재번역).</summary>
+    private static MethodInfo? TryUseCachedEntry(string key, Type outerType, Type[] paramTypes)
+    {
+        if (_retranslating || !_entries.TryGetValue(key, out var cached)) return null;
+        var method = TryBindCachedMethod(outerType, cached, paramTypes, out string? why);
+        if (method == null)
+        {
+            LogWarning($"{LOG_PREFIX} '{key}' 캐시 항목({cached.ClosureTypeName}.{cached.MethodName})이 현재 바이너리와 달라 재번역합니다: {why}");
+            return null;
+        }
+        _resolvedMethods[key] = method;
+        _fastHits++;
+        WarnIfUnverified(key, cached);
+        return method;
+    }
+
+    /// <summary>캡처 필드·소유자·정확한 시그니처로 후보를 줄인다. 조건에 맞는 후보가 없어 원래 목록으로 되돌아갔으면 <paramref name="degraded"/>.</summary>
+    private static List<Candidate> NarrowCandidates(
+        string key, Type outerType, List<Candidate> candidates, string[]? requiredClosureMembers, Type? ownerType, out bool degraded)
+    {
+        degraded = false;
+        if (requiredClosureMembers is { Length: > 0 })
+        {
+            candidates = Filter(candidates, c => HasMembers(c.Method.DeclaringType!, requiredClosureMembers), key,
+                $"캡처 필드({string.Join(", ", requiredClosureMembers)})가 있는 클로저", out bool fellBack);
+            degraded |= fellBack;
+        }
+        if (ownerType != null)
+        {
+            candidates = Filter(candidates, c => CanReachOwner(c, outerType, ownerType), key,
+                $"소유자({ownerType.Name})에 닿는 람다", out bool fellBack);
+            degraded |= fellBack;
+        }
+        return candidates.Exists(c => c.Exact) ? candidates.FindAll(c => c.Exact) : candidates;
     }
 }

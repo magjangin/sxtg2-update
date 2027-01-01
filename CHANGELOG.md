@@ -2,6 +2,17 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.18.15] - 2027-01-01
+
+리팩토링 중심이며 플레이 동작은 그대로입니다.
+
+### 리팩토링
+- 설정 색 읽기(`ModConfigParser.TryParseRgba`)를 색 이름 표와 `TryParseHexRgba`·`TryParseCommaRgba`로, `Core.OnLateUpdate`를 `HideOverlayOnce`·`DrawOverlay`로 나눴습니다.
+- 람다 이름 대조(`LambdaTranslator`)와 멤버 찾기(`PatchResilience.Accessors`)의 긴 함수를 단계별로 나눴습니다.
+
+### 확인
+- 색·설정·채보 입력 200,152건을 이전 버전과 견줘 결과가 같습니다. 시험 781개, `sigcheck` 통과 133·오류 0.
+
 ## [2.18.14] - 2026-12-31
 
 ### 리팩토링

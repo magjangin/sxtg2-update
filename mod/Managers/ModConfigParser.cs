@@ -122,48 +122,62 @@ public static class ModConfigParser
         rgba = default;
         if (string.IsNullOrWhiteSpace(raw)) return false;
         string v = raw.Trim().ToLowerInvariant();
-        switch (v)
-        {
-            case "cyan": case "시안": case "청록": case "청록색": case "민트": case "민트색": rgba = (0.15f, 0.75f, 0.85f, 0.85f); return true;
-            case "magenta": case "pink": case "마젠타": case "분홍": case "분홍색": case "핫핑크": rgba = (1f, 0.25f, 0.5f, 0.9f); return true;
-            case "yellow": case "노랑": case "노란색": case "황색": rgba = (1f, 0.85f, 0.2f, 0.9f); return true;
-            case "red": case "빨강": case "빨간색": case "적색": rgba = (0.95f, 0.25f, 0.25f, 0.9f); return true;
-            case "blue": case "파랑": case "파란색": case "청색": rgba = (0.2f, 0.5f, 0.85f, 0.9f); return true;
-            case "green": case "초록": case "초록색": case "녹색": rgba = (0.25f, 0.85f, 0.35f, 0.9f); return true;
-            case "white": case "흰색": case "하양": case "백색": rgba = (0.95f, 0.95f, 0.95f, 0.9f); return true;
-            case "black": case "검정": case "검은색": case "흑색": rgba = (0.08f, 0.08f, 0.08f, 0.85f); return true;
-            case "orange": case "주황": case "주황색": rgba = (1f, 0.55f, 0.15f, 0.9f); return true;
-            case "purple": case "violet": case "보라": case "보라색": case "자색": rgba = (0.65f, 0.35f, 0.85f, 0.9f); return true;
-            case "sky": case "skyblue": case "하늘": case "하늘색": rgba = (0.4f, 0.75f, 1f, 0.9f); return true;
-        }
+        if (NamedColors.TryGetValue(v, out rgba)) return true;
+        return TryParseHexRgba(v.TrimStart('#'), out rgba) || TryParseCommaRgba(v, out rgba);
+    }
 
-        string hex = v.TrimStart('#');
-        if ((hex.Length == 6 || hex.Length == 8) && uint.TryParse(hex, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out uint packed))
-        {
-            if (hex.Length == 6) packed = (packed << 8) | 0xFF;
-            rgba = (((packed >> 24) & 0xFF) / 255f, ((packed >> 16) & 0xFF) / 255f, ((packed >> 8) & 0xFF) / 255f, (packed & 0xFF) / 255f);
-            return true;
-        }
+    private static readonly Dictionary<string, (float R, float G, float B, float A)> NamedColors = BuildNamedColors(
+        ("cyan 시안 청록 청록색 민트 민트색", (0.15f, 0.75f, 0.85f, 0.85f)),
+        ("magenta pink 마젠타 분홍 분홍색 핫핑크", (1f, 0.25f, 0.5f, 0.9f)),
+        ("yellow 노랑 노란색 황색", (1f, 0.85f, 0.2f, 0.9f)),
+        ("red 빨강 빨간색 적색", (0.95f, 0.25f, 0.25f, 0.9f)),
+        ("blue 파랑 파란색 청색", (0.2f, 0.5f, 0.85f, 0.9f)),
+        ("green 초록 초록색 녹색", (0.25f, 0.85f, 0.35f, 0.9f)),
+        ("white 흰색 하양 백색", (0.95f, 0.95f, 0.95f, 0.9f)),
+        ("black 검정 검은색 흑색", (0.08f, 0.08f, 0.08f, 0.85f)),
+        ("orange 주황 주황색", (1f, 0.55f, 0.15f, 0.9f)),
+        ("purple violet 보라 보라색 자색", (0.65f, 0.35f, 0.85f, 0.9f)),
+        ("sky skyblue 하늘 하늘색", (0.4f, 0.75f, 1f, 0.9f)));
 
-        var parts = v.Split(',');
-        if (parts.Length == 3 || parts.Length == 4)
+    private static Dictionary<string, (float, float, float, float)> BuildNamedColors(params (string Names, (float, float, float, float) Color)[] rows)
+    {
+        var table = new Dictionary<string, (float, float, float, float)>(StringComparer.Ordinal);
+        foreach (var (names, color) in rows)
+            foreach (string name in names.Split(' '))
+                table.Add(name, color);
+        return table;
+    }
+
+    /// <summary>RRGGBB 또는 RRGGBBAA.</summary>
+    private static bool TryParseHexRgba(string hex, out (float R, float G, float B, float A) rgba)
+    {
+        rgba = default;
+        if ((hex.Length != 6 && hex.Length != 8) || !uint.TryParse(hex, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out uint packed))
+            return false;
+        if (hex.Length == 6) packed = (packed << 8) | 0xFF;
+        rgba = (((packed >> 24) & 0xFF) / 255f, ((packed >> 16) & 0xFF) / 255f, ((packed >> 8) & 0xFF) / 255f, (packed & 0xFF) / 255f);
+        return true;
+    }
+
+    /// <summary>"r,g,b" 또는 "r,g,b,a". 하나라도 1을 넘으면 0~255로 적은 것으로 본다.</summary>
+    private static bool TryParseCommaRgba(string text, out (float R, float G, float B, float A) rgba)
+    {
+        rgba = default;
+        var parts = text.Split(',');
+        if (parts.Length != 3 && parts.Length != 4) return false;
+
+        Span<float> f = stackalloc float[4] { 0, 0, 0, 1 };
+        for (int i = 0; i < parts.Length; i++)
+            if (!float.TryParse(parts[i].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out f[i]) || !float.IsFinite(f[i]))
+                return false;
+
+        if (f[0] > 1f || f[1] > 1f || f[2] > 1f || f[3] > 1f)
         {
-            Span<float> f = stackalloc float[4] { 0, 0, 0, 1 };
-            bool ok = true;
-            for (int i = 0; i < parts.Length; i++)
-                ok &= float.TryParse(parts[i].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out f[i]) && float.IsFinite(f[i]);
-            if (ok)
-            {
-                if (f[0] > 1f || f[1] > 1f || f[2] > 1f || f[3] > 1f)
-                {
-                    for (int i = 0; i < 3; i++) f[i] = Math.Clamp(f[i] / 255f, 0f, 1f);
-                    if (f[3] > 1f) f[3] = Math.Clamp(f[3] / 255f, 0f, 1f);
-                }
-                rgba = (Math.Clamp(f[0], 0f, 1f), Math.Clamp(f[1], 0f, 1f), Math.Clamp(f[2], 0f, 1f), Math.Clamp(f[3], 0f, 1f));
-                return true;
-            }
+            for (int i = 0; i < 3; i++) f[i] /= 255f;
+            if (f[3] > 1f) f[3] /= 255f;
         }
-        return false;
+        rgba = (Math.Clamp(f[0], 0f, 1f), Math.Clamp(f[1], 0f, 1f), Math.Clamp(f[2], 0f, 1f), Math.Clamp(f[3], 0f, 1f));
+        return true;
     }
 
     internal static string[] SplitLines(string? text)
