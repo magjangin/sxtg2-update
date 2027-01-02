@@ -74,6 +74,8 @@ public static class ModConfig
 
     // [진단]
     public static bool DebugLog { get; private set; }
+    /// <summary>무인 점검(<see cref="Features.SmokeTest"/>). 게임을 켤 때만 읽는다: 도중에 켜지면 하던 곡의 자동 연주가 바뀐다.</summary>
+    public static bool SmokeTest { get; private set; }
 
     // [커스텀 곡 마라톤]
     public static bool CustomMarathon { get; private set; }
@@ -106,7 +108,7 @@ public static class ModConfig
         ReloadIfChanged(force: true);
     }
 
-    internal const int TEMPLATE_VERSION = 6;
+    internal const int TEMPLATE_VERSION = 7;
 
     /// <summary>
     /// An existing file (e.g. one copied from the sxtg2 Mono install) is rebuilt from the current template when its
@@ -154,6 +156,7 @@ public static class ModConfig
             // 실패하면 그 변경은 파일을 다시 저장할 때까지 반영되지 않았다(다음 확인 때 시각이 같아 건너뜀).
             string[] lines = ReadConfigLines();
             var parsed = ModConfigParser.ParseLines(lines);
+            if (force) SmokeTest = Bool(parsed, "SmokeTest", false);
             Apply(parsed);
             foreach (var (key, suggestion) in ModConfigParser.UnknownKeys(parsed, DefaultTemplateKeys.Value))
                 Melon<Core>.Logger.Warning($"{LOG_PREFIX} 알 수 없는 설정 키 '{key}' — 무시됨" + (suggestion != null ? $" ('{suggestion}'의 오타?)" : ""));
@@ -220,6 +223,13 @@ public static class ModConfig
 
         SkipAttendancePopup = Bool(m, "SkipAttendancePopup", true);
         DebugLog = Bool(m, "DebugLog", false);
+
+        if (!SmokeTest) return;
+        // 점검은 늘 같은 조건으로 돈다: 자동 연주, 기록 저장 차단, 도전·마라톤 없음. 파일의 값은 그대로 둔다.
+        AutoPlay = true;
+        AllPerfect = false;
+        BlockSave = true;
+        CustomMarathon = false;
     }
 
     /// <summary>
@@ -292,7 +302,7 @@ public static class ModConfig
 # 게임에 이미 있는 기능은 게임 설정을 쓰세요: 노트 흔들림 = ""노트 흔들림 설정"", 서든 = ""실링 다운"".
 
 # 설정 파일 형식 버전 (모드가 관리합니다. 바꾸지 마세요)
-ConfigVersion=6
+ConfigVersion=7
 
 # ===== [플레이] =====
 
@@ -424,5 +434,9 @@ SkipAttendancePopup=1
 
 # 곡 선택/자켓/음원처럼 자주 일어나는 일도 MelonLoader 로그에 남김 (1 = 켜짐, 0 = 꺼짐). 문제를 찾을 때만 켜세요.
 DebugLog=0
+
+# 무인 점검: 1로 두고 게임을 켜면 소리 없이 커스텀 곡 하나를 자동 연주해 보고 로그에 [SmokeTest] PASS/FAIL을 남깁니다.
+# 기록은 저장되지 않습니다. 게임이 업데이트된 뒤 모드가 되는지 볼 때만 켜고, 다 보았으면 0으로 되돌리세요. 게임을 다시 켜야 적용됩니다.
+SmokeTest=0
 ";
 }

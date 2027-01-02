@@ -11,7 +11,7 @@
 - On/off values: `1/0`, `true/false`, `on/off`, `yes/no`, `켜짐/꺼짐`, `사용/미사용`, `활성화/비활성화`, etc.
 - If you edit and save the file while the game is running, it is reloaded on the next play entry. Even if reading fails because the file is locked at the exact moment of saving, it retries on the next check (before 2026-11-20, that change was ignored until the next save).
 - Key names are case-insensitive. Keys not in the template (e.g., typos) are ignored, and on reload a warning is written to `Latest.log` such as `[Config] 알 수 없는 설정 키 'AutoPaly' — 무시됨 ('AutoPlay'의 오타?)` (v2.11.63; without a suggestion if no similar key exists). Previously, it silently used the default without warning.
-- The file format version is `ConfigVersion` (currently 6). If you place an older version file, it preserves your values, rewrites using the new template, and saves the original file as `config.txt.bak`.
+- The file format version is `ConfigVersion` (currently 7). If you place an older version file, it preserves your values, rewrites using the new template, and saves the original file as `config.txt.bak`.
 
 ## [Play]
 
@@ -95,6 +95,7 @@ Judgment line = 0%, top edge where notes spawn = 100%. **Every time the game sta
 | Key | Default | Description |
 | --- | --- | --- |
 | `DebugLog` | 0 | Also log frequent events such as song select, jackets, audio, and pause (`[Pause]`) |
+| `SmokeTest` | 0 | Unattended check. Set to 1 and start the game: the muted game auto-plays one custom song through to the result screen and logs `[SmokeTest] PASS`/`FAIL`. No record is saved. Set it back to 0 afterwards (read only at game start) |
 
 ## sxtg2 Keys Not Handled by This Mod
 

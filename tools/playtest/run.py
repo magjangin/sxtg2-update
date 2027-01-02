@@ -3,17 +3,17 @@
   python tools/playtest/run.py [--game "<게임 폴더>"] [--dll "<시험할 모드 DLL>"]
 
 시험 곡에는 연음(5·7), 변박(채널 02), 변속(03·08), 정지(09)가 섞여 있다. 약 2분 걸리고 게임 창이 앞에 뜬다.
-창이 뒤로 가면 게임이 스스로 일시정지하지만 도우미 모드가 그 신호를 무시하므로 다른 창을 써도 된다. 소리는 나지 않는다.
-설정·시험 곡·자동 진행 모드는 끝나면(실패해도) 원래대로 되돌린다. --dll 로 넣은 모드 DLL 만 남는다.
+화면을 넘기고 연주하는 일은 모드 안의 무인 점검(설정 SmokeTest=1)이 한다. v2.18.17 이하의 DLL 에는 이 기능이 없다.
+창이 뒤로 가면 게임이 스스로 일시정지하지만 점검 중에는 그 신호를 무시하므로 다른 창을 써도 된다. 소리는 나지 않는다.
+설정·시험 곡은 끝나면(실패해도) 원래대로 되돌린다. --dll 로 넣은 모드 DLL 만 남는다.
 """
 import argparse, math, pathlib, random, re, shutil, struct, subprocess, sys, time, wave
 
-HERE = pathlib.Path(__file__).resolve().parent
 EXE = 'Sixtar Gate STARTRAIL.exe'
 CONFIG = 'SaveCustomKey/config.txt'
 MOD_DLL = 'SixtarGateMod.dll'
-SETTINGS = {'AutoPlay': '1', 'AllPerfect': '0', 'BlockSave': '1', 'CustomMarathon': '0'}
-KEEP = ['UserData/SixtarGateMod.BuildState.txt']  # 시험 곡이 '실기 확인 곡'으로 남지 않게 되돌린다
+# 시험 곡이 '실기 확인 곡'으로 남지 않게, 설정 견본이 바뀐 판을 시험할 때 백업이 덮이지 않게 함께 되돌린다
+KEEP = ['UserData/SixtarGateMod.BuildState.txt', CONFIG + '.bak']
 INFO = '곡 제목 : 000 playtest\n아티스트 : test\n난이도 : 1,1,1,1\n'
 MAX_ERROR_MS = 1.0
 
@@ -70,27 +70,24 @@ def main():
     if EXE.lower() in subprocess.run(['tasklist'], capture_output=True, text=True, errors='replace').stdout.lower():
         sys.exit('게임이 이미 실행 중입니다. 끄고 다시 실행하세요.')
     song, notes = a.game / 'hwa' / '000 playtest', a.game / 'UserData' / 'playtest-notes.txt'
-    driver, log = a.game / 'Mods' / 'zz_playtest.dll', a.game / 'MelonLoader' / 'Latest.log'
+    log = a.game / 'MelonLoader' / 'Latest.log'
     if song.exists():
         sys.exit(f'{song} 가 이미 있습니다. 지난 점검이 남긴 것이면 지우고 다시 실행하세요.')
-    subprocess.run(['dotnet', 'build', str(HERE / 'playtest.csproj'), '-c', 'Release', '-v', 'q', '-nologo', f'-p:GameDir={a.game}'], check=True)
-    saved = {f: f.read_bytes() for f in (a.game / x for x in [CONFIG, *KEEP]) if f.exists()}
+    saved = {f: f.read_bytes() if f.exists() else None for f in (a.game / x for x in [CONFIG, *KEEP])}
+    if saved[a.game / CONFIG] is None:
+        sys.exit(f'{CONFIG} 가 없습니다. 모드를 넣고 게임을 한 번 켜 주세요.')
     game = None
     try:
         expected = make_song(song)
         text = saved[a.game / CONFIG].decode('utf-8-sig')
-        for k, v in SETTINGS.items():
-            text, n = re.subn(rf'(?mi)^({k}\s*=[ \t]*)[^\r\n]*', rf'\g<1>{v}', text)
-            if n != 1:
-                sys.exit(f'{CONFIG} 에서 {k} 를 찾지 못했습니다.')
+        text = re.sub(r'(?mi)^[ \t]*SmokeTest[ \t]*=.*\n?', '', text).rstrip() + '\r\nSmokeTest=1\r\n'  # 옛 판의 설정 파일에는 이 줄이 없다
         (a.game / CONFIG).write_bytes(text.encode('utf-8-sig'))
         if a.dll:
             shutil.copy2(a.dll, a.game / 'Mods' / MOD_DLL)
-        shutil.copy2(HERE / 'bin/Release/net6.0/zz_playtest.dll', driver)
         log.unlink(missing_ok=True)
         game = subprocess.Popen([str(a.game / EXE), '--melonloader.hideconsole'], cwd=a.game, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         end, seen = time.time() + a.timeout, ''
-        while time.time() < end and game.poll() is None and not re.search(r'\[playtest\] (DONE|FAIL)', seen):
+        while time.time() < end and game.poll() is None and not re.search(r'\[SmokeTest\] (PASS|FAIL)', seen):
             time.sleep(1)
             seen = log.read_text(encoding='utf-8', errors='replace') if log.exists() else ''
         got = sorted(tuple(map(float, x.split()[1:])) for x in notes.read_text().splitlines()) if notes.exists() else None
@@ -99,10 +96,9 @@ def main():
             game.kill()
             game.wait(20)
         for f, b in saved.items():
-            f.write_bytes(b)
+            f.unlink(missing_ok=True) if b is None else f.write_bytes(b)
         shutil.rmtree(song, ignore_errors=True)
-        for f in (driver, notes):
-            f.unlink(missing_ok=True)
+        notes.unlink(missing_ok=True)
     if got is None:
         print('\n'.join(seen.splitlines()[-8:]))
         sys.exit('FAIL 결과 화면까지 가지 못했습니다(위는 로그 끝부분).')

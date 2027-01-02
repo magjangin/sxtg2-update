@@ -36,6 +36,7 @@
 | `[OfflineBypass]`, `[Unlock]` | 서버 차단·로컬 세이브, 해금 |
 | `[Attendance]` | 출석 창 생략 |
 | `[Config]` | 설정 파일 (값 오류·알 수 없는 키 경고) |
+| `[SmokeTest]` | 무인 점검 결과 `PASS`/`FAIL` (`SmokeTest=1`일 때만) |
 
 `config.txt`의 `DebugLog=1`이면 곡 선택·자켓·음원처럼 자주 일어나는 일도 찍힙니다. 콘솔 출력도 비용이라 평소에는 끕니다.
 
