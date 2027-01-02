@@ -3,8 +3,6 @@
 **Sixtar Gate: STARTRAIL**(`Steam AppID: 1802720`, **Steam Build ID:** `27780741`(2026-12-30 업데이트. 이전 `26945073`, 게임 내 표기 `Release 1 (1028)`))용 MelonLoader 0.7.5(.NET 6) 커스텀 곡·오프라인 보존·플레이 보조 모드.
 Unity `2022.3.50f1` IL2CPP(x64) 타깃이며, 2026-11-30 기준 실기 검증(`slices/` 425/425, `sigcheck` 통과, 커스텀 곡 `Result`까지 예외 0건) 및 `UpdateGuard.VerifiedBuilds` 등록 완료.
 
-> **게시 대기 (2027-01-02):** `v2.19.1`은 코드만 `main`에 있다. 빌드와 오프라인 시험은 통과했지만 게임 점검을 못 해서 태그·릴리스·설치본 교체를 하지 않았다. 지금 게시본은 `v2.19.0`이다. 게임 점검을 통과한 DLL을 다시 빌드하지 말고 그대로 게시한 뒤 이 줄을 지울 것.
-
 ## 핵심 불변 규칙 (Always-On Invariants)
 1. **패치 안전성 & ICF 금지:** `[assembly: HarmonyDontPatchAll]`을 유지하고 부팅 5단계 검증(`PatchPreflight`·`PatchSignatureCheck`·`LambdaTranslator`·`IcfScanner`·`UpdateGuard`)을 거친다. ICF 공유 주소 패치 및 덤프 분석 없는 매 노트 훅은 금지한다.
 2. **훅 예외 격리:** `void` Prefix/Postfix는 본문 전체를 `try` + `Core.WarnOnce`로 감싸고, `bool` Prefix는 `try` 앞에서 게임 객체를 읽지 않는다. 실패 상태는 플레이 중 캐시(`MediaOverrideManager` 등)한다.
@@ -28,7 +26,7 @@ Unity `2022.3.50f1` IL2CPP(x64) 타깃이며, 2026-11-30 기준 실기 검증(`s
   dotnet test tests/SixtarGateMod.Tests/SixtarGateMod.Tests.csproj
   ```
 - **오프라인 검증 & 릴리스:** `dotnet run --project tools/bodycheck -c Release` · `dotnet run --project tools/sigcheck` · `.\tools\release.ps1 [-Publish [-Deploy]]` · `python -I tools/docs_sync.py --check`
-- **실기 자동 점검(약 2분, 무음):** `python tools/playtest/run.py --dll mod/bin/Release/net6.0/SixtarGateMod.dll` — 연음·변박·변속·정지가 섞인 시험 곡을 자동 연주해 노트 시각을 대조하고, 끝나면 시험 곡·설정을 되돌린다. 도는 동안 다른 창을 써도 된다(창이 뒤로 갈 때 게임이 일시정지하는 신호를 점검 중에는 무시한다). 화면을 넘기고 연주하는 일은 `v2.19.0`부터 모드 안의 `Features/SmokeTest.cs`가 하며, 스크립트는 설정 `SmokeTest=1`만 켠다. v2.18.10은 2026-12-30에 새 빌드 `27780741`·MelonLoader 0.7.5에서 게시 전에 PASS(183노트, 최대 오차 0.004ms), v2.18.9는 2026-12-29 게시 전에 PASS(183노트, 최대 오차 0.004ms), v2.18.8은 2026-12-29 게시 전에 PASS(183노트, 최대 오차 0.004ms), v2.18.7은 2026-12-28 게시 전에 PASS(183노트, 최대 오차 0.004ms), v2.18.6은 2026-12-27에 전각 설정값(`AutoPlay=１`)과 맥 부속 파일(`._hwa2.bms`)을 섞어 넣고도 PASS(183노트, 최대 오차 0.004ms). 해석기만 따로 대조한 결과: 무작위 채보 7,700개를 따로 만든 기준 계산과 비교해 최대 0.25ms, 공식 채보 2,247개 중 7개만 다름(원본의 길이 0·겹친 게이트). v2.18.0의 첫 시도는 큰 빌드를 함께 돌리는 중에 곡 시작 뒤 로그가 멈춰 FAIL이었고, 부하를 줄이자 재현되지 않았다(원인 미확정).
+- **실기 자동 점검(약 2분, 무음):** `python tools/playtest/run.py --dll mod/bin/Release/net6.0/SixtarGateMod.dll` — 연음·변박·변속·정지가 섞인 시험 곡을 자동 연주해 노트 시각을 대조하고, 끝나면 시험 곡·설정을 되돌린다. 도는 동안 다른 창을 써도 된다(창이 뒤로 갈 때 게임이 일시정지하는 신호를 점검 중에는 무시한다). 화면을 넘기고 연주하는 일은 `v2.19.0`부터 모드 안의 `Features/SmokeTest.cs`가 하며, 스크립트는 설정 `SmokeTest=1`만 켠다. v2.19.1은 2027-01-02 게시 전에 PASS(183노트, 최대 오차 0.004ms), v2.18.10은 2026-12-30에 새 빌드 `27780741`·MelonLoader 0.7.5에서 게시 전에 PASS(183노트, 최대 오차 0.004ms), v2.18.9는 2026-12-29 게시 전에 PASS(183노트, 최대 오차 0.004ms), v2.18.8은 2026-12-29 게시 전에 PASS(183노트, 최대 오차 0.004ms), v2.18.7은 2026-12-28 게시 전에 PASS(183노트, 최대 오차 0.004ms), v2.18.6은 2026-12-27에 전각 설정값(`AutoPlay=１`)과 맥 부속 파일(`._hwa2.bms`)을 섞어 넣고도 PASS(183노트, 최대 오차 0.004ms). 해석기만 따로 대조한 결과: 무작위 채보 7,700개를 따로 만든 기준 계산과 비교해 최대 0.25ms, 공식 채보 2,247개 중 7개만 다름(원본의 길이 0·겹친 게이트). v2.18.0의 첫 시도는 큰 빌드를 함께 돌리는 중에 곡 시작 뒤 로그가 멈춰 FAIL이었고, 부하를 줄이자 재현되지 않았다(원인 미확정).
 - **로그:** `{GameDir}\MelonLoader\Latest.log` (`[Boot]`, `[UpdateGuard]`, `[Harmony]`), Unity 예외 `%USERPROFILE%\AppData\LocalLow\Lyrebird Studio\Sixtar Gate STARTRAIL\Player.log`
 
 ## 상세 문서 라우팅 (docs/handover/)
