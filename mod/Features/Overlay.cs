@@ -6,13 +6,6 @@ using UnityEngine.UI;
 
 namespace SixtarGateMod.Features;
 
-/// <summary>Screen rectangle in IMGUI pixels (origin top-left). Plain managed math, unlike UnityEngine.Rect.</summary>
-public readonly record struct Box(float X, float Y, float W, float H)
-{
-    public float XMax => X + W;
-    public float YMax => Y + H;
-}
-
 /// <summary>
 /// Immediate-mode drawing on a uGUI overlay canvas. The game build strips the IMGUI drawing methods
 /// (GUI.DrawTexture / GUI.Label fail with "Method unstripping failed"), so the sxtg2 overlays draw through pooled

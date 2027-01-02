@@ -171,7 +171,7 @@ public static class GameBmsNormalizer
     {
         // 게임은 "#BPMxx"로 시작하는 첫 줄만 본다: 값 없는 줄이나 "#BPMxxx"가 앞에 있으면 뒤의 올바른 정의는 쓰이지 않는다
         bool firstForKey = raw.Length >= 6 && raw.StartsWith("#BPM", StringComparison.Ordinal) && seenBpmKeys.Add(raw.Substring(4, 2));
-        int sep = line.IndexOfAny(' ', '\t');
+        int sep = line.IndexOfAny(BmsParser.Blanks);
         if (sep < 4)
         {
             sawBpmLine = true; // 값이 없는 "#BPM"·"#BPM:120": 게임은 이 줄에서 예외가 난다(v2.11.51)
@@ -201,7 +201,7 @@ public static class GameBmsNormalizer
 
     /// <summary>게임이 보는 모양: 이름과 값 사이는 빈칸 정확히 하나, 값은 지수 표기 없는 수(줄 맨 앞의 대문자 "#BPM"은 부르는 쪽이 본다).</summary>
     private static bool HasGameValueShape(ReadOnlySpan<char> line, int sep) =>
-        line[sep] == ' ' && sep + 1 < line.Length && line[sep + 1] != ' ' && line[sep + 1] != '\t'
+        line[sep] == ' ' && sep + 1 < line.Length && !char.IsWhiteSpace(line[sep + 1])
         && line.Slice(sep + 1).IndexOfAny('e', 'E') < 0;
 
     /// <returns>게임이 그대로 읽으면 틀리거나 예외가 나는 변속이 있으면 true.</returns>

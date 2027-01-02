@@ -162,32 +162,24 @@ public static class PatchPreflight
     /// <summary>IL을 명령 단위로 읽어 call/callvirt/newobj/ldftn/ldvirtftn 및 필드·타입 토큰을 검사·수집한다.</summary>
     private static (List<MethodBase> Callees, string? ResolveError) GetOrParseCallees(MethodBase m)
     {
-        if (CalleeCache.TryGetValue(m, out var cached))
-            return cached;
+        if (!CalleeCache.TryGetValue(m, out var entry))
+            CalleeCache[m] = entry = ParseCallees(m);
+        return entry;
+    }
 
-        string? resolveError = null;
+    private static (List<MethodBase> Callees, string? ResolveError) ParseCallees(MethodBase m)
+    {
         var result = new List<MethodBase>();
         byte[]? il;
         try { il = m.GetMethodBody()?.GetILAsByteArray(); }
         catch (Exception ex) when (ex is MissingMemberException or TypeLoadException or BadImageFormatException or FileNotFoundException or FileLoadException)
         {
-            var errEntry = (result, $"{ex.GetType().Name}: {ex.Message}");
-            CalleeCache[m] = errEntry;
-            return errEntry;
+            return (result, $"{ex.GetType().Name}: {ex.Message}");
         }
-        catch
-        {
-            var empty = (result, (string?)null);
-            CalleeCache[m] = empty;
-            return empty;
-        }
-        if (il == null)
-        {
-            var empty = (result, (string?)null);
-            CalleeCache[m] = empty;
-            return empty;
-        }
+        catch { return (result, null); }
+        if (il == null) return (result, null);
 
+        string? resolveError = null;
         var ops = Opcodes();
         Type[]? typeArgs = m.DeclaringType is { IsGenericType: true } dt ? dt.GetGenericArguments() : null;
         Type[]? methodArgs = m.IsGenericMethod ? m.GetGenericArguments() : null;
@@ -198,25 +190,25 @@ public static class PatchPreflight
             if (!ops.TryGetValue(value, out var op)) break; // 알 수 없는 바이트: 더 읽지 않음(검사만 줄어듦)
             i += op.Size;
 
-            if (i + 4 <= il.Length && op.OperandType is OperandType.InlineMethod or OperandType.InlineField or OperandType.InlineType or OperandType.InlineTok)
+            if (i + 4 <= il.Length && op.OperandType is OperandType.InlineMethod or OperandType.InlineField or OperandType.InlineType or OperandType.InlineTok
+                && TryResolveToken(m.Module, op.OperandType, BitConverter.ToInt32(il, i), typeArgs, methodArgs, out MethodBase? callee, ref resolveError)
+                && callee != null)
             {
-                int token = BitConverter.ToInt32(il, i);
-                if (TryResolveToken(m.Module, op.OperandType, token, typeArgs, methodArgs, out MethodBase? callee, ref resolveError) && callee != null)
-                {
-                    // 닫힌 제네릭 인스턴스는 그대로 유지해 실제 타입 인자로 사전 JIT(PrepareMethod)를 실행한다.
-                    // 오픈 제네릭 파라미터가 남아 있는 경우만 정의로 바꿔 IL 토큰을 따라간다.
-                    if (callee is MethodInfo mi && mi.IsGenericMethod && !mi.IsGenericMethodDefinition && mi.ContainsGenericParameters)
-                        callee = mi.GetGenericMethodDefinition();
-                    result.Add(callee);
-                }
+                result.Add(WithoutOpenGenericArguments(callee));
             }
             i += OperandSize(op.OperandType, il, i);
         }
-
-        var entry = (result, resolveError);
-        CalleeCache[m] = entry;
-        return entry;
+        return (result, resolveError);
     }
+
+    /// <summary>
+    /// 닫힌 제네릭 인스턴스는 그대로 유지해 실제 타입 인자로 사전 JIT(PrepareMethod)를 실행한다.
+    /// 오픈 제네릭 파라미터가 남아 있는 경우만 정의로 바꿔 IL 토큰을 따라간다.
+    /// </summary>
+    private static MethodBase WithoutOpenGenericArguments(MethodBase callee)
+        => callee is MethodInfo { IsGenericMethod: true, IsGenericMethodDefinition: false, ContainsGenericParameters: true } open
+            ? open.GetGenericMethodDefinition()
+            : callee;
 
     private static bool TryResolveToken(
         Module module, OperandType opType, int token, Type[]? typeArgs, Type[]? methodArgs,

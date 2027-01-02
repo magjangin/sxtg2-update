@@ -22,7 +22,9 @@
     <Compile Include="..\..\mod\Loaders\BmsControlFlow.cs" Link="Loaders\BmsControlFlow.cs" />
     <Compile Include="..\..\mod\Loaders\BmsParser.cs" Link="Loaders\BmsParser.cs" />
     <Compile Include="..\..\mod\Loaders\BmsParser.Reading.cs" Link="Loaders\BmsParser.Reading.cs" />
+    <Compile Include="..\..\mod\Features\Box.cs" Link="Features\Box.cs" />
     <Compile Include="..\..\mod\Features\HudMotion.cs" Link="Features\HudMotion.cs" />
+    <Compile Include="..\..\mod\Features\JudgmentBarFrame.cs" Link="Features\JudgmentBarFrame.cs" />
     <Compile Include="..\..\mod\Loaders\SxtgBmsConverter.cs" Link="Loaders\SxtgBmsConverter.cs" />
     <Compile Include="..\..\mod\Loaders\GameBmsNormalizer.cs" Link="Loaders\GameBmsNormalizer.cs" />
     <Compile Include="..\..\mod\Loaders\TextDecoder.cs" Link="Loaders\TextDecoder.cs" />

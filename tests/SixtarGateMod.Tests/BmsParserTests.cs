@@ -24,6 +24,24 @@ public class BmsParserTests
         Assert.Equal(2.0f, result.MaxTime, 3);
     }
 
+    [Theory]
+    [InlineData('\u3000')]
+    [InlineData('\u00A0')]
+    public void Parse_FullWidthBlankAfterHeaderName_IsReadAndRewrittenForTheGame(char blank)
+    {
+        string[] lines = { $"#BPM{blank}160", $"#BPM01{blank}240", $"#TITLE{blank}제목", "#00108:01", "#00216:01" };
+        var result = BmsParser.Parse(lines);
+        Assert.Equal(160f, result.BaseBpm);
+        Assert.Equal("제목", result.Title);
+        Assert.Equal(2.5f, result.MaxTime, 3);
+
+        // 게임은 "#BPM 값"처럼 빈칸 하나만 읽으므로 고친 글을 넘겨야 한다
+        string forGame = GameBmsNormalizer.Normalize(string.Join("\n", lines), out var fixes);
+        Assert.NotNull(fixes);
+        Assert.Contains("#BPM 160", forGame);
+        Assert.Contains("#BPM01 240", forGame);
+    }
+
     [Fact]
     public void Parse_IgnoresColonInsideTitleHeader()
     {
