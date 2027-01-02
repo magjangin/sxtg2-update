@@ -20,8 +20,6 @@ namespace SixtarGateMod.Features;
 public static class RandomNoteSkin
 {
     private const string LOG_PREFIX = "[RandomNoteSkin]";
-    private static readonly string[] Suffixes = { "_red", "_gate" };
-    private static readonly string[] Effectors = { "barline", "startline", "gatealarm" };
 
     private sealed class Parts
     {
@@ -78,13 +76,7 @@ public static class RandomNoteSkin
         return (_, _) => null;
     }
 
-    private static string SuffixOf(string? name)
-    {
-        if (string.IsNullOrEmpty(name)) return "";
-        foreach (var s in Suffixes)
-            if (name.EndsWith(s, StringComparison.OrdinalIgnoreCase)) return s;
-        return "";
-    }
+    private static string SuffixOf(string? name) => NoteSkinNames.SuffixOf(name);
 
     private static Image[] ImagesOf(RectTransform? part)
     {
@@ -145,12 +137,7 @@ public static class RandomNoteSkin
             var prefab = prefabs[i];
             if (prefab == null) continue;
             string name = prefab.name ?? "";
-            bool effector = false;
-            foreach (var e in Effectors)
-            {
-                if (name.IndexOf(e, StringComparison.OrdinalIgnoreCase) >= 0) { effector = true; break; }
-            }
-            if (effector) continue;
+            if (NoteSkinNames.IsEffector(name)) continue;
 
             string suffix = SuffixOf(name);
             if (!SkinsBySuffix.TryGetValue(suffix, out var list)) SkinsBySuffix[suffix] = list = new List<Skin>();
