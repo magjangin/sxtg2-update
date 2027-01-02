@@ -2,7 +2,7 @@
 
 # 코드 구조
 
-`mod/` 64개 파일, 17,601줄 (2027-01-02 v2.18.16 갱신). 순수 모듈 단위 테스트는 `tests/SixtarGateMod.Tests/`(31개 테스트 파일, 784건; 테스트 스텁 `TestStubs.cs` 포함 `.cs` 32개)에 있습니다. 모듈 관계는 [ARCHITECTURE.md](../00-overview/ARCHITECTURE.md), 훅 목록은 [HOOK_TABLE.md](../02-systems/HOOK_TABLE.md).
+`mod/` 64개 파일, 17,601줄 (2027-01-02 v2.18.17 갱신). 순수 모듈 단위 테스트는 `tests/SixtarGateMod.Tests/`(31개 테스트 파일, 784건; 테스트 스텁 `TestStubs.cs` 포함 `.cs` 32개)에 있습니다. 모듈 관계는 [ARCHITECTURE.md](../00-overview/ARCHITECTURE.md), 훅 목록은 [HOOK_TABLE.md](../02-systems/HOOK_TABLE.md).
 
 | 파일 | 줄 | 역할 |
 | --- | ---: | --- |

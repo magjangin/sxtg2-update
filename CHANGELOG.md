@@ -2,6 +2,18 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.18.17] - 2027-01-02
+
+리팩토링 중심이며 플레이 동작은 그대로입니다.
+
+### 리팩토링
+- 람다 훅이 게임 함수를 찾을 때 쓰는 기계어 해석기(`X64Decoder`)를 긴 조건문 대신 옵코드 표(`X64Decoder.Tables`)로 바꿨습니다.
+- 모드 본문 점검 도구 `tools/bodycheck`를 STARGAZER와 같은 파일로 합치고, 게임마다 다른 값만 `BodyCheckConfig.cs`에 남겼습니다. 두 쪽에 따로 들어가 있던 점검이 이제 양쪽에서 모두 돕니다.
+
+### 확인
+- 해석기를 이전 코드와 견줬습니다. 명령 조합 3,255만 개, 실제 게임 기계어 1,953만 곳, 빈 함수 판별 2,000만 건 모두 결과가 같습니다.
+- 시험 784개와 `sigcheck`(훅 133개, 오류 0) 통과.
+
 ## [2.18.16] - 2027-01-01
 
 곡 정보 파일을 더 너그럽게 읽습니다. 플레이 동작은 그대로입니다.
