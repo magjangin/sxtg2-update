@@ -209,33 +209,40 @@ public static class CustomTrackManager
         long len = fi.Length;
         if (_chart != null && _chartPath == path && _chartWrite == write && _chartLength == len) return _chart;
 
+        string content = BuildNormalizedChartText(path);
+        (_chartPath, _chartWrite, _chartLength, _chart) = (path, write, len, content);
+        return content;
+    }
+
+    private static string BuildNormalizedChartText(string path)
+    {
+        string fileName = Path.GetFileName(path);
         // 게임은 #RANDOM/#IF를 몰라 모든 갈래의 노트를 겹쳐 읽는다: 한 갈래만 남겨 넘긴다(v2.18.7)
         string rawText = BmsControlFlow.Apply(TextDecoder.ReadAllText(path, TextDecoder.BmsFallback), out var branches);
         if (branches.HasControlFlow)
-            ModLog.Warning($"{LOG_PREFIX} '{Path.GetFileName(path)}' {branches.Describe()}");
+            ModLog.Warning($"{LOG_PREFIX} '{fileName}' {branches.Describe()}");
         string content = SxtgBmsConverter.NormalizeValueWidth(rawText, out bool widened);
         if (widened)
-            Core.DebugLog($"{LOG_PREFIX} '{Path.GetFileName(path)}'는 3자리 값(#WAV001) 차트라 2자리 값으로 변환해 읽음");
+            Core.DebugLog($"{LOG_PREFIX} '{fileName}'는 3자리 값(#WAV001) 차트라 2자리 값으로 변환해 읽음");
         if (SxtgBmsConverter.IsSxtgFormat(content))
         {
             content = SxtgBmsConverter.Convert(content, out int notes, out var orphans);
             if (orphans.Count > 0)
-                ModLog.Warning($"{LOG_PREFIX} '{Path.GetFileName(path)}' 짝 없는 롱노트 표시 {orphans.Count}개를 뺌: " +
+                ModLog.Warning($"{LOG_PREFIX} '{fileName}' 짝 없는 롱노트 표시 {orphans.Count}개를 뺌: " +
                     string.Join(", ", orphans.GetRange(0, Math.Min(MaxListedOrphans, orphans.Count))) + (orphans.Count > MaxListedOrphans ? " …" : ""));
-            Core.DebugLog($"{LOG_PREFIX} sxtg2 차트 '{Path.GetFileName(path)}'를 게임 BMS 형식으로 변환 (마커 {notes}개)");
+            Core.DebugLog($"{LOG_PREFIX} sxtg2 차트 '{fileName}'를 게임 BMS 형식으로 변환 (마커 {notes}개)");
         }
         try
         {
             content = GameBmsNormalizer.Normalize(content, out string? fixes);
             if (fixes != null)
-                ModLog.Msg($"{LOG_PREFIX} '{Path.GetFileName(path)}'를 게임이 읽을 수 있게 고쳐 씀(원본 파일은 그대로): {fixes}");
+                ModLog.Msg($"{LOG_PREFIX} '{fileName}'를 게임이 읽을 수 있게 고쳐 씀(원본 파일은 그대로): {fixes}");
         }
         catch (Exception ex)
         {
             // 정리 단계의 오류로 원래 잘 되던 차트까지 1노트가 되면 안 된다: 정리 전 내용을 그대로 넘긴다(v2.11.49)
-            ModLog.Warning($"{LOG_PREFIX} '{Path.GetFileName(path)}' 정리 실패(정리 없이 진행): {ex.Message}");
+            ModLog.Warning($"{LOG_PREFIX} '{fileName}' 정리 실패(정리 없이 진행): {ex.Message}");
         }
-        (_chartPath, _chartWrite, _chartLength, _chart) = (path, write, len, content);
         return content;
     }
 
@@ -257,10 +264,8 @@ public static class CustomTrackManager
         public Il2CppSystem.Collections.Generic.Dictionary<string, string>? ArtistInfos;
     }
 
-    public static Il2CppSystem.Collections.Generic.List<ITrack> CreateCustomTrackList(ITrack template)
+    private static TemplateHoist HoistTemplate(ITrack template)
     {
-        var resultList = new Il2CppSystem.Collections.Generic.List<ITrack>();
-        if (template == null) return resultList;
         var templateData = template.TryCast<TrackLoader.TrackData>();
         var rawLevels = templateData?.solarLevels;
         string[]? levels = null;
@@ -269,7 +274,7 @@ public static class CustomTrackManager
             levels = new string[rawLevels.Length];
             for (int i = 0; i < rawLevels.Length; i++) levels[i] = rawLevels[i];
         }
-        var hoist = new TemplateHoist
+        return new TemplateHoist
         {
             Data = templateData,
             Levels = levels,
@@ -279,6 +284,13 @@ public static class CustomTrackManager
             UpdateData = template.UpdateData,
             ArtistInfos = template.ArtistInfos,
         };
+    }
+
+    public static Il2CppSystem.Collections.Generic.List<ITrack> CreateCustomTrackList(ITrack template)
+    {
+        var resultList = new Il2CppSystem.Collections.Generic.List<ITrack>();
+        if (template == null) return resultList;
+        var hoist = HoistTemplate(template);
 
         // With no album in hwa/ yet, the tab still shows a 1-note Starting Point so the pipeline can be tried out.
         if (LoadedAlbums.Count == 0)
@@ -307,12 +319,9 @@ public static class CustomTrackManager
             "IsFavorite", "_IsFavorite_k__BackingField",
             "solarLevels", "lunarLevels");
 
-    private static TrackLoader.TrackData CloneTrackData(
-        TemplateHoist hoist, string trackId, string displayName, string displayNameEN,
-        string composer, float bpm, List<int>? difficulties)
+    private static (Il2CppStringArray Solar, Il2CppStringArray Lunar) BuildLevelArrays(string[]? templateLevels, List<int>? difficulties)
     {
         // Level array size follows the template (typically 4: Comet, Nova, SuperNova, Quasar).
-        var templateLevels = hoist.Levels;
         int levelCount = templateLevels != null && templateLevels.Length > 0 ? templateLevels.Length : 4;
         var solarArr = new Il2CppStringArray(levelCount);
         var lunarArr = new Il2CppStringArray(levelCount);
@@ -325,6 +334,14 @@ public static class CustomTrackManager
             solarArr[i] = level;
             lunarArr[i] = level;
         }
+        return (solarArr, lunarArr);
+    }
+
+    private static TrackLoader.TrackData CloneTrackData(
+        TemplateHoist hoist, string trackId, string displayName, string displayNameEN,
+        string composer, float bpm, List<int>? difficulties)
+    {
+        var (solarArr, lunarArr) = BuildLevelArrays(hoist.Levels, difficulties);
 
         var cloned = new TrackLoader.TrackData();
         // Copy all properties from the donor TrackData first so any new fields added in future game updates are preserved.
