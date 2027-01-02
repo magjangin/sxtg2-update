@@ -2,6 +2,15 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.19.0] - 2027-01-02
+
+### 추가
+- 무인 점검(스모크 테스트)을 모드 안에 합쳤습니다. `config.txt`에서 `SmokeTest=1`로 두고 게임을 켜면 소리 없이 커스텀 곡 하나를 자동 연주해 결과 화면까지 가 보고, 로그에 `[SmokeTest] PASS` 또는 `FAIL`을 남깁니다. 기본은 꺼짐이고, 꺼져 있으면 훅도 붙지 않습니다. 켜져 있는 동안 기록은 저장되지 않습니다.
+- 점검할 때 `Mods`에 잠깐 넣던 도우미 모드(`zz_playtest.dll`)는 없앴습니다.
+
+### 변경
+- 설정 파일 형식이 7로 올랐습니다. 처음 켤 때 값은 그대로 두고 `SmokeTest` 항목만 더해지며, 이전 파일은 `config.txt.bak`으로 남습니다.
+
 ## [2.18.17] - 2027-01-02
 
 리팩토링 중심이며 플레이 동작은 그대로입니다.

@@ -15,7 +15,7 @@ using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using SixtarGateMod.Managers;
 using SixtarGateMod.Features;
 
-[assembly: MelonInfo(typeof(SixtarGateMod.Core), "SixtarGateMod", "2.18.17", "화영왕 (Hwa-young-wang)")]
+[assembly: MelonInfo(typeof(SixtarGateMod.Core), "SixtarGateMod", "2.19.0", "화영왕 (Hwa-young-wang)")]
 [assembly: MelonGame("Lyrebird Studio", "Sixtar Gate STARTRAIL")]
 // OnInitializeMelon calls PatchAll itself; without this MelonLoader auto-patches too and every hook runs twice.
 [assembly: HarmonyDontPatchAll]
@@ -130,6 +130,7 @@ public partial class Core : MelonMod
             // hwa 스캔은 Harmony 적용(2~3초)과 겹쳐 작업 스레드에서 돌았다: 결과와 로그를 여기서 받는다.
             CustomTrackManager.CompleteScan();
         }
+        RunBootStep("SmokeTest", () => SmokeTest.Begin(HarmonyInstance));
     }
 
     // 실제 .NET 런타임·MelonLoader 버전·로드된 모드 DLL 시각(v2.11.54): 게임·런타임·모드 중 무엇이 바뀌었는지 로그만으로 가른다.
@@ -191,6 +192,7 @@ public partial class Core : MelonMod
     {
         string sName = sceneName ?? "";
         LoggerInstance.Msg($"[Scene] 씬 로드: '{sName}'");
+        if (SmokeTest.Enabled) SmokeTest.OnSceneLoaded(sName);
         _inRenewalPlay = string.Equals(sName, "Renewal_Play", StringComparison.OrdinalIgnoreCase);
         // 단계마다 예외를 가둔다(v2.8.1). 전에는 한 단계(세션 정리·목록 행 캐시·마라톤)가 던지면 MelonLoader가 이 콜백
         // 전체를 끊어, 뒤 단계 — 커스텀 상태 해제, 마라톤 상태, 실기 확인 기록(UpdateGuard) — 가 그 씬에서 통째로 빠졌다.
@@ -241,6 +243,11 @@ public partial class Core : MelonMod
     {
         try { step(); }
         catch (Exception ex) { LogOnce(ref logged, label + " 실패(나머지 씬 처리는 계속)", ex); }
+    }
+
+    public override void OnUpdate()
+    {
+        if (SmokeTest.Enabled) SmokeTest.Tick();
     }
 
     public override void OnLateUpdate()
