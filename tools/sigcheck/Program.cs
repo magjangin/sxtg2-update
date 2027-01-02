@@ -54,25 +54,7 @@ foreach (var t in types.OrderBy(t => t.FullName, StringComparer.Ordinal))
     // IsDefined는 속성 인자 typeof(게임 형식)를 해석하지 않는다. 업데이트로 그 형식이 없어지면 GetCustomAttributes가
     // TypeLoadException을 던져 이 도구가 통째로 죽었다(v2.8.3). 그런 패치는 아래 '대상 탐색 실패' 오류로 보고된다.
     if (!t.IsDefined(typeof(HarmonyPatch), false)) continue;
-    if (checkTokens != null)
-    {
-        try
-        {
-            if (checkTokens.Invoke(null, new object[] { t }) is string tokenErr)
-            {
-                Console.WriteLine($"  오류        {t.Name}: 토큰/멤버 검사 실패 {tokenErr}");
-                errors++;
-                continue;
-            }
-        }
-        catch (Exception ex)
-        {
-            var inner = ex is TargetInvocationException { InnerException: { } ie } ? ie : ex;
-            Console.WriteLine($"  오류        {t.Name}: 토큰/멤버 검사 예외 {inner.GetType().Name}: {inner.Message}");
-            errors++;
-            continue;
-        }
-    }
+    if (!CheckPatchTokens(t, checkTokens, ref errors)) continue;
 
     var targets = new List<MethodBase>();
     bool needsRuntimeVerify = false;
@@ -97,7 +79,7 @@ foreach (var t in types.OrderBy(t => t.FullName, StringComparer.Ordinal))
         }
         catch (Exception ex)
         {
-            var inner = ex is TargetInvocationException { InnerException: { } ie } ? ie : ex;
+            var inner = UnwrapException(ex);
             Console.WriteLine($"  오류        {t.Name}: TargetMethod 예외 {inner.GetType().Name}: {inner.Message}");
             errors++;
             continue;
@@ -170,7 +152,7 @@ foreach (var t in types.OrderBy(t => t.FullName, StringComparer.Ordinal))
         }
         catch (Exception ex)
         {
-            var inner = ex is TargetInvocationException { InnerException: { } ie } ? ie : ex;
+            var inner = UnwrapException(ex);
             Console.WriteLine($"  오류        {t.Name}: 대상 탐색 실패 {inner.GetType().Name}: {inner.Message}");
             errors++;
             continue;
@@ -183,7 +165,7 @@ foreach (var t in types.OrderBy(t => t.FullName, StringComparer.Ordinal))
     try { result = (string?)check.Invoke(null, new object[] { t, targets, warn }); }
     catch (Exception ex)
     {
-        var inner = ex is TargetInvocationException { InnerException: { } ie } ? ie : ex;
+        var inner = UnwrapException(ex);
         Console.WriteLine($"  오류        {t.Name}: 형식 로드 실패 {inner.GetType().Name}: {inner.Message}");
         errors++;
         continue;
@@ -220,31 +202,13 @@ foreach (var (nestedName, propName) in new[]
         errors++;
         continue;
     }
-    if (checkTokens != null)
-    {
-        try
-        {
-            if (checkTokens.Invoke(null, new object[] { pt }) is string tokErr)
-            {
-                Console.WriteLine($"  오류        {pt.Name}: 토큰/멤버 검사 실패 {tokErr}");
-                errors++;
-                continue;
-            }
-        }
-        catch (Exception ex)
-        {
-            var inner = ex is TargetInvocationException { InnerException: { } ie } ? ie : ex;
-            Console.WriteLine($"  오류        {pt.Name}: 토큰/멤버 검사 예외 {inner.GetType().Name}: {inner.Message}");
-            errors++;
-            continue;
-        }
-    }
+    if (!CheckPatchTokens(pt, checkTokens, ref errors)) continue;
     var dynWarn = new List<string>();
     string? dynRes;
     try { dynRes = (string?)check.Invoke(null, new object[] { pt, new MethodBase[] { setter }, dynWarn }); }
     catch (Exception ex)
     {
-        var inner = ex is TargetInvocationException { InnerException: { } ie } ? ie : ex;
+        var inner = UnwrapException(ex);
         Console.WriteLine($"  오류        {pt.Name}: 형식 로드 실패 {inner.GetType().Name}: {inner.Message}");
         errors++;
         continue;
@@ -256,6 +220,31 @@ foreach (var (nestedName, propName) in new[]
 
 Console.WriteLine($"패치 시그니처 대조: 통과 {ok}, 오류 {errors}, 경고 {warnings}, 런타임대조필요 {runtimeNeeded}, 오버로드로 고름 {overloaded}, 바뀐 시그니처로 고름 {changed}, 이름대체 {resolveFallbacks}");
 return errors > 0 ? 1 : 0;
+
+static Exception UnwrapException(Exception ex)
+    => ex is TargetInvocationException { InnerException: { } ie } ? ie : ex;
+
+static bool CheckPatchTokens(Type patchType, MethodInfo? checkTokens, ref int errors)
+{
+    if (checkTokens == null) return true;
+    try
+    {
+        if (checkTokens.Invoke(null, new object[] { patchType }) is string tokenErr)
+        {
+            Console.WriteLine($"  오류        {patchType.Name}: 토큰/멤버 검사 실패 {tokenErr}");
+            errors++;
+            return false;
+        }
+        return true;
+    }
+    catch (Exception ex)
+    {
+        var inner = UnwrapException(ex);
+        Console.WriteLine($"  오류        {patchType.Name}: 토큰/멤버 검사 예외 {inner.GetType().Name}: {inner.Message}");
+        errors++;
+        return false;
+    }
+}
 
 static string FindRepoRoot()
 {
