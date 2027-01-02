@@ -193,40 +193,21 @@ public partial class Core : MelonMod
         string sName = sceneName ?? "";
         LoggerInstance.Msg($"[Scene] 씬 로드: '{sName}'");
         if (SmokeTest.Enabled) SmokeTest.OnSceneLoaded(sName);
-        _inRenewalPlay = string.Equals(sName, "Renewal_Play", StringComparison.OrdinalIgnoreCase);
+        var transition = SceneFlow.Classify(sName);
+        _inRenewalPlay = transition.IsRenewalPlay;
         // 단계마다 예외를 가둔다(v2.8.1). 전에는 한 단계(세션 정리·목록 행 캐시·마라톤)가 던지면 MelonLoader가 이 콜백
         // 전체를 끊어, 뒤 단계 — 커스텀 상태 해제, 마라톤 상태, 실기 확인 기록(UpdateGuard) — 가 그 씬에서 통째로 빠졌다.
         // 커스텀 상태 해제는 정리 실패와 무관하게 먼저 한다(남으면 다음 공식 곡이 커스텀으로 취급될 수 있음).
-        if (!_inRenewalPlay)
+        if (transition.LeavingCustomFlow)
         {
-            bool leavingToMenu = sName.IndexOf("ModeSelect", StringComparison.OrdinalIgnoreCase) >= 0
-                || sName.IndexOf("Title", StringComparison.OrdinalIgnoreCase) >= 0;
-            bool leavingCustomFlow = leavingToMenu
-                || sName.IndexOf("MusicSelect", StringComparison.OrdinalIgnoreCase) >= 0
-                || sName.IndexOf("OuterSpace", StringComparison.OrdinalIgnoreCase) >= 0
-                || sName.IndexOf("Adventure", StringComparison.OrdinalIgnoreCase) >= 0
-                || sName.IndexOf("LicenseTest", StringComparison.OrdinalIgnoreCase) >= 0
-                || sName.IndexOf("UnitySession", StringComparison.OrdinalIgnoreCase) >= 0
-                || sName.IndexOf("StaffRoll", StringComparison.OrdinalIgnoreCase) >= 0;
-            bool definiteBoundary = leavingCustomFlow
-                || string.Equals(sName, "Result", StringComparison.OrdinalIgnoreCase)
-                || sName.IndexOf("PlayLoading", StringComparison.OrdinalIgnoreCase) >= 0;
-            if (leavingCustomFlow)
-            {
-                IsCustomTrackActive = false;
-                CustomTrackManager.CurrentSelectedAlbum = null;
-            }
-            RunSceneStep(ref _sceneEndPlayErrorLogged, "[Scene] 플레이 세션 정리",
-                () => PlayAssist.EndPlay(resetSessionPointer: definiteBoundary));
+            IsCustomTrackActive = false;
+            CustomTrackManager.CurrentSelectedAlbum = null;
         }
-        else
-        {
-            // Retry/FastRestart(Renewal_Play -> Loading -> Renewal_Play)는 Loading에서 CurrentJudge=null이라
-            // PlayAssist.IsPlaying==false라도 _currentJudgePtr가 남아 있어 Boehm GC 주소 재사용 시 EnsureSession을 건너뛸 수 있다.
-            RunSceneStep(ref _sceneEndPlayErrorLogged, "[Scene] 플레이 세션 정리",
-                () => PlayAssist.EndPlay(resetSessionPointer: true));
-        }
-        if (sName.IndexOf("MusicSelect", StringComparison.OrdinalIgnoreCase) < 0)
+        // Retry/FastRestart(Renewal_Play -> Loading -> Renewal_Play)는 Loading에서 CurrentJudge=null이라
+        // PlayAssist.IsPlaying==false라도 _currentJudgePtr가 남아 있어 Boehm GC 주소 재사용 시 EnsureSession을 건너뛸 수 있다.
+        RunSceneStep(ref _sceneEndPlayErrorLogged, "[Scene] 플레이 세션 정리",
+            () => PlayAssist.EndPlay(resetSessionPointer: transition.ResetSessionPointer));
+        if (!transition.IsMusicSelect)
             RunSceneStep(ref _sceneRowCacheErrorLogged, "[Scene] 목록 행 자켓 캐시 정리", CustomJackets.ClearRowCache);
         RunSceneStep(ref _sceneMarathonErrorLogged, "[Scene] 마라톤 씬 처리", () => CustomMarathon.OnSceneLoaded(sName));
         // 커스텀 곡 Renewal_Play → Result를 게임 내부 예외 없이 지나면 이 빌드를 실기 확인으로 기록
