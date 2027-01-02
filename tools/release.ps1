@@ -237,7 +237,9 @@ Write-Host "SHA256 dll $dllHash"
 
 # 게임 기준 빌드는 AGENTS.md 1절에서 읽는다 (고정 빌드를 바꾸면 그 문서를 먼저 갱신)
 $agents = Get-Content (Join-Path $root 'AGENTS.md') -Raw -Encoding UTF8
-$gameBuild = if ($agents -match 'Steam Build ID:\*\*\s*`(?<b>\d+)`\s*\(게임 내 표기 `(?<v>[^`]+)`') { "``$($Matches['b'])`` ($($Matches['v']))" } else { '(AGENTS.md 확인)' }
+$gameBuild = if ($agents -match 'Steam Build ID:\*\*\s*`(?<b>\d+)`(?:[^\r\n]*?게임 내 표기 `(?<v>[^`]+)`)?') {
+    if ($Matches['v']) { "``$($Matches['b'])`` ($($Matches['v']))" } else { "``$($Matches['b'])``" }
+} else { '(AGENTS.md 확인)' }
 
 $bt = [char]96
 $notes = @"

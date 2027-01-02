@@ -287,22 +287,25 @@ public static partial class OfflineBypass
 
     // UnitySession 로비/플레이 입장 시 _client가 null이면 BackEndChatServer.Connect*가 NRE를 일으키므로 차단한다.
 
+    private static bool ShouldAllowChatConnect(ref bool warned, BackEndChatServer? instance, string methodName)
+    {
+        if (!Core.BlockServerUpload) return true;
+        try
+        {
+            if (instance != null && instance._client != null) return true;
+        }
+        catch (Exception ex) { Core.WarnOnce(ref warned, $"[OfflineBypass] BackEndChatServer.{methodName} 확인 실패", ex); }
+        Core.DebugLog($"[OfflineBypass] BackEndChatServer._client 없음 — {methodName} 건너뜀");
+        return false;
+    }
+
     // RVA 0x55C640, ICF=1
     [HarmonyPatch(typeof(BackEndChatServer), nameof(BackEndChatServer.Connect))]
     public static class BackEndChatServer_Connect_Patch
     {
         private static bool _warned;
         public static bool Prefix(BackEndChatServer? __instance)
-        {
-            if (!Core.BlockServerUpload) return true;
-            try
-            {
-                if (__instance != null && __instance._client != null) return true;
-            }
-            catch (Exception ex) { Core.WarnOnce(ref _warned, "[OfflineBypass] BackEndChatServer.Connect 확인 실패", ex); }
-            Core.DebugLog("[OfflineBypass] BackEndChatServer._client 없음 — Connect 건너뜀");
-            return false;
-        }
+            => ShouldAllowChatConnect(ref _warned, __instance, "Connect");
     }
 
     // RVA 0x55C0F0, ICF=1
@@ -311,16 +314,7 @@ public static partial class OfflineBypass
     {
         private static bool _warned;
         public static bool Prefix(BackEndChatServer? __instance)
-        {
-            if (!Core.BlockServerUpload) return true;
-            try
-            {
-                if (__instance != null && __instance._client != null) return true;
-            }
-            catch (Exception ex) { Core.WarnOnce(ref _warned, "[OfflineBypass] BackEndChatServer.ConnectLobby 확인 실패", ex); }
-            Core.DebugLog("[OfflineBypass] BackEndChatServer._client 없음 — ConnectLobby 건너뜀");
-            return false;
-        }
+            => ShouldAllowChatConnect(ref _warned, __instance, "ConnectLobby");
     }
 
     // RVA 0x55C370, ICF=1
@@ -329,16 +323,7 @@ public static partial class OfflineBypass
     {
         private static bool _warned;
         public static bool Prefix(BackEndChatServer? __instance)
-        {
-            if (!Core.BlockServerUpload) return true;
-            try
-            {
-                if (__instance != null && __instance._client != null) return true;
-            }
-            catch (Exception ex) { Core.WarnOnce(ref _warned, "[OfflineBypass] BackEndChatServer.ConnectPlay 확인 실패", ex); }
-            Core.DebugLog("[OfflineBypass] BackEndChatServer._client 없음 — ConnectPlay 건너뜀");
-            return false;
-        }
+            => ShouldAllowChatConnect(ref _warned, __instance, "ConnectPlay");
     }
 
     // 아래 두 훅은 위 훅이 있으면 커넥터가 항상 있어 원본을 그대로 실행한다(안전망).
