@@ -79,7 +79,11 @@ internal static class OfflineSaveStore
         if (ReservedDeviceNames.Contains(stem.TrimEnd(' '))) flat = "_" + flat;
 
         if (flat.Length > MaxNameLength)
-            flat = flat.Substring(0, MaxNameLength - 9) + "_" + Fnv1a(filename).ToString("x8", CultureInfo.InvariantCulture);
+        {
+            int cut = MaxNameLength - 9;
+            if (cut > 0 && char.IsHighSurrogate(flat[cut - 1])) cut--;
+            flat = flat.Substring(0, cut) + "_" + Fnv1a(filename).ToString("x8", CultureInfo.InvariantCulture);
+        }
         return flat;
     }
 

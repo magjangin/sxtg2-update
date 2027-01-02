@@ -303,4 +303,15 @@ public class OfflineSaveStoreTests : IDisposable
         Assert.Equal("_CON.txt", OfflineSaveStore.SanitizeName("CON.txt"));
         OfflineSaveStore.PruneBackups(Path.Combine(_root, "missing-backup-dir"), 7);
     }
+
+    [Fact]
+    public void SanitizeName_LongNameDoesNotSplitSurrogatePair()
+    {
+        int cut = OfflineSaveStore.MaxNameLength - 9;
+        string input = new string('a', cut - 1) + "\uD83D\uDE00" + new string('b', 20);
+        string? sanitized = OfflineSaveStore.SanitizeName(input);
+        Assert.NotNull(sanitized);
+        Assert.True(sanitized!.Length <= OfflineSaveStore.MaxNameLength);
+        Assert.DoesNotContain(sanitized, c => char.IsSurrogate(c));
+    }
 }

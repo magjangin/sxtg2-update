@@ -2,7 +2,7 @@
 
 # 코드 구조
 
-`mod/` 70개 파일, 17,931줄 (2027-01-02 v2.19.1 갱신). 순수 모듈 단위 테스트는 `tests/SixtarGateMod.Tests/`(34개 테스트 파일, 821건; 테스트 스텁 `TestStubs.cs` 포함 `.cs` 35개)에 있습니다. 모듈 관계는 [ARCHITECTURE.md](../00-overview/ARCHITECTURE.md), 훅 목록은 [HOOK_TABLE.md](../02-systems/HOOK_TABLE.md).
+`mod/` 70개 파일, 17,942줄 (2027-01-02 v2.19.1 갱신). 순수 모듈 단위 테스트는 `tests/SixtarGateMod.Tests/`(34개 테스트 파일, 822건; 테스트 스텁 `TestStubs.cs` 포함 `.cs` 35개)에 있습니다. 모듈 관계는 [ARCHITECTURE.md](../00-overview/ARCHITECTURE.md), 훅 목록은 [HOOK_TABLE.md](../02-systems/HOOK_TABLE.md).
 
 | 파일 | 줄 | 역할 |
 | --- | ---: | --- |
@@ -31,8 +31,8 @@
 | `Loaders/BmsParser.cs` | 335 | `ReadOnlySpan<char>` 스트리밍 파싱, `#BPM0xx` 3자리 헤더·0/극소·위치 0 BPM, 변속(03/08)·변박(02 상한 1000)·네이티브 `03`/`05` WAV 키 반영, 레인별 마지막 노트 시각 |
 | `Features/CustomNoteSkin.cs` | 334 | PNG 노트 스킨(스테이징 로드 실패 시 기존 유지, 작업 스레드 해독, 정확 `.png` 필터, `HwaStamp.FoldFiles` 실시간 핫리로드) + 스폰 훅(`GetNoteObejct`) |
 | `Managers/ModConfigParser.cs` | 329 | `config.txt` 순수 파싱·색상 정규화·v7~v14 대소문자 무시 마이그레이션·숫자 파싱 경고·초기화 헬퍼 (게임 DLL 비의존 순수 모듈) |
+| `Managers/OfflineSaveStore.cs` | 325 | Steam 미실행 시 Steam Cloud → `UserData\SixtarGateMod.OfflineSave\` 로컬 저장소(이름 펼침·`..` 거부·장치 이름·끝 점·180자 해시, 옛 `OfflineSave\` 읽기 보조, 원자적 쓰기·같은 내용이면 쓰기 생략), OS 언어 → Steam 언어 이름 (순수 모듈) |
 | `Features/OfflineBypass.Legacy.cs` | 321 | 오프라인 우회: 레거시 파이프라인 (`ManagerWebRequest`, `UpdateChecker`, `UserAccountModule`, `ItemHelper`) |
-| `Managers/OfflineSaveStore.cs` | 321 | Steam 미실행 시 Steam Cloud → `UserData\SixtarGateMod.OfflineSave\` 로컬 저장소(이름 펼침·`..` 거부·장치 이름·끝 점·180자 해시, 옛 `OfflineSave\` 읽기 보조, 원자적 쓰기·같은 내용이면 쓰기 생략), OS 언어 → Steam 언어 이름 (순수 모듈) |
 | `Features/Overlay.cs` | 316 | uGUI 즉시모드 그리기, `Item.Go` 캐시·단조 증가 `SiblingOrder`, `Box`/`Rgba`/`White`, `InvalidateSpriteCache`, `ForceRecheck`, 폰트 재해석 풀 전파 |
 | `Loaders/TrackInfoParser.cs` | 304 | info.txt / trackinfo.txt (한/영/중/일 키, `LevelKeys` 우선순위, 첫 값 채택), `NormalizeMetadataText` Fast-Path(`:`/`-` 예외) |
 | `Managers/PatchPreflight.cs` | 291 | 패치 적용 전 사전 JIT(`Check`·`ResolveSignatureTypes`·`InlineField` `.cctor`) 및 JIT 없는 IL 토큰 검사(`CheckTokens`, `tools/sigcheck` 공용)·외부 코루틴 `MoveNext()` 검사 |
@@ -51,8 +51,8 @@
 | `Features/CustomBga.cs` | 207 | 인게임 BGA URL 오버라이드 (`BackgroundUIProcessor` 초기화·콜백·예외 가드·`bgaPlayer` 캐시·`VideoSource.Url` 확인 후 PlayBGA/PauseBGA/IsVideoPlayable 대체) |
 | `Managers/NativeLambdaScan.cs` | 183 | 람다 x64 본문에서 클로저 → 소유자 → 대상 필드 로드를 명령 단위로 레지스터 추적(`DefaultScanBytes=256`, 전방 분기 `i > maxBranchTarget`, 단일 `0xCC` 정지) |
 | `Loaders/PngDecoder.cs` | 179 | 관리 코드 PNG 디코더 (청크·`IHDR`/`PLTE`/`tRNS`/`MaxPixels` 검증, 단일 `IDAT` 무복사 스트림, 2×2 축소 조율) |
+| `Features/SmokeTest.cs` | 175 | 무인 점검(`SmokeTest=1`): 타이틀 → 곡 선택 → 커스텀 곡 자동 연주 → 결과 화면, `[SmokeTest] PASS/FAIL`. 훅은 켰을 때만 수동으로 붙임 |
 | `Managers/AtomicFile.cs` | 168 | 임시 파일(`ProcessId`+`Guid`) → `File.Move` 원자적 UTF-8/바이트 쓰기 유틸, 공유 위반 시 교체 재시도(최대 4회·150ms), `durable`이면 디스크 플러시 (`UpdateGuard`·`LambdaTranslator`·`IcfScanner`·`ModConfig`·`OfflineSaveStore` 공용) |
-| `Features/SmokeTest.cs` | 168 | 무인 점검(`SmokeTest=1`): 타이틀 → 곡 선택 → 커스텀 곡 자동 연주 → 결과 화면, `[SmokeTest] PASS/FAIL`. 훅은 켰을 때만 수동으로 붙임 |
 | `Managers/SteamManifest.cs` | 165 | Steam `appmanifest` 읽기: Steam이 쓰는 중에도 공유 읽기·재시도(`ReadText`), `buildid`(정확한 키·대소문자 무시), 업데이트 대기(`TargetBuildID` 불일치·`StateFlags` 업데이트 필요 비트), 끝 구분자 무시한 `steamapps` 경로 (순수 모듈) |
 | `Managers/LambdaNames.cs` | 156 | 람다·클로저·코루틴 상태머신 이름 규칙(람다 번호, Interop/Roslyn 접두사, `M_d__`까지 받는 코루틴 이름, 메서드별 정규식 캐시)과 번역 사전 JSON 이스케이프(`\uXXXX`·제어 문자) (순수 모듈) |
 | `Features/PauseWatch.cs` | 153 | 일시정지 상태 추적(`_pauseTime`, `_processorObj` 관리 참조 + `CommonPauseProcessor.IsPaused` 폴백)으로 오버레이 숨김, `PlayStyle` 동기화 (5개 훅) |
@@ -77,7 +77,7 @@
 | `Models/CustomAlbumInfo.cs` | 38 | 앨범 정보 |
 | `Features/Box.cs` | 8 | 화면 사각형 값 형식(왼쪽 위 기준 픽셀, Unity 형식 없이) |
 
-## 순수 모듈 테스트 (`tests/SixtarGateMod.Tests/`, 821건)
+## 순수 모듈 테스트 (`tests/SixtarGateMod.Tests/`, 822건)
 
 | 파일 | 건수 | 대상 |
 | --- | ---: | --- |
@@ -111,7 +111,7 @@
 | `UpdateGuardTextTests.cs` | 11 | `UpdateGuardText` 지문 조립·빌드 조회(대소문자 무시·`?` 거부)·패치 판정 우선순위·첫 줄 추출 |
 | `ParserFuzzTests.cs` | 3 | 고정 시드 변형 입력으로 파일 파서 12종(BMS·sxtg 변환·게임 정규화·info.txt·config·지문·ICF 캐시·.acf·텍스트 디코더)과 PNG 디코더가 예외를 내지 않는지 |
 | `HwaScanTests.cs` | 23 | 빈/누락 폴더, 메타데이터·미디어 우선순위(`demo.*` 제외), 곡 ID 충돌 번호, 지문 재사용·변경 재파싱, 12폴더 병렬 결정론 |
-| `OfflineSaveStoreTests.cs` | 58 | `OfflineSaveStore` 이름 펼침·`..`/`.` 거부·금지 문자·장치 이름·끝 점·긴 이름 해시·루트 밖 차단·쓰기/읽기/삭제 왕복·옛 폴더 보조 읽기·같은 내용 쓰기 생략·버퍼 경계 비교·언어 이름 |
+| `OfflineSaveStoreTests.cs` | 59 | `OfflineSaveStore` 이름 펼침·`..`/`.` 거부·금지 문자·장치 이름·끝 점·긴 이름 해시·루트 밖 차단·쓰기/읽기/삭제 왕복·옛 폴더 보조 읽기·같은 내용 쓰기 생략·버퍼 경계 비교·언어 이름 |
 | `AtomicFileTests.cs` | 17 | `AtomicFile` 상위 폴더 생성·`.tmp` 미잔류·덮어쓰기·BOM 없음·줄 끝 줄바꿈, `durable` 바이트, 잠깐 잠긴 대상 재시도, 영구 실패 예외·임시 파일 정리, 일시 실패 분류 |
 | `SteamManifestTests.cs` | 28 | `SteamManifest` `buildid`(앞에 `TargetBuildID`가 있어도·대소문자·숫자 아님 거부), 업데이트 대기(`TargetBuildID` 불일치·0·`StateFlags` 6/1026/4), `steamapps` 경로 끝 구분자, 다른 핸들이 쓰기로 연 파일·BOM·없는 파일 읽기 |
 | `RuntimeParityTests.cs` | 3 | 테스트 런타임이 MelonLoader와 같은 세계화 고정 모드인지(문화권 `""`, 이름 있는 문화권 생성 불가), 고정 모드에서 문화권 보조 값의 기본값(영어·CJK 없음), CP949·932 해독 가능 |

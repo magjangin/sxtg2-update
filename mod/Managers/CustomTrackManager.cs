@@ -207,7 +207,7 @@ public static class CustomTrackManager
         }
         var write = fi.LastWriteTimeUtc;
         long len = fi.Length;
-        if (_chart != null && _chartPath == path && _chartWrite == write && _chartLength == len) return _chart;
+        if (_chart != null && string.Equals(_chartPath, path, StringComparison.OrdinalIgnoreCase) && _chartWrite == write && _chartLength == len) return _chart;
 
         string content = BuildNormalizedChartText(path);
         (_chartPath, _chartWrite, _chartLength, _chart) = (path, write, len, content);
