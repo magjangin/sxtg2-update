@@ -52,9 +52,9 @@ public static class IcfScanner
         if (!hasBase)
             Melon<Core>.Logger.Warning($"{LOG_PREFIX} GameAssembly.dll 기준 주소를 구하지 못했습니다 — 캐시 없이 메모리 내 주소 공유 검사만 수행합니다.");
 
-        string cachePath = Path.Combine(gameRoot, "UserData", CacheFileName);
+        string cachePath = string.IsNullOrEmpty(gameRoot) ? "" : Path.Combine(gameRoot, "UserData", CacheFileName);
         string fingerprint = LambdaTranslator.BuildFingerprint;
-        bool hasFingerprint = hasBase && !string.IsNullOrEmpty(fingerprint);
+        bool hasFingerprint = hasBase && !string.IsNullOrEmpty(fingerprint) && cachePath.Length > 0;
         if (hasFingerprint)
         {
             try
@@ -115,8 +115,8 @@ public static class IcfScanner
     private static unsafe int Scan(ICollection<IntPtr> targets)
     {
         var wanted = new HashSet<IntPtr>(targets);
-        var counts = new Dictionary<IntPtr, int>();
-        var names = new Dictionary<IntPtr, List<string>>();
+        var counts = new Dictionary<IntPtr, int>(wanted.Count);
+        var names = new Dictionary<IntPtr, List<string>>(wanted.Count);
         int total = 0;
 
         IntPtr domain = IL2CPP.il2cpp_domain_get();

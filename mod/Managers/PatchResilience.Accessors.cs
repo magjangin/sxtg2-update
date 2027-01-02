@@ -286,25 +286,7 @@ public static partial class PatchResilience
     {
         var prop = FindProperty(targetType, typeof(T), preferredNames);
         if (prop?.GetMethod == null) return null;
-        var key = (targetType, (MemberInfo)prop, typeof(T));
-        if (GetterCache.TryGetValue(key, out var cached))
-            return (Func<Il2CppObjectBase, T?>)cached;
-
-        Func<Il2CppObjectBase, T?> compiled;
-        try
-        {
-            var instParam = Expression.Parameter(typeof(Il2CppObjectBase), "inst");
-            var castInst = Expression.Convert(instParam, targetType);
-            var propAccess = Expression.Property(castInst, prop);
-            var castResult = Expression.Convert(propAccess, typeof(T));
-            compiled = Expression.Lambda<Func<Il2CppObjectBase, T?>>(castResult, instParam).Compile();
-        }
-        catch
-        {
-            compiled = inst => prop.GetValue(inst) as T;
-        }
-        GetterCache[key] = compiled;
-        return compiled;
+        return GetOrCompileGetter(targetType, prop, castResult: true, inst => prop.GetValue(inst) as T);
     }
 
     /// <summary>
@@ -315,6 +297,12 @@ public static partial class PatchResilience
     {
         var prop = FindProperty(targetType, typeof(T), preferredNames);
         if (prop?.GetMethod == null) return null;
+        return GetOrCompileGetter(targetType, prop, castResult: false, inst => (T)prop.GetValue(inst)!);
+    }
+
+    private static Func<Il2CppObjectBase, T> GetOrCompileGetter<T>(
+        Type targetType, PropertyInfo prop, bool castResult, Func<Il2CppObjectBase, T> fallback)
+    {
         var key = (targetType, (MemberInfo)prop, typeof(T));
         if (GetterCache.TryGetValue(key, out var cached))
             return (Func<Il2CppObjectBase, T>)cached;
@@ -324,12 +312,13 @@ public static partial class PatchResilience
         {
             var instParam = Expression.Parameter(typeof(Il2CppObjectBase), "inst");
             var castInst = Expression.Convert(instParam, targetType);
-            var propAccess = Expression.Property(castInst, prop);
-            compiled = Expression.Lambda<Func<Il2CppObjectBase, T>>(propAccess, instParam).Compile();
+            Expression body = Expression.Property(castInst, prop);
+            if (castResult) body = Expression.Convert(body, typeof(T));
+            compiled = Expression.Lambda<Func<Il2CppObjectBase, T>>(body, instParam).Compile();
         }
         catch
         {
-            compiled = inst => (T)prop.GetValue(inst)!;
+            compiled = fallback;
         }
         GetterCache[key] = compiled;
         return compiled;
@@ -348,7 +337,13 @@ public static partial class PatchResilience
         if (SetterCache.TryGetValue(key, out var cached))
             return (Action<Il2CppObjectBase, T>)cached;
 
-        Action<Il2CppObjectBase, T> compiled;
+        var compiled = CompilePropertySetter<T>(targetType, prop);
+        SetterCache[key] = compiled;
+        return compiled;
+    }
+
+    private static Action<Il2CppObjectBase, T> CompilePropertySetter<T>(Type targetType, PropertyInfo prop)
+    {
         try
         {
             var instParam = Expression.Parameter(typeof(Il2CppObjectBase), "inst");
@@ -356,14 +351,12 @@ public static partial class PatchResilience
             var castInst = Expression.Convert(instParam, targetType);
             var propAccess = Expression.Property(castInst, prop);
             var assign = Expression.Assign(propAccess, Expression.Convert(valParam, prop.PropertyType));
-            compiled = Expression.Lambda<Action<Il2CppObjectBase, T>>(assign, instParam, valParam).Compile();
+            return Expression.Lambda<Action<Il2CppObjectBase, T>>(assign, instParam, valParam).Compile();
         }
         catch
         {
-            compiled = (inst, val) => prop.SetValue(inst, val);
+            return (inst, val) => prop.SetValue(inst, val);
         }
-        SetterCache[key] = compiled;
-        return compiled;
     }
 
     /// <summary>
@@ -375,7 +368,13 @@ public static partial class PatchResilience
         if (ActionCache.TryGetValue(key, out var cached))
             return (Action<Il2CppObjectBase, TArg>)cached;
 
-        Action<Il2CppObjectBase, TArg> compiled;
+        var compiled = CompileSingleArgAction<TArg>(targetType, method);
+        ActionCache[key] = compiled;
+        return compiled;
+    }
+
+    private static Action<Il2CppObjectBase, TArg> CompileSingleArgAction<TArg>(Type targetType, MethodInfo method)
+    {
         try
         {
             var ps = method.GetParameters();
@@ -386,14 +385,12 @@ public static partial class PatchResilience
                 ? Expression.Convert(argParam, ps[0].ParameterType)
                 : argParam;
             var call = Expression.Call(castInst, method, argExpr);
-            compiled = Expression.Lambda<Action<Il2CppObjectBase, TArg>>(call, instParam, argParam).Compile();
+            return Expression.Lambda<Action<Il2CppObjectBase, TArg>>(call, instParam, argParam).Compile();
         }
         catch
         {
-            compiled = (inst, arg) => method.Invoke(inst, new object?[] { arg });
+            return (inst, arg) => method.Invoke(inst, new object?[] { arg });
         }
-        ActionCache[key] = compiled;
-        return compiled;
     }
 
     /// <summary>
@@ -409,23 +406,12 @@ public static partial class PatchResilience
         {
             foreach (var prop in t.GetProperties(InstanceDeclared))
             {
-                if (!seen.Add(prop.Name)) continue;
-                if (BasePropertyNames.Contains(prop.Name)) continue;
+                if (!seen.Add(prop.Name) || BasePropertyNames.Contains(prop.Name)) continue;
                 if (excluded != null && excluded.Contains(prop.Name)) continue;
-                if (prop.GetMethod == null || prop.SetMethod == null) continue;
-                if (prop.GetIndexParameters().Length > 0) continue;
+                if (prop.GetMethod == null || prop.SetMethod == null || prop.GetIndexParameters().Length > 0) continue;
 
-                try
-                {
-                    var srcParam = Expression.Parameter(typeof(T), "src");
-                    var dstParam = Expression.Parameter(typeof(T), "dst");
-                    var assign = Expression.Assign(Expression.Property(dstParam, prop), Expression.Property(srcParam, prop));
-                    entries.Add((prop.Name, Expression.Lambda<Action<T, T>>(assign, srcParam, dstParam).Compile()));
-                }
-                catch
-                {
-                    // Ignore properties that cannot be assigned directly.
-                }
+                if (TryCompilePropertyCopy<T>(prop, out var copy))
+                    entries.Add((prop.Name, copy!));
             }
         }
 
@@ -439,5 +425,23 @@ public static partial class PatchResilience
                 catch (Exception ex) { Core.DebugLog($"[PropertyCloner] 속성 '{copyArray[i].Name}' 복제 실패(건너뜀): {ex.Message}"); }
             }
         };
+    }
+
+    private static bool TryCompilePropertyCopy<T>(PropertyInfo prop, out Action<T, T>? copy) where T : class
+    {
+        try
+        {
+            var srcParam = Expression.Parameter(typeof(T), "src");
+            var dstParam = Expression.Parameter(typeof(T), "dst");
+            var assign = Expression.Assign(Expression.Property(dstParam, prop), Expression.Property(srcParam, prop));
+            copy = Expression.Lambda<Action<T, T>>(assign, srcParam, dstParam).Compile();
+            return true;
+        }
+        catch
+        {
+            // Ignore properties that cannot be assigned directly.
+            copy = null;
+            return false;
+        }
     }
 }

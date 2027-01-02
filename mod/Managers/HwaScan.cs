@@ -309,7 +309,7 @@ public static class HwaScan
 
     private static string StampOf(FileInfo[] infos, string? path)
     {
-        if (path == null) return "";
+        if (string.IsNullOrEmpty(path)) return "";
         foreach (var f in infos)
             if (string.Equals(f.FullName, path, StringComparison.OrdinalIgnoreCase))
                 return string.Create(CultureInfo.InvariantCulture, $"{f.Length}:{f.LastWriteTimeUtc.Ticks}");
@@ -360,6 +360,7 @@ public static class HwaScan
         ReadOnlySpan<char> baseSpan = baseName.AsSpan();
         foreach (var ext in extensions)
         {
+            if (string.IsNullOrEmpty(ext)) continue;
             ReadOnlySpan<char> extSpan = ext.AsSpan();
             int expectedLen = baseSpan.Length + extSpan.Length;
             foreach (var file in files)
@@ -382,6 +383,7 @@ public static class HwaScan
         ReadOnlySpan<char> excludedSpan = excludedNameWithoutExt.AsSpan();
         foreach (var ext in extensions)
         {
+            if (string.IsNullOrEmpty(ext)) continue;
             ReadOnlySpan<char> extSpan = ext.AsSpan();
             foreach (var file in files)
             {

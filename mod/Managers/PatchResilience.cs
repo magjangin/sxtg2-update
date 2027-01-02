@@ -91,7 +91,25 @@ public static partial class PatchResilience
         var (applied, skippedIcf, failed) = ExecutePatchPlan(harmony, plan, logger, criticalMissing, patchTimes);
 
         total.Stop();
-        string timing = $"{total.Elapsed.TotalSeconds:F2}초, 사전 JIT 검사 메서드 {PatchPreflight.MethodsChecked}개 {preflightTime.Elapsed.TotalMilliseconds:F0}ms";
+        LogPatchSummary(logger, applied, skippedIcf, skippedPreflight, failed, total.Elapsed.TotalSeconds, preflightTime.Elapsed.TotalMilliseconds, criticalMissing, patchTimes);
+
+        LambdaTranslator.FlushSummary();
+        UpdateGuard.ReportPatchSummary(applied, skippedIcf, skippedPreflight, failed, criticalMissing.Count, FallbackResolved, LambdaTranslator.UnverifiedCount);
+        PatchPreflight.TrimStartupCaches();
+    }
+
+    private static void LogPatchSummary(
+        MelonLogger.Instance logger,
+        int applied,
+        int skippedIcf,
+        int skippedPreflight,
+        int failed,
+        double totalSeconds,
+        double preflightMs,
+        List<string> criticalMissing,
+        List<(string Name, double Ms)> patchTimes)
+    {
+        string timing = $"{totalSeconds:F2}초, 사전 JIT 검사 메서드 {PatchPreflight.MethodsChecked}개 {preflightMs:F0}ms";
         if (failed == 0 && skippedIcf == 0 && skippedPreflight == 0)
             logger.Msg($"[Harmony] 패치 {applied}개 모두 적용 완료 ({timing})");
         else
@@ -99,20 +117,19 @@ public static partial class PatchResilience
         foreach (var line in criticalMissing)
             logger.Error($"[Harmony] 필수 패치 빠짐: {line}");
 
-        // 부팅 병목 확인용: Harmony 적용(IL2CPP 디트로 생성)이 오래 걸린 패치
         if (ModConfig.DebugLog && patchTimes.Count > 0)
-        {
-            patchTimes.Sort((a, b) => b.Ms.CompareTo(a.Ms));
-            var top = new List<string>();
-            for (int i = 0; i < patchTimes.Count && i < 5; i++) top.Add($"{patchTimes[i].Name} {patchTimes[i].Ms:F0}ms");
-            double sum = 0;
-            foreach (var p in patchTimes) sum += p.Ms;
-            logger.Msg($"[Harmony] Harmony 적용 시간 합계 {sum:F0}ms (평균 {sum / patchTimes.Count:F1}ms), 느린 순: {string.Join(", ", top)}");
-        }
+            LogSlowestPatches(logger, patchTimes);
+    }
 
-        LambdaTranslator.FlushSummary();
-        UpdateGuard.ReportPatchSummary(applied, skippedIcf, skippedPreflight, failed, criticalMissing.Count, FallbackResolved, LambdaTranslator.UnverifiedCount);
-        PatchPreflight.TrimStartupCaches();
+    private static void LogSlowestPatches(MelonLogger.Instance logger, List<(string Name, double Ms)> patchTimes)
+    {
+        patchTimes.Sort((a, b) => b.Ms.CompareTo(a.Ms));
+        int count = Math.Min(patchTimes.Count, 5);
+        var top = new string[count];
+        for (int i = 0; i < count; i++) top[i] = $"{patchTimes[i].Name} {patchTimes[i].Ms:F0}ms";
+        double sum = 0;
+        foreach (var p in patchTimes) sum += p.Ms;
+        logger.Msg($"[Harmony] Harmony 적용 시간 합계 {sum:F0}ms (평균 {sum / patchTimes.Count:F1}ms), 느린 순: {string.Join(", ", top)}");
     }
 
     private static (List<(Type Type, List<(MethodBase Method, IntPtr Code)> Targets)> Plan, HashSet<IntPtr> Addresses, int SkippedPreflight)

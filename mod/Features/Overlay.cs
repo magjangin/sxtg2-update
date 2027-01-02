@@ -96,7 +96,13 @@ public static class Overlay
                 float scale = _rootRect!.localScale.x;
                 if (!float.IsFinite(scale) || scale <= 0f) scale = 1f;
                 float w = Screen.width, h = Screen.height;
-                if (scale != _scale || h != _screenH || w != ScreenWidth) { _scale = scale; _screenH = h; ScreenWidth = w; _layout++; }
+                if (w > 0f && h > 0f && (scale != _scale || h != _screenH || w != ScreenWidth))
+                {
+                    _scale = scale;
+                    _screenH = h;
+                    ScreenWidth = w;
+                    _layout++;
+                }
             }
             _imageIndex = _textIndex = 0;
             Drawn.Clear();
@@ -212,9 +218,14 @@ public static class Overlay
     public static void DestroySprite(Sprite? sprite)
     {
         if (sprite == null) return;
-        var tex = sprite.texture;
-        UnityEngine.Object.Destroy(sprite);
-        if (tex != null) UnityEngine.Object.Destroy(tex);
+        Texture2D? tex = null;
+        try { tex = sprite.texture; }
+        catch (Exception) { } // 파괴 중인 스프라이트에서 텍스처 참조를 못 읽어도 스프라이트 파괴는 계속 시도
+        try { UnityEngine.Object.Destroy(sprite); }
+        finally
+        {
+            if (tex != null) UnityEngine.Object.Destroy(tex);
+        }
     }
 
     private static void Show(Item it, Box b, Color color)

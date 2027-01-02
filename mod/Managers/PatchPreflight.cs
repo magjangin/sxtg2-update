@@ -276,7 +276,7 @@ public static class PatchPreflight
     private static Dictionary<short, OpCode> Opcodes()
     {
         if (_opcodes != null) return _opcodes;
-        var map = new Dictionary<short, OpCode>();
+        var map = new Dictionary<short, OpCode>(256);
         foreach (var f in typeof(OpCodes).GetFields(BindingFlags.Public | BindingFlags.Static))
             if (f.GetValue(null) is OpCode op) map[op.Value] = op;
         return _opcodes = map;

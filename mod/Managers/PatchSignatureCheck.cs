@@ -168,47 +168,39 @@ public static class PatchSignatureCheck
         ParameterInfo[] targetParams = target.GetParameters();
         foreach (var p in patch.GetParameters())
         {
-            string name = p.Name ?? "";
-            Type pt = Strip(p.ParameterType);
-
-            if (SpecialNames.Contains(name)) continue;
-
-            if (name == "__instance")
-            {
-                string? errInstance = CheckInstanceParameter(target, pt, warnings);
-                if (errInstance != null) return errInstance;
-                continue;
-            }
-
-            if (name == "__result")
-            {
-                if (target is not MethodInfo mi || mi.ReturnType == typeof(void))
-                    return "반환값이 없는(void) 대상인데 패치가 __result를 받음";
-                string? why = CompareResult(pt, Strip(mi.ReturnType), p.ParameterType.IsByRef);
-                if (why != null) return why;
-                continue;
-            }
-
-            // ___field(필드 주입): HarmonyX AccessTools.Field / DeclaredField(decl, int)와 동일한 정확한 필드만 허용
-            if (name.StartsWith("___", StringComparison.Ordinal))
-            {
-                string? errField = CheckInjectedFieldParameter(target, name, pt, p.ParameterType.IsByRef, warnings);
-                if (errField != null) return errField;
-                continue;
-            }
-
-            // __0, __1 등 위치 인자: 대상의 idx번째 인자 형식과 대조
-            if (name.StartsWith("__", StringComparison.Ordinal))
-            {
-                string? posErr = CheckPositionalParameter(target, targetParams, name, pt, p.ParameterType.IsByRef, warnings);
-                if (posErr != null) return posErr;
-                continue;
-            }
-
-            string? err = CheckNamedParameter(target, targetParams, name, pt, p.ParameterType.IsByRef, warnings);
+            string? err = CheckParameter(target, targetParams, p, warnings);
             if (err != null) return err;
         }
         return null;
+    }
+
+    private static string? CheckParameter(MethodBase target, ParameterInfo[] targetParams, ParameterInfo p, List<string> warnings)
+    {
+        string name = p.Name ?? "";
+        if (SpecialNames.Contains(name)) return null;
+
+        Type pt = Strip(p.ParameterType);
+        bool isByRef = p.ParameterType.IsByRef;
+
+        if (name == "__instance")
+            return CheckInstanceParameter(target, pt, warnings);
+
+        if (name == "__result")
+        {
+            if (target is not MethodInfo mi || mi.ReturnType == typeof(void))
+                return "반환값이 없는(void) 대상인데 패치가 __result를 받음";
+            return CompareResult(pt, Strip(mi.ReturnType), isByRef);
+        }
+
+        // ___field(필드 주입): HarmonyX AccessTools.Field / DeclaredField(decl, int)와 동일한 정확한 필드만 허용
+        if (name.StartsWith("___", StringComparison.Ordinal))
+            return CheckInjectedFieldParameter(target, name, pt, isByRef, warnings);
+
+        // __0, __1 등 위치 인자: 대상의 idx번째 인자 형식과 대조
+        if (name.StartsWith("__", StringComparison.Ordinal))
+            return CheckPositionalParameter(target, targetParams, name, pt, isByRef, warnings);
+
+        return CheckNamedParameter(target, targetParams, name, pt, isByRef, warnings);
     }
 
     private static string? CheckPositionalParameter(
@@ -265,12 +257,7 @@ public static class PatchSignatureCheck
     private static Type? FindInjectedMemberType(Type decl, string name, bool isStatic)
     {
         BindingFlags declared = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance | BindingFlags.DeclaredOnly;
-        bool allDigits = true;
-        for (int i = 0; i < name.Length; i++)
-        {
-            if (name[i] < '0' || name[i] > '9') { allDigits = false; break; }
-        }
-        if (allDigits && int.TryParse(name, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int fieldIndex))
+        if (IsAllAsciiDigits(name) && int.TryParse(name, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int fieldIndex))
         {
             var fields = decl.GetFields(declared);
             if ((uint)fieldIndex >= (uint)fields.Length) return null;
@@ -287,6 +274,15 @@ public static class PatchSignatureCheck
             if (f != null && !f.IsLiteral) return f.FieldType;
         }
         return null;
+    }
+
+    private static bool IsAllAsciiDigits(string text)
+    {
+        for (int i = 0; i < text.Length; i++)
+        {
+            if (text[i] < '0' || text[i] > '9') return false;
+        }
+        return text.Length > 0;
     }
 
     private static string? CompareResult(Type patchType, Type returnType, bool patchByRef)

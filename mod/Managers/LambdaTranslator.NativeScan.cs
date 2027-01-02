@@ -65,6 +65,12 @@ public static partial class LambdaTranslator
             }
         }
 
+        return ChooseSingleOrFallback(key, candidates, idx, fieldName, targetFieldOffset, results[0]);
+    }
+
+    private static (MethodInfo Chosen, string How, bool Degraded) ChooseSingleOrFallback(
+        string key, List<Candidate> candidates, int idx, string fieldName, int targetFieldOffset, NativeLambdaScan.Result firstResult)
+    {
         var chosen = candidates[idx].Method;
         if (candidates.Count > 1)
         {
@@ -76,8 +82,8 @@ public static partial class LambdaTranslator
         }
 
         // 후보 하나라도 accessedOwnerFieldName이 지정되었는데 Hit가 아니면 미확인 처리(오프셋 조회 불가·Inconclusive·OwnerOnly 포함)
-        bool unverified = results[0] != NativeLambdaScan.Result.Hit;
-        if (results[0] == NativeLambdaScan.Result.OwnerOnly)
+        bool unverified = firstResult != NativeLambdaScan.Result.Hit;
+        if (firstResult == NativeLambdaScan.Result.OwnerOnly)
         {
             LogWarning(
                 $"{LOG_PREFIX} '{key}' 유일한 후보 {chosen.Name}의 본문에서 소유자는 읽지만 필드 '{fieldName}'(0x{targetFieldOffset:X}) 접근이 보이지 않습니다. " +
@@ -87,7 +93,7 @@ public static partial class LambdaTranslator
         {
             LogWarning(
                 $"{LOG_PREFIX} '{key}' 유일한 후보 {chosen.Name}의 필드 '{fieldName}'(오프셋 {targetFieldOffset}) 접근을 기계어로 확인하지 못했습니다 " +
-                $"(결과={results[0]}).");
+                $"(결과={firstResult}).");
         }
         return (chosen, How.Single, unverified);
     }
@@ -237,44 +243,56 @@ public static partial class LambdaTranslator
             key, outerType, methodPrefix, new[] { paramType }, fallbackMatchIndex, accessedOwnerFieldName,
             requiredClosureMembers, typeof(TOwner));
         if (method?.DeclaringType is Type closureType)
+            getOwner = ResolveOwnerGetter<TOwner>(key, outerType, closureType, method);
+        return method;
+    }
+
+    private static Func<Il2CppObjectBase, TOwner?>? ResolveOwnerGetter<TOwner>(
+        string key, Type outerType, Type closureType, MethodInfo method)
+        where TOwner : class
+    {
+        Func<Il2CppObjectBase, TOwner?>? getOwner;
+        if (closureType == outerType || closureType.IsAssignableFrom(outerType))
         {
-            if (closureType == outerType || closureType.IsAssignableFrom(outerType))
+            // this만 잡은 람다는 바깥 형식의 인스턴스 메서드라 __instance가 곧 소유자 (IL2CPP TryCast 폴백 지원)
+            var tryCast = TryCastCache<TOwner>.Fn;
+            getOwner = tryCast == null
+                ? (inst => inst as TOwner)
+                : (inst => inst as TOwner ?? tryCast(inst));
+        }
+        else
+        {
+            string? cachedOwnerField = _entries.TryGetValue(key, out var e) && !string.IsNullOrEmpty(e.OwnerFieldName)
+                ? e.OwnerFieldName
+                : null;
+            getOwner = cachedOwnerField != null
+                ? PatchResilience.CreateGetter<TOwner>(closureType, cachedOwnerField, "__4__this", "<>4__this")
+                : PatchResilience.CreateGetter<TOwner>(closureType, "__4__this", "<>4__this");
+        }
+        if (getOwner == null)
+        {
+            MarkOwnerLookupUnverified(key);
+            LogWarning(
+                $"{LOG_PREFIX} '{key}' {closureType.Name}.{method.Name}에서 {typeof(TOwner).Name}(소유자)을 꺼낼 필드가 없음 → 패치는 붙지만 아무것도 안 함");
+        }
+        return getOwner;
+    }
+
+    private static void MarkOwnerLookupUnverified(string key)
+    {
+        if (_entries.TryGetValue(key, out var entry))
+        {
+            if (!How.Unverified(entry.How))
             {
-                // this만 잡은 람다는 바깥 형식의 인스턴스 메서드라 __instance가 곧 소유자 (IL2CPP TryCast 폴백 지원)
-                var tryCast = TryCastCache<TOwner>.Fn;
-                getOwner = tryCast == null
-                    ? (inst => inst as TOwner)
-                    : (inst => inst as TOwner ?? tryCast(inst));
-            }
-            else
-            {
-                string? cachedOwnerField = _entries.TryGetValue(key, out var e) && !string.IsNullOrEmpty(e.OwnerFieldName)
-                    ? e.OwnerFieldName
-                    : null;
-                getOwner = cachedOwnerField != null
-                    ? PatchResilience.CreateGetter<TOwner>(closureType, cachedOwnerField, "__4__this", "<>4__this")
-                    : PatchResilience.CreateGetter<TOwner>(closureType, "__4__this", "<>4__this");
-            }
-            if (getOwner == null)
-            {
-                if (_entries.TryGetValue(key, out var entry))
-                {
-                    if (!How.Unverified(entry.How))
-                    {
-                        _unverifiedCount++;
-                        entry.How = How.UnverifiedSingle;
-                        _dirty = true;
-                    }
-                }
-                else
-                {
-                    _unverifiedCount++;
-                }
-                LogWarning(
-                    $"{LOG_PREFIX} '{key}' {closureType.Name}.{method.Name}에서 {typeof(TOwner).Name}(소유자)을 꺼낼 필드가 없음 → 패치는 붙지만 아무것도 안 함");
+                _unverifiedCount++;
+                entry.How = How.UnverifiedSingle;
+                _dirty = true;
             }
         }
-        return method;
+        else
+        {
+            _unverifiedCount++;
+        }
     }
 
     /// <summary>
@@ -305,33 +323,38 @@ public static partial class LambdaTranslator
                 LogWarning($"{LOG_PREFIX} '{key}' 캐시 항목({cached.ClosureTypeName}.{cached.MethodName})이 현재 바이너리와 달라 재번역합니다: {why}");
             }
 
-            var candidates = new List<Candidate>();
-            foreach (var m in closureType.GetMethods(AllFlags))
-            {
-                if (!MatchesPrefix(m.Name, methodPrefix) || !ParametersCompatible(m.GetParameters(), paramTypes, out bool exact)) continue;
-                candidates.Add(new Candidate { Method = m, Exact = exact, Ordinal = LambdaOrdinal(m.Name) });
-            }
-            if (candidates.Count == 0)
-            {
-                LogWarning($"{LOG_PREFIX} '{key}' 번역 실패: {closureType.Name}에서 '{methodPrefix}' 시그니처 메서드를 찾지 못함");
-                return null;
-            }
-            if (candidates.Exists(c => c.Exact)) candidates = candidates.FindAll(c => c.Exact);
-            SortByOrdinal(candidates);
-
-            var chosen = candidates[0].Method;
-            string how = candidates.Count == 1 ? How.Single : How.Order;
-            if (candidates.Count > 1)
-            {
-                _unverifiedCount++;
-                LogWarning(
-                    $"{LOG_PREFIX} '{key}' {closureType.Name}에서 시그니처가 같은 메서드 {candidates.Count}개({Names(candidates)}) → 번호가 가장 작은 {chosen.Name} 선택");
-            }
-            _resolvedMethods[key] = chosen;
-            RecordTranslation(key, outerType, outerType, chosen, -1, how, candidates.Count);
-            return chosen;
+            return SelectMethodOnType(key, outerType, closureType, methodPrefix, paramTypes);
         }
         finally { _stopwatch.Stop(); }
+    }
+
+    private static MethodInfo? SelectMethodOnType(string key, Type outerType, Type closureType, string methodPrefix, Type[] paramTypes)
+    {
+        var candidates = new List<Candidate>();
+        foreach (var m in closureType.GetMethods(AllFlags))
+        {
+            if (!MatchesPrefix(m.Name, methodPrefix) || !ParametersCompatible(m.GetParameters(), paramTypes, out bool exact)) continue;
+            candidates.Add(new Candidate { Method = m, Exact = exact, Ordinal = LambdaOrdinal(m.Name) });
+        }
+        if (candidates.Count == 0)
+        {
+            LogWarning($"{LOG_PREFIX} '{key}' 번역 실패: {closureType.Name}에서 '{methodPrefix}' 시그니처 메서드를 찾지 못함");
+            return null;
+        }
+        if (candidates.Exists(c => c.Exact)) candidates = candidates.FindAll(c => c.Exact);
+        SortByOrdinal(candidates);
+
+        var chosen = candidates[0].Method;
+        string how = candidates.Count == 1 ? How.Single : How.Order;
+        if (candidates.Count > 1)
+        {
+            _unverifiedCount++;
+            LogWarning(
+                $"{LOG_PREFIX} '{key}' {closureType.Name}에서 시그니처가 같은 메서드 {candidates.Count}개({Names(candidates)}) → 번호가 가장 작은 {chosen.Name} 선택");
+        }
+        _resolvedMethods[key] = chosen;
+        RecordTranslation(key, outerType, outerType, chosen, -1, how, candidates.Count);
+        return chosen;
     }
 
     private static void WarnIfUnverified(string key, LambdaEntry cached)

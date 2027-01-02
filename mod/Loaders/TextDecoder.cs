@@ -168,18 +168,14 @@ public static class TextDecoder
     private static bool TryDecodeFallbackCodePages(
         byte[] bytes, int[] fallbackCodePages, int ansi, out string decodedText, out string encodingName)
     {
-        bool ansiTried = false;
         string? heldText = null;
         string heldName = "";
-        foreach (int cp in fallbackCodePages)
+        for (int i = 0; i < fallbackCodePages.Length; i++)
         {
+            int cp = fallbackCodePages[i];
             int codePage = cp == 0 ? ansi : cp;
             if (codePage <= 0 || codePage == 65001) continue;
-            if (codePage == ansi)
-            {
-                if (ansiTried) continue;
-                ansiTried = true;
-            }
+            if (AlreadyTriedCodePage(fallbackCodePages, i, ansi, codePage)) continue;
             if (!TryDecodeStrict(codePage, bytes, out string? text, out string webName))
                 continue;
             if (heldText == null && (IsHalfWidthKanaOnly(text!) || (codePage == 932 && !HasShiftJisLeadByte(bytes))))
@@ -204,6 +200,16 @@ public static class TextDecoder
 
         decodedText = "";
         encodingName = "";
+        return false;
+    }
+
+    private static bool AlreadyTriedCodePage(int[] fallbackCodePages, int index, int ansi, int codePage)
+    {
+        for (int j = 0; j < index; j++)
+        {
+            int prev = fallbackCodePages[j] == 0 ? ansi : fallbackCodePages[j];
+            if (prev == codePage) return true;
+        }
         return false;
     }
 

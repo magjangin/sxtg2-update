@@ -450,4 +450,25 @@ public class PatchSignatureCheckTests
         Assert.NotNull(err);
         Assert.Contains("포인터 형식", err);
     }
+
+    private class StaticAndInstanceFieldTarget
+    {
+#pragma warning disable CS0414
+        private int _instanceOnly = 1;
+#pragma warning restore CS0414
+        public static void StaticCall(int x) { }
+    }
+
+    private static class EmptyFieldInjectPatch { public static void Prefix(int ___) { } }
+    private static class StaticInstanceFieldIndexPatch { public static void Prefix(int ___0) { } }
+    private static class RefObjectValueParamPatch { public static void Prefix(ref object x) { } }
+
+    [Fact]
+    public void EdgeCases_EmptyFieldInject_StaticInstanceField_AndRefObjectValueParam_AreRejected()
+    {
+        var method = typeof(StaticAndInstanceFieldTarget).GetMethod(nameof(StaticAndInstanceFieldTarget.StaticCall))!;
+        Assert.NotNull(PatchSignatureCheck.Check(typeof(EmptyFieldInjectPatch), new MethodBase[] { method }, new List<string>()));
+        Assert.NotNull(PatchSignatureCheck.Check(typeof(StaticInstanceFieldIndexPatch), new MethodBase[] { method }, new List<string>()));
+        Assert.NotNull(PatchSignatureCheck.Check(typeof(RefObjectValueParamPatch), new MethodBase[] { method }, new List<string>()));
+    }
 }

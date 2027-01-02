@@ -2,6 +2,32 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.19.3] - 2027-01-02
+
+10회차 풀코스 리팩토링·안정성·성능 보강(재실행) 결과입니다. 플레이 동작과 패치 대상·시그니처는 그대로입니다.
+
+### 리팩토링
+- `Core.OnSceneWasLoaded`의 씬 분류·커스텀 흐름 이탈·세션 포인터 초기화 규칙을 순수 모듈 `Managers/SceneFlow.cs`로 분리했습니다.
+- `RandomNoteSkin`의 프리팹 접미사(`_red`/`_gate`)·이펙터 이름 분류를 순수 모듈 `Features/NoteSkinNames.cs`로 분리했습니다.
+- `PatchResilience.Accessors`의 Expression 트리 컴파일·캐시 중복을 `GetOrCompileGetter`·`CompilePropertySetter`·`CompileSingleArgAction`·`TryCompilePropertyCopy` 헬퍼로 통합했습니다.
+- `PatchResilience.ApplyAllPatches`의 요약·느린 패치 로깅을 `LogPatchSummary`·`LogSlowestPatches`로 분리하고 고정 배열 할당으로 정리했습니다.
+- `LambdaTranslator.NativeScan`의 `ChooseByNativeBody`·`TranslateClosureCallback`·`TranslateMethodInType`을 `ChooseSingleOrFallback`·`ResolveOwnerGetter`·`MarkOwnerLookupUnverified`·`SelectMethodOnType` 헬퍼로 분리했습니다.
+- `PatchSignatureCheck`의 인자 검사(`CheckParameter`)와 숫자 문자열 판별(`IsAllAsciiDigits`) 헬퍼를 분리했습니다.
+- `tools/lambdascan/Program.cs`의 인자 파싱·PE 헤더 해석·RVA 슬라이싱을 헬퍼 함수로 분리했습니다.
+- `SourceHygieneDocsTests`의 정적 정규식 생성에 `HygieneRegexTimeout`(5초)을 명시했습니다.
+
+### 수정 · 성능 · 결정론 보강
+- `Overlay.Begin`에서 화면 크기(`Screen.width`/`height`)가 0 이하일 때 기존 해상도를 유지하고, `Overlay.DestroySprite`의 텍스처 참조·파괴 예외 격리를 보강했습니다.
+- `IcfScanner.Prepare`의 빈 `gameRoot` 가드와 `Scan` 딕셔너리 초기 용량 예약을 추가했습니다.
+- `TextDecoder.TryDecodeFallbackCodePages`에서 중복 코드 페이지의 불필요한 재디코딩을 무할당으로 건너뛰도록 정리했습니다.
+- `HwaScan`의 `FindNamedFile`·`FindFirstByExtension`에 `null`/빈 확장자 가드를 추가하고 `StampOf` 빈 경로 검사를 보강했습니다.
+- `TrackInfoParser.CountKnownNativeKeys`에서 ASCII 전용 키의 `Substring` 할당을 생략하고, `PatchPreflight.Opcodes` 사전 초기 용량(256)을 예약했습니다.
+- `tools/version_diff/Program.cs`의 DLL 파일 열거 순서를 `OrdinalIgnoreCase` 정렬로 고정했습니다.
+
+### 테스트 · 확인
+- `SceneFlowTests`(16건)·`NoteSkinNamesTests`(15건)·`PatchSignatureCheckTests` 경계 테스트(1건) 추가 (총 36개 테스트 파일 **854건** 통과).
+- 오프라인 빌드·단위 테스트 검증(이번 회차 실기 게임 실행 점검은 미실시): Release 빌드(`mod`·`tests`·`dumpdiff`·`lambdascan`) 경고 0·오류 0, `sigcheck`(통과 133·오류 0·경고 0·런타임대조필요 6), `bodycheck` + `--self-test`, `dumpdiff --self-test`, Python/PowerShell 구문 검사, `docs_sync.py --check --trx` 통과.
+
 ## [2.19.2] - 2027-01-02
 
 10회차 풀코스 리팩토링·안전성 보강 결과입니다. 플레이 동작과 패치 대상·시그니처는 그대로입니다.

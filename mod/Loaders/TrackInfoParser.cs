@@ -168,10 +168,15 @@ public static class TrackInfoParser
             string line = raw.Trim();
             int colon = SeparatorIndex(line);
             if (colon <= 0) continue;
-            string key = line.Substring(0, colon).Trim();
+            ReadOnlySpan<char> keySpan = line.AsSpan(0, colon).Trim();
             bool native = false;
-            foreach (char c in key) native |= c >= 0x80;
-            if (native && (Matches(key, LevelKeys, Array.Empty<string>()) || Matches(key, TitleKeys, TitleExactKeys) || Matches(key, ArtistKeys, Array.Empty<string>())))
+            foreach (char c in keySpan)
+            {
+                if (c >= 0x80) { native = true; break; }
+            }
+            if (!native) continue;
+            string key = keySpan.ToString();
+            if (Matches(key, LevelKeys, Array.Empty<string>()) || Matches(key, TitleKeys, TitleExactKeys) || Matches(key, ArtistKeys, Array.Empty<string>()))
                 count++;
         }
         return count;
