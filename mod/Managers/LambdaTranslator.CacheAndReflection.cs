@@ -444,7 +444,7 @@ public static partial class LambdaTranslator
     {
         if (string.IsNullOrEmpty(_cacheFilePath)) return;
 
-        var sb = new StringBuilder();
+        var sb = new StringBuilder(Math.Max(256, _entries.Count * 180));
         sb.AppendLine("{");
         sb.AppendLine($"  \"buildFingerprint\": \"{EscapeJson(_currentBuildFingerprint)}\",");
         sb.AppendLine($"  \"updatedAt\": \"{DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)}\",");

@@ -212,7 +212,7 @@ public static class JudgmentBar
         }
         finally
         {
-            if (sprite == null && tex != null) UnityEngine.Object.Destroy(tex);
+            if (sprite == null && tex != null) MediaOverrideManager.DestroyQuietly(tex);
         }
         if (sprite == null)
         {

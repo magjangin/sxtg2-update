@@ -47,7 +47,6 @@ public static class CustomMarathon
         var all = Core.TrackSelectController_GetTracks_Patch.CachedCustomTracks;
         if (all == null || all.Count < 2) return;
 
-        var rng = new System.Random();
         // 시작 곡 ID는 한 번만 읽는다(전에는 곡마다 IL2CPP 문자열 마샬링을 다시 했다, v2.10.8).
         string? startId = track.TrackID;
         for (int i = 0; i < all.Count; i++)
@@ -55,11 +54,7 @@ public static class CustomMarathon
             var t = all[i];
             if (t != null && !string.Equals(t.TrackID, startId, StringComparison.OrdinalIgnoreCase)) Queue.Add(t);
         }
-        for (int i = Queue.Count - 1; i > 0; i--)
-        {
-            int j = rng.Next(i + 1);
-            (Queue[i], Queue[j]) = (Queue[j], Queue[i]);
-        }
+        MarathonLogic.Shuffle(Queue, new System.Random());
         _played = 1;
         _total = Queue.Count + 1;
         IsActive = Queue.Count > 0;
@@ -83,18 +78,13 @@ public static class CustomMarathon
         else
         {
             _resultShownAt = -1f;
-            if (!_startingNext && !IsPlayFlowScene(sceneName))
+            if (!_startingNext && !MarathonLogic.IsPlayFlowScene(sceneName))
             {
                 IsActive = false;
                 Queue.Clear();
             }
         }
     }
-
-    private static bool IsPlayFlowScene(string sceneName)
-        => string.Equals(sceneName, "Renewal_Play", StringComparison.OrdinalIgnoreCase)
-           || string.Equals(sceneName, "Loading", StringComparison.OrdinalIgnoreCase)
-           || sceneName.IndexOf("PlayLoading", StringComparison.OrdinalIgnoreCase) >= 0;
 
     /// <summary>
     /// 마라톤을 접고 상태를 모두 비운다(Esc 중단, 다음 곡 시작 실패, Core의 GotoMusicSelect Prefix 예외). 전에는 세 곳이
@@ -243,22 +233,18 @@ public static class CustomMarathon
     public static void Draw(float now)
     {
         if (!IsActive || _resultShownAt < 0f) return;
-        float autoNext = Queue.Count > 0 ? ModConfig.CustomMarathonAutoNext : 0f;
-        int second = autoNext > 0f ? (int)MathF.Ceiling(Math.Max(0f, autoNext - (now - _resultShownAt))) : -1;
+        bool hasNext = Queue.Count > 0;
+        int second = MarathonLogic.CountdownSeconds(hasNext, ModConfig.CustomMarathonAutoNext, now, _resultShownAt);
         if (second != _bannerSecond || _banner.Length == 0)
         {
             _bannerSecond = second;
-            if (Queue.Count > 0)
+            string? next = null;
+            if (hasNext)
             {
-                string next = "?";
-                try { next = Queue[0]?.DisplayName ?? "?"; }
+                try { next = Queue[0]?.DisplayName; }
                 catch (Exception ex) { Core.DebugLog($"[Marathon] 다음 곡 이름 읽기 실패: {ex.Message}"); }
-                _banner = $"MARATHON {_played}/{_total}  ·  NEXT: {next}  ·  [Enter] next  [Esc] stop{(second >= 0 ? $"  ·  auto {second}s" : "")}";
             }
-            else
-            {
-                _banner = $"MARATHON {_played}/{_total}  ·  COMPLETE  ·  [Enter] menu  [Esc] stop";
-            }
+            _banner = MarathonLogic.FormatBanner(_played, _total, hasNext, next, second);
         }
         var box = new Box(Overlay.ScreenWidth / 2f - ResultBannerWidth / 2f, ResultBannerY, ResultBannerWidth, ResultBannerHeight);
         Overlay.Rect(box, BannerBack);

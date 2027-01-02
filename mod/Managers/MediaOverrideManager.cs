@@ -43,23 +43,30 @@ public static class MediaOverrideManager
     private static JacketKey KeyOf(CustomAlbumInfo album) => new(album.TrackId, album.JacketStamp);
     private static readonly Dictionary<string, JacketKey> CurrentKeyByTrack = new(StringComparer.OrdinalIgnoreCase);
 
+    private readonly record struct DecodeOutcome(bool IoFailed, bool Ok, int Width, int Height, byte[] Rgba, byte[]? Raw, string? Error);
+
     private static void Store(CustomAlbumInfo album, JacketKey key, Sprite sprite)
     {
         sprite.hideFlags = HideFlags.DontUnloadUnusedAsset;
         if (CurrentKeyByTrack.TryGetValue(album.TrackId, out var old) && !old.Equals(key)
             && SpriteCache.Remove(old, out var oldSprite) && oldSprite is not null)
         {
-            try
-            {
-                // 화면 UI가 아직 참조 중일 수 있어 즉시 Destroy하지 않고 HideFlags만 풀어 씬 전환 시 자동 회수되게 한다.
-                oldSprite.hideFlags = HideFlags.None;
-                var oldTex = oldSprite.texture;
-                if (oldTex is not null) oldTex.hideFlags = HideFlags.None;
-            }
-            catch (Exception ex) { Core.DebugLog($"{LOG_PREFIX} 이전 자켓 HideFlags 해제 실패(무시): {ex.Message}"); }
+            ReleaseOldJacketFlags(oldSprite);
         }
         CurrentKeyByTrack[album.TrackId] = key;
         SpriteCache[key] = sprite;
+    }
+
+    private static void ReleaseOldJacketFlags(Sprite oldSprite)
+    {
+        try
+        {
+            // 화면 UI가 아직 참조 중일 수 있어 즉시 Destroy하지 않고 HideFlags만 풀어 씬 전환 시 자동 회수되게 한다.
+            oldSprite.hideFlags = HideFlags.None;
+            var oldTex = oldSprite.texture;
+            if (oldTex is not null) oldTex.hideFlags = HideFlags.None;
+        }
+        catch (Exception ex) { Core.DebugLog($"{LOG_PREFIX} 이전 자켓 HideFlags 해제 실패(무시): {ex.Message}"); }
     }
 
     // 관리 null 비교: 캐시 스프라이트는 DontUnloadUnusedAsset이고 이 모드가 파괴하지 않는다. Unity의 !=는 IL2CPP
@@ -223,10 +230,7 @@ public static class MediaOverrideManager
         catch (Exception ex)
         {
             if (tex != null)
-            {
-                try { UnityEngine.Object.Destroy(tex); }
-                catch (Exception) { /* 업로드 실패 후 정리 중 파괴된 텍스처 */ }
-            }
+                DestroyQuietly(tex);
             if (!_rawUploadSucceeded || ex is MissingMethodException or EntryPointNotFoundException or NotSupportedException)
             {
                 _rawUploadBroken = true;
@@ -283,7 +287,7 @@ public static class MediaOverrideManager
         }
     }
 
-    private static System.Threading.Tasks.Task<(bool ioFailed, bool ok, int w, int h, byte[] rgba, byte[]? raw, string? err)> StartDecodeTask(string path, bool tryRaw)
+    private static System.Threading.Tasks.Task<DecodeOutcome> StartDecodeTask(string path, bool tryRaw)
     {
         return System.Threading.Tasks.Task.Run(() =>
         {
@@ -294,19 +298,19 @@ public static class MediaOverrideManager
             try { file = TextDecoder.ReadImageBytesShared(path); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
             {
-                return (ioFailed: true, ok: false, w: 0, h: 0, rgba: Array.Empty<byte>(), raw: (byte[]?)null, err: (string?)ex.Message);
+                return new DecodeOutcome(IoFailed: true, Ok: false, 0, 0, Array.Empty<byte>(), Raw: null, Error: ex.Message);
             }
             if (!tryRaw)
-                return (ioFailed: false, ok: false, w: 0, h: 0, rgba: Array.Empty<byte>(), raw: (byte[]?)file, err: (string?)null);
+                return new DecodeOutcome(IoFailed: false, Ok: false, 0, 0, Array.Empty<byte>(), Raw: file, Error: null);
             try
             {
                 bool ok = PngDecoder.TryDecode(file, 1024, out int w, out int h, out byte[] rgba);
                 // 첫 TextureFromRgba 실패 시에도 디스크를 다시 읽지 않도록 원본 바이트를 넘겨 LoadSpriteFromBytes로 폴백한다.
-                return (ioFailed: false, ok, w, h, rgba, raw: (byte[]?)file, err: (string?)null);
+                return new DecodeOutcome(IoFailed: false, ok, w, h, rgba, Raw: file, Error: null);
             }
             catch (Exception ex)
             {
-                return (ioFailed: false, ok: false, w: 0, h: 0, rgba: Array.Empty<byte>(), raw: (byte[]?)file, err: (string?)ex.Message);
+                return new DecodeOutcome(IoFailed: false, Ok: false, 0, 0, Array.Empty<byte>(), Raw: file, Error: ex.Message);
             }
         });
     }
@@ -315,7 +319,7 @@ public static class MediaOverrideManager
         CustomAlbumInfo album,
         JacketKey key,
         string path,
-        System.Threading.Tasks.Task<(bool ioFailed, bool ok, int w, int h, byte[] rgba, byte[]? raw, string? err)> decode)
+        System.Threading.Tasks.Task<DecodeOutcome> decode)
     {
         if (TryCached(key, out var already))
             return already;
@@ -326,30 +330,14 @@ public static class MediaOverrideManager
         if (decode.Status == System.Threading.Tasks.TaskStatus.RanToCompletion)
         {
             var res = decode.Result;
-            ioFailed = res.ioFailed;
+            ioFailed = res.IoFailed;
             if (ioFailed)
-                Melon<Core>.Logger.Warning($"{LOG_PREFIX} 자켓 파일 읽기 실패 '{path}': {res.err}");
-            else if (res.err != null)
-                Core.DebugLog($"{LOG_PREFIX} 비동기 자켓 해독 예외 ({album.Title}): {res.err}");
-            rawBytes = res.raw;
-            if (res.ok)
-            {
-                Texture2D? tex = null;
-                try
-                {
-                    tex = TextureFromRgba(res.w, res.h, res.rgba);
-                    if (tex != null)
-                        sprite = Features.Overlay.MakeSprite(tex);
-                }
-                catch (Exception ex)
-                {
-                    Melon<Core>.Logger.Warning($"{LOG_PREFIX} 자켓 텍스처 업로드 실패 ({album.Title}): {ex.Message}");
-                }
-                finally
-                {
-                    if (sprite == null && tex != null) UnityEngine.Object.Destroy(tex);
-                }
-            }
+                Melon<Core>.Logger.Warning($"{LOG_PREFIX} 자켓 파일 읽기 실패 '{path}': {res.Error}");
+            else if (res.Error != null)
+                Core.DebugLog($"{LOG_PREFIX} 비동기 자켓 해독 예외 ({album.Title}): {res.Error}");
+            rawBytes = res.Raw;
+            if (res.Ok)
+                sprite = UploadRawSprite(album, res.Width, res.Height, res.Rgba);
         }
 
         // JPG, 16-bit / interlaced PNG or a failed upload: synchronous decoder (reusing bytes read on worker when available).
@@ -362,6 +350,34 @@ public static class MediaOverrideManager
                 : LoadSpriteFromFile(label);
         }
         return sprite;
+    }
+
+    private static Sprite? UploadRawSprite(CustomAlbumInfo album, int w, int h, byte[] rgba)
+    {
+        Texture2D? tex = null;
+        Sprite? sprite = null;
+        try
+        {
+            tex = TextureFromRgba(w, h, rgba);
+            if (tex != null)
+                sprite = Features.Overlay.MakeSprite(tex);
+            return sprite;
+        }
+        catch (Exception ex)
+        {
+            Melon<Core>.Logger.Warning($"{LOG_PREFIX} 자켓 텍스처 업로드 실패 ({album.Title}): {ex.Message}");
+            return null;
+        }
+        finally
+        {
+            if (sprite == null && tex != null) DestroyQuietly(tex);
+        }
+    }
+
+    internal static void DestroyQuietly(UnityEngine.Object obj)
+    {
+        try { UnityEngine.Object.Destroy(obj); }
+        catch (Exception) { /* 실패 정리 중 파괴된 텍스처 예외 무시 */ }
     }
 
     public static Sprite? LoadSpriteFromFile(string filePath)
@@ -410,7 +426,7 @@ public static class MediaOverrideManager
         }
         finally
         {
-            if (sprite == null && texture != null) UnityEngine.Object.Destroy(texture);
+            if (sprite == null && texture != null) DestroyQuietly(texture);
         }
 
         return null;

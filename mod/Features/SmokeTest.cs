@@ -44,6 +44,13 @@ public static class SmokeTest
         if (!ModConfig.SmokeTest) return;
         try
         {
+            Notes.Clear();
+            _notBest = 0;
+            _step = Step.Title;
+            _scene = _song = "";
+            _enteredAt = _nextTick = 0f;
+            _muted = false;
+            _recordWarned = false;
             harmony.Patch(AccessTools.Method(typeof(JudgeProcessor), nameof(JudgeProcessor.OnTickEvent)),
                 postfix: new HarmonyMethod(typeof(SmokeTest), nameof(RecordTick)));
             harmony.Patch(AccessTools.Method(typeof(StartrailPatternPlayer), nameof(StartrailPatternPlayer.OnApplicationFocus)),
@@ -57,9 +64,9 @@ public static class SmokeTest
         }
     }
 
-    public static void OnSceneLoaded(string sceneName)
+    public static void OnSceneLoaded(string? sceneName)
     {
-        _scene = sceneName;
+        _scene = sceneName ?? "";
         _enteredAt = Time.realtimeSinceStartup;
     }
 
@@ -99,7 +106,7 @@ public static class SmokeTest
         }
         else if (_step == Step.Playing && _scene == "Result" && stayed > ResultSeconds)
         {
-            File.WriteAllLines(Path.Combine(MelonEnvironment.UserDataDirectory, "playtest-notes.txt"), Notes);
+            AtomicFile.WriteAllLines(Path.Combine(MelonEnvironment.UserDataDirectory, "playtest-notes.txt"), Notes);
             Finish(Notes.Count > 0 && _notBest == 0, $"'{_song}' 결과 화면까지 감, 판정된 노트 {Notes.Count}개, 최고 판정이 아닌 노트 {_notBest}개");
         }
         else if (stayed > ScreenTimeoutSeconds && _scene != "Renewal_Play")

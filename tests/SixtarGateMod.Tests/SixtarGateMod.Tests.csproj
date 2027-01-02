@@ -25,12 +25,14 @@
     <Compile Include="..\..\mod\Features\Box.cs" Link="Features\Box.cs" />
     <Compile Include="..\..\mod\Features\HudMotion.cs" Link="Features\HudMotion.cs" />
     <Compile Include="..\..\mod\Features\JudgmentBarFrame.cs" Link="Features\JudgmentBarFrame.cs" />
+    <Compile Include="..\..\mod\Features\MarathonLogic.cs" Link="Features\MarathonLogic.cs" />
     <Compile Include="..\..\mod\Loaders\SxtgBmsConverter.cs" Link="Loaders\SxtgBmsConverter.cs" />
     <Compile Include="..\..\mod\Loaders\GameBmsNormalizer.cs" Link="Loaders\GameBmsNormalizer.cs" />
     <Compile Include="..\..\mod\Loaders\TextDecoder.cs" Link="Loaders\TextDecoder.cs" />
     <Compile Include="..\..\mod\Loaders\TextNormalizer.cs" Link="Loaders\TextNormalizer.cs" />
     <Compile Include="..\..\mod\Loaders\TrackInfoParser.cs" Link="Loaders\TrackInfoParser.cs" />
     <Compile Include="..\..\mod\Loaders\PngDecoder.cs" Link="Loaders\PngDecoder.cs" />
+    <Compile Include="..\..\mod\Loaders\PngDecoder.Rows.cs" Link="Loaders\PngDecoder.Rows.cs" />
     <Compile Include="..\..\mod\Managers\AtomicFile.cs" Link="Managers\AtomicFile.cs" />
     <Compile Include="..\..\mod\Managers\BuildFingerprint.cs" Link="Managers\BuildFingerprint.cs" />
     <Compile Include="..\..\mod\Managers\ModConfigParser.cs" Link="Managers\ModConfigParser.cs" />
@@ -52,6 +54,7 @@
     <Compile Include="..\..\mod\Managers\IcfCacheFile.cs" Link="Managers\IcfCacheFile.cs" />
     <Compile Include="..\..\mod\Managers\PatchOwners.cs" Link="Managers\PatchOwners.cs" />
     <Compile Include="..\..\mod\Managers\BootEnvironment.cs" Link="Managers\BootEnvironment.cs" />
+    <Compile Include="..\..\mod\Managers\UpdateGuardText.cs" Link="Managers\UpdateGuardText.cs" />
   </ItemGroup>
 
 </Project>

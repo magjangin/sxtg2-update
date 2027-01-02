@@ -16,7 +16,7 @@ public static class IcfCacheFile
 
     public static string Format(string fingerprint, IReadOnlyDictionary<long, Entry> byRva)
     {
-        var sb = new StringBuilder();
+        var sb = new StringBuilder(64 + (byRva?.Count ?? 0) * 48);
         sb.Append("fingerprint=").Append(OneLine(fingerprint)).Append('\n');
         if (byRva == null || byRva.Count == 0) return sb.ToString();
         var keys = new List<long>(byRva.Keys);
