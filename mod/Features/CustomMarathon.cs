@@ -126,10 +126,8 @@ public static class CustomMarathon
         }
         if (_resultShownAt < 0f)
         {
-            // 결과 화면 밖(예: 일시정지 → 나가기)에서 호출되면 마라톤을 접고 정상적으로 목록으로 복귀
-            IsActive = false;
-            _transitioning = false;
-            Queue.Clear();
+            // 결과 화면 밖(예: 일시정지 → 나가기)에서 호출되면 마라톤 상태를 모두 정리하고 정상적으로 목록으로 복귀
+            Abort();
             return false;
         }
         if (Queue.Count == 0)

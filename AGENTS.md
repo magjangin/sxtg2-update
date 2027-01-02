@@ -11,12 +11,17 @@ Unity `2022.3.50f1` IL2CPP(x64) 타깃이며, 2026-11-30 기준 실기 검증(`s
 5. **실기 검증 & 오프라인 보존:** `OfflineBypass`·차트·플레이 경로 수정 후에는 커스텀 곡을 `Result` 화면까지 실기 플레이하고 `Player.log`·`Latest.log` 예외 0건을 확인한다. 오프라인 세이브는 `UserData\SixtarGateMod.OfflineSave\`에 저장·7일 백업한다.
 6. **버전 동기화 & 릴리스 자산:** 버전·테스트 수·문서는 `tools/docs_sync.py`로 동기화한다. GitHub 릴리스에는 zip 대신 빌드된 개별 `.dll` 파일을 에셋으로 직접 첨부한다.
 
+## 보호 구역 (Do-Not-Touch)
+- **오프라인·해금·부팅 우회:** `OfflineBypass*.cs`(76개 훅, `FSForSteam.InitializeSteamWorks`는 `BlockSave`와 무관하게 `IsSteamValid()`만 기준), `Unlock.cs`(8개 훅), `AttendancePopup.cs` state 2 정상 종료 경로, `UpdateGuard.VerifiedBuilds`·`VerifiedGameAssemblies`, `CustomPlayReady` 필수 5개 패치 게이트 및 `[CriticalPatch]` 23개.
+- **판정·싱크·채보 규격:** `GameBmsNormalizer.cs`(바이트 단위 `GameSeesSameData`·5x 토글 패리티), `SxtgBmsConverter.cs`·`BmsParser.cs`(OPEN `04`/`05` 순서·`MaxResolution = 3072`), `PlayAssist.cs`·`NoteEffects.cs`(동적 `set_HeadPosition`/`set_NoteLength`·`TickPointer`), `PauseWatch.cs`(`_pauseTime` 0x50 읽기), `CustomAudioManager.cs`(MP3 본곡 전용 `ACCURATETIME`·종료 시 `ForgetAll`).
+- **공용 동기화 파일 & CI/릴리스 가드:** `mod/Loaders/BmsControlFlow.cs`·`mod/Features/HudMotion.cs`(다수 리듬게임 모드 공용 — 단독 수정 금지), `.github/workflows/ci.yml` 동시성 설정(`main` 커밋별 그룹), `tools/release.ps1` `Invoke-Native` stderr 판정 및 `Steam Build ID` 정규식.
+
 ## 빌드 · 테스트 · 실행
 - **빌드 & 자동 배포 (`$(GameDir)\Mods\SixtarGateMod.dll`, 생략 시 `-p:SkipDeploy=true`):**
   ```powershell
   dotnet build mod/SixtarGateMod.csproj
   ```
-- **단위 테스트 (31개 테스트 파일 784건, 게임 DLL 불필요, `InvariantGlobalization` 실행):**
+- **단위 테스트 (31개 테스트 파일 785건, 게임 DLL 불필요, `InvariantGlobalization` 실행):**
   ```powershell
   dotnet test tests/SixtarGateMod.Tests/SixtarGateMod.Tests.csproj
   ```

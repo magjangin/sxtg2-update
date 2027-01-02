@@ -322,7 +322,8 @@ public static class ModConfigParser
     private static bool IsDisabledChallengeValue(string v)
     {
         if (v.Length == 0) return true;
-        if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out double d) && d == 0.0) return true;
-        return FalseWords.Contains(v);
+        string numberText = TextNormalizer.ToNumberText(v);
+        if (double.TryParse(numberText, NumberStyles.Float, CultureInfo.InvariantCulture, out double d) && d == 0.0) return true;
+        return FalseWords.Contains(TextNormalizer.ToHalfWidth(v).Trim());
     }
 }

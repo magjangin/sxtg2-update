@@ -119,7 +119,10 @@ public static partial class LambdaTranslator
             if (!How.Unverified(cached.How)) _unverifiedCount++;
             LogWarning($"{LOG_PREFIX} '{key}' {nested.Name}에 상태 필드(<>1__state)가 없음 → 패치는 붙지만 아무것도 안 함");
         }
-        WarnIfUnverified(key, cached);
+        else
+        {
+            WarnIfUnverified(key, cached);
+        }
         return moveNext;
     }
 
@@ -420,7 +423,7 @@ public static partial class LambdaTranslator
                 cache[name] = rx = new Regex(
                     "\"" + Regex.Escape(name) + "\"\\s*:\\s*" + valuePattern,
                     RegexOptions.Compiled | RegexOptions.CultureInvariant,
-                    TimeSpan.FromSeconds(1));
+                    CacheRegexTimeout);
             return rx;
         }
     }

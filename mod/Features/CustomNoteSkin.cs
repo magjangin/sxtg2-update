@@ -305,21 +305,14 @@ public static class CustomNoteSkin
 
     private static void ApplyCustom(LaneIndex index, NoteObject note)
     {
-        try
-        {
-            if (!Skinned.Add(note.Pointer)) return; // pooled object already skinned this play
-            var sprites = GroupOf((int)index);
-            Apply(note.headImage, sprites.Head);
-            Apply(note.tailImage, sprites.Tail);
-            Apply(note.bodyImage, sprites.Hold);
-            Apply(note.holdImage, sprites.Hold);
-            if (Skinned.Count == 1)
-                Melon<Core>.Logger.Msg($"{LOG_PREFIX} 노트에 커스텀 스프라이트 적용 시작 (첫 노트: 레인 {index}, '{note.gameObject?.name ?? "?"}')");
-        }
-        catch (Exception ex)
-        {
-            Core.WarnOnce(ref _applyWarned, $"{LOG_PREFIX} 적용 실패 (이후 생략)", ex);
-        }
+        if (!Skinned.Add(note.Pointer)) return; // pooled object already skinned this play
+        var sprites = GroupOf((int)index);
+        Apply(note.headImage, sprites.Head);
+        Apply(note.tailImage, sprites.Tail);
+        Apply(note.bodyImage, sprites.Hold);
+        Apply(note.holdImage, sprites.Hold);
+        if (Skinned.Count == 1)
+            Melon<Core>.Logger.Msg($"{LOG_PREFIX} 노트에 커스텀 스프라이트 적용 시작 (첫 노트: 레인 {index}, '{note.gameObject?.name ?? "?"}')");
     }
 
     private static void Apply(RectTransform? target, Sprite? sprite)
