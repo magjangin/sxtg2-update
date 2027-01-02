@@ -23,11 +23,13 @@ public partial class SourceHygieneTests
             .Where(f => !f.Contains(sep + "obj" + sep) && !f.Contains(sep + "bin" + sep));
     }
 
+    private static readonly TimeSpan HygieneRegexTimeout = TimeSpan.FromSeconds(5);
+
     // 빈 catch는 (1) 예외 필터로 좁히거나 (2) 본문에 이유 주석을 넣거나 (3) 같은 줄 끝에 이유 주석을 달아야 한다.
-    private static readonly Regex EmptyCatch = new(@"catch\s*(\(\s*Exception(?:\s+\w+)?\s*\))?\s*\{\s*\}(?!\s*//)", RegexOptions.Compiled);
+    private static readonly Regex EmptyCatch = new(@"catch\s*(\(\s*Exception(?:\s+\w+)?\s*\))?\s*\{\s*\}(?!\s*//)", RegexOptions.Compiled, HygieneRegexTimeout);
 
     // 모든 void Prefix/Postfix는 본문 맨 앞이 try여야 한다(v2.12.16: mod/ 전체 자동 스캔 + 주석 제거 후 매칭).
-    private static readonly Regex VoidHook = new(@"public static void (?:Postfix|Prefix)\([^)]*\)\s*(?<rest>=>[^;]*;|\{\s*(?<first>\w+))", RegexOptions.Compiled);
+    private static readonly Regex VoidHook = new(@"public static void (?:Postfix|Prefix)\([^)]*\)\s*(?<rest>=>[^;]*;|\{\s*(?<first>\w+))", RegexOptions.Compiled, HygieneRegexTimeout);
 
     // MelonLoader .NET은 세계화 고정 모드라 현재 문화권이 늘 고정 문화권("")이다(v2.7.7 언어 버그). OS 언어·지역은
     // Windows API(GetUserDefaultUILanguage·GetACP)로 읽고, 문화권은 그 API를 못 부를 때의 보조 값으로만 쓴다(v2.7.8).
@@ -91,10 +93,10 @@ public partial class SourceHygieneTests
         ["PlayRecordModule_RecordPlayData_Patch"] = "ShouldBlockRecord 플래그와 로그만 — 예외 시 원본(기록 저장)을 돌리면 안 됨",
     };
 
-    private static readonly Regex BoolPrefix = new(@"public static class (?<cls>\w+)[^{]*\{(?:(?!public static class)[\s\S])*?public static bool Prefix\([^)]*\)\s*(?<body>=>|\{)", RegexOptions.Compiled);
-    private static readonly Regex PureExpressionPrefix = new(@"^=>\s*(?:!?[\w.]+|\w+\(ref __result\))\s*;", RegexOptions.Compiled);
-    private static readonly Regex GuardStatement = new(@"^if\s*\((?<cond>[^;{}]*)\)\s*(?:return true;|\{\s*__result\s*=\s*[\w.]+;\s*return false;\s*\})", RegexOptions.Compiled);
-    private static readonly Regex GameAccessInGuard = new(@"__instance\s*[?!]?\.|\w\s*\(\s*__instance\b|\b_(?:get|set|invoke)\w*\s*[(?]|\.Invoke\(|\bnew\s", RegexOptions.Compiled);
+    private static readonly Regex BoolPrefix = new(@"public static class (?<cls>\w+)[^{]*\{(?:(?!public static class)[\s\S])*?public static bool Prefix\([^)]*\)\s*(?<body>=>|\{)", RegexOptions.Compiled, HygieneRegexTimeout);
+    private static readonly Regex PureExpressionPrefix = new(@"^=>\s*(?:!?[\w.]+|\w+\(ref __result\))\s*;", RegexOptions.Compiled, HygieneRegexTimeout);
+    private static readonly Regex GuardStatement = new(@"^if\s*\((?<cond>[^;{}]*)\)\s*(?:return true;|\{\s*__result\s*=\s*[\w.]+;\s*return false;\s*\})", RegexOptions.Compiled, HygieneRegexTimeout);
+    private static readonly Regex GameAccessInGuard = new(@"__instance\s*[?!]?\.|\w\s*\(\s*__instance\b|\b_(?:get|set|invoke)\w*\s*[(?]|\.Invoke\(|\bnew\s", RegexOptions.Compiled, HygieneRegexTimeout);
 
     [Fact]
     public void BoolPrefixesAreGuarded()
@@ -233,17 +235,17 @@ public partial class SourceHygieneTests
     // AGENTS.md에 기록된 IL2CPP/MelonLoader 금지 패턴이 코드에 다시 들어오지 않게 고정한다.
     private static readonly (string Name, Regex Pattern)[] ForbiddenPatterns =
     {
-        ("AccessTools.TypeByName (ReflectionTypeLoadException 경고 유발)", new Regex(@"\bAccessTools\.TypeByName\s*\(", RegexOptions.Compiled)),
-        ("UnityEngine.Mathf (il2cpp_runtime_invoke + boxing 유발, MathF/Math 사용)", new Regex(@"\bMathf\.", RegexOptions.Compiled)),
-        ("new Color(...) (il2cpp_runtime_invoke 유발, Overlay.Rgba 사용)", new Regex(@"\bnew\s+(UnityEngine\.)?Color\s*\(", RegexOptions.Compiled)),
-        ("new Vector2(...) (il2cpp_runtime_invoke 유발)", new Regex(@"\bnew\s+(UnityEngine\.)?Vector2\s*\(", RegexOptions.Compiled)),
-        ("new Vector3(...) (il2cpp_runtime_invoke 유발)", new Regex(@"\bnew\s+(UnityEngine\.)?Vector3\s*\(", RegexOptions.Compiled)),
-        ("Color.<상수> 정적 프로퍼티 (Overlay.Rgba 사용)", new Regex(@"\b(?:UnityEngine\.)?Color\.(?:white|black|clear|red|green|blue|gray|grey|yellow|cyan|magenta)\b", RegexOptions.Compiled)),
-        ("new Rect(...) (il2cpp_runtime_invoke 유발, Box 또는 객체 이니셜라이저 사용)", new Regex(@"\bnew\s+(UnityEngine\.)?Rect\s*\(", RegexOptions.Compiled)),
-        ("OnGUI (이 빌드에서 IMGUI unstripping 실패)", new Regex(@"\bvoid\s+OnGUI\s*\(", RegexOptions.Compiled)),
-        ("Harmony.PatchAll (ApplyAllPatches 우회·이중 패치 방지)", new Regex(@"\.PatchAll\s*\(", RegexOptions.Compiled)),
-        ("PlayLocalSound (~3분 고정 타임라인 제한)", new Regex(@"\bPlayLocalSound\s*\(", RegexOptions.Compiled)),
-        ("AllTracks 직접 주입 (공식 카테고리 오염)", new Regex(@"\bAllTracks\.Add\s*\(", RegexOptions.Compiled)),
+        ("AccessTools.TypeByName (ReflectionTypeLoadException 경고 유발)", new Regex(@"\bAccessTools\.TypeByName\s*\(", RegexOptions.Compiled, HygieneRegexTimeout)),
+        ("UnityEngine.Mathf (il2cpp_runtime_invoke + boxing 유발, MathF/Math 사용)", new Regex(@"\bMathf\.", RegexOptions.Compiled, HygieneRegexTimeout)),
+        ("new Color(...) (il2cpp_runtime_invoke 유발, Overlay.Rgba 사용)", new Regex(@"\bnew\s+(UnityEngine\.)?Color\s*\(", RegexOptions.Compiled, HygieneRegexTimeout)),
+        ("new Vector2(...) (il2cpp_runtime_invoke 유발)", new Regex(@"\bnew\s+(UnityEngine\.)?Vector2\s*\(", RegexOptions.Compiled, HygieneRegexTimeout)),
+        ("new Vector3(...) (il2cpp_runtime_invoke 유발)", new Regex(@"\bnew\s+(UnityEngine\.)?Vector3\s*\(", RegexOptions.Compiled, HygieneRegexTimeout)),
+        ("Color.<상수> 정적 프로퍼티 (Overlay.Rgba 사용)", new Regex(@"\b(?:UnityEngine\.)?Color\.(?:white|black|clear|red|green|blue|gray|grey|yellow|cyan|magenta)\b", RegexOptions.Compiled, HygieneRegexTimeout)),
+        ("new Rect(...) (il2cpp_runtime_invoke 유발, Box 또는 객체 이니셜라이저 사용)", new Regex(@"\bnew\s+(UnityEngine\.)?Rect\s*\(", RegexOptions.Compiled, HygieneRegexTimeout)),
+        ("OnGUI (이 빌드에서 IMGUI unstripping 실패)", new Regex(@"\bvoid\s+OnGUI\s*\(", RegexOptions.Compiled, HygieneRegexTimeout)),
+        ("Harmony.PatchAll (ApplyAllPatches 우회·이중 패치 방지)", new Regex(@"\.PatchAll\s*\(", RegexOptions.Compiled, HygieneRegexTimeout)),
+        ("PlayLocalSound (~3분 고정 타임라인 제한)", new Regex(@"\bPlayLocalSound\s*\(", RegexOptions.Compiled, HygieneRegexTimeout)),
+        ("AllTracks 직접 주입 (공식 카테고리 오염)", new Regex(@"\bAllTracks\.Add\s*\(", RegexOptions.Compiled, HygieneRegexTimeout)),
     };
 
     private static string StripCommentsAndStrings(string source)
