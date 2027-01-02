@@ -2,6 +2,15 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.19.1] - 2027-01-02
+
+### 수정
+- BMS 머리줄의 이름과 값 사이가 전각 공백(　)이나 줄바꿈 없는 공백이면 그 줄을 못 읽던 것을 고쳤습니다.
+
+### 내부
+- 판정바의 세로·가로 자리 계산을 `JudgmentBarFrame`으로 모으고 시험을 붙였습니다(보이는 자리는 그대로).
+- 훅 사전 점검의 IL 읽기를 나눴습니다.
+
 ## [2.19.0] - 2027-01-02
 
 ### 추가
