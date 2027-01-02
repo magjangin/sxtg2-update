@@ -2,7 +2,7 @@
 
 # 코드 구조
 
-`mod/` 67개 파일, 17,784줄 (2027-01-02 v2.19.1 갱신). 순수 모듈 단위 테스트는 `tests/SixtarGateMod.Tests/`(32개 테스트 파일, 795건; 테스트 스텁 `TestStubs.cs` 포함 `.cs` 33개)에 있습니다. 모듈 관계는 [ARCHITECTURE.md](../00-overview/ARCHITECTURE.md), 훅 목록은 [HOOK_TABLE.md](../02-systems/HOOK_TABLE.md).
+`mod/` 68개 파일, 17,807줄 (2027-01-02 v2.19.1 갱신). 순수 모듈 단위 테스트는 `tests/SixtarGateMod.Tests/`(32개 테스트 파일, 795건; 테스트 스텁 `TestStubs.cs` 포함 `.cs` 33개)에 있습니다. 모듈 관계는 [ARCHITECTURE.md](../00-overview/ARCHITECTURE.md), 훅 목록은 [HOOK_TABLE.md](../02-systems/HOOK_TABLE.md).
 
 | 파일 | 줄 | 역할 |
 | --- | ---: | --- |
@@ -23,7 +23,6 @@
 | `Managers/HwaScan.cs` | 400 | hwa 폴더 순수 스캔(곡 폴더 열거·4개 이상 병렬 읽기, 곡 정보·BMS 머리 해석, 미디어 파일 선택, 곡 ID 충돌 번호, 지문 재사용) (순수 모듈) |
 | `Features/OfflineBypass.RankingAndSession.cs` | 391 | 오프라인 우회: 리뉴얼 상점/랭킹(`Travel` `[CriticalPatch]`)·모드 선택 버전 체크·UnitySession 커넥터 격리 |
 | `Features/NoteEffects.cs` | 380 | 속도 카오스, 히든/페이드, `HeadPosition`/`NoteLength` 동적 패치 분리(`SetNotePatches`·동일 노트 포인터 캐시·`renderRange` 복구) |
-| `Loaders/PngDecoder.cs` | 378 | 관리 코드 PNG 디코더 (8비트 0/2/3/4/6 + 16비트 0/2/4/6 + 1/2/4비트 회색조·팔레트, null/`tRNS <= 256`/`IHDR`/`PLTE`/`MaxPixels` 검증, 단일 `IDAT` 무복사 스트림, 행 단위 언필터(`bpp`)·가로/세로 박스 축소) |
 | `Managers/LambdaTranslator.cs` | 373 | 이중래퍼 람다 번역가 핵심: 지문 캐시 초기화·요약·클로저 메서드 번역 진입점 |
 | `Features/CustomJackets.cs` | 363 | 곡 선택(`TryGetCachedSprite`·목록 행 stale 방지), 로딩(`IsApplied` 무할당 체크·중복 재적용 생략), 일시정지, 결과 화면 자켓 오버라이드 |
 | `Managers/PatchSignatureCheck.cs` | 362 | 패치 인자 ↔ 훅 대상 시그니처 대조(이름·값/구조체/포인터 형식·위치 인자·`__instance`·`CompareResult` `IsAssignableFrom`·같은 크기 정수/열거형 반환·정확 대소문자 `FieldInfo`+`___0`), `PickOverload`, `PickChangedSignature`, `SameNameMethods` |
@@ -46,10 +45,12 @@
 | `Loaders/BmsParser.Reading.cs` | 244 | 채보 글 읽기: 헤더(#BPM·#WAV·#STOP·#TITLE)를 먼저 모두 읽고 그 자릿수로 마디 데이터(02·03·08·09·노트)를 자름. 줄마다 문자열을 만들지 않음(`NextLine`) |
 | `Managers/IcfScanner.cs` | 237 | 실행 중 ICF 검사: 훅 대상 주소 공유 수(미스캔 `-1`, `_base == IntPtr.Zero` 메모리 스캔 폴백), `[IcfShared]`, 원자적 캐시(불변 로케일) |
 | `Features/JudgmentBar.cs` | 225 | 판정바 (인덱스 전진·16개 일괄 정리, `maxMs <= 0` 방어, `-0.0f`·`0.0 ms (FAST)` 정리, `ShapeCache` `Reset` 일괄 정리) |
+| `Loaders/PngDecoder.Rows.cs` | 222 | `PngDecoder` 행 처리 분할: 스트리밍 언필터(`bpp`)·2×2 평균·8/16/1·2·4비트 RGBA 확장(`WritePalettePixel` 공통화) |
 | `Managers/BuildFingerprint.cs` | 213 | 지문(크기·PE 링크 시각·메타데이터 버전/헤더 해시) 비교·`HasRequiredBinaryKeys`·`SameBuild`, `VerifiedPlayTracker`(`PlayLoading` 예외 추적 포함) 순수 로직 |
 | `Managers/X64Decoder.Tables.cs` | 209 | 옵코드마다 뒤따르는 바이트와 덮는 레지스터를 적은 표 (한 바이트·`0F`·`0F 38`/`0F 3A`/`F3 0F 7E`), ICF 빈/상수 스텁 표 `IsTrivialStub` |
 | `Features/CustomBga.cs` | 207 | 인게임 BGA URL 오버라이드 (`BackgroundUIProcessor` 초기화·콜백·예외 가드·`bgaPlayer` 캐시·`VideoSource.Url` 확인 후 PlayBGA/PauseBGA/IsVideoPlayable 대체) |
 | `Managers/NativeLambdaScan.cs` | 183 | 람다 x64 본문에서 클로저 → 소유자 → 대상 필드 로드를 명령 단위로 레지스터 추적(`DefaultScanBytes=256`, 전방 분기 `i > maxBranchTarget`, 단일 `0xCC` 정지) |
+| `Loaders/PngDecoder.cs` | 179 | 관리 코드 PNG 디코더 (청크·`IHDR`/`PLTE`/`tRNS`/`MaxPixels` 검증, 단일 `IDAT` 무복사 스트림, 2×2 축소 조율) |
 | `Managers/AtomicFile.cs` | 168 | 임시 파일(`ProcessId`+`Guid`) → `File.Move` 원자적 UTF-8/바이트 쓰기 유틸, 공유 위반 시 교체 재시도(최대 4회·150ms), `durable`이면 디스크 플러시 (`UpdateGuard`·`LambdaTranslator`·`IcfScanner`·`ModConfig`·`OfflineSaveStore` 공용) |
 | `Features/SmokeTest.cs` | 168 | 무인 점검(`SmokeTest=1`): 타이틀 → 곡 선택 → 커스텀 곡 자동 연주 → 결과 화면, `[SmokeTest] PASS/FAIL`. 훅은 켰을 때만 수동으로 붙임 |
 | `Managers/SteamManifest.cs` | 165 | Steam `appmanifest` 읽기: Steam이 쓰는 중에도 공유 읽기·재시도(`ReadText`), `buildid`(정확한 키·대소문자 무시), 업데이트 대기(`TargetBuildID` 불일치·`StateFlags` 업데이트 필요 비트), 끝 구분자 무시한 `steamapps` 경로 (순수 모듈) |

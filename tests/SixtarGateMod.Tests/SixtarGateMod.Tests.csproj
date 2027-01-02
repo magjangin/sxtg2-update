@@ -31,6 +31,7 @@
     <Compile Include="..\..\mod\Loaders\TextNormalizer.cs" Link="Loaders\TextNormalizer.cs" />
     <Compile Include="..\..\mod\Loaders\TrackInfoParser.cs" Link="Loaders\TrackInfoParser.cs" />
     <Compile Include="..\..\mod\Loaders\PngDecoder.cs" Link="Loaders\PngDecoder.cs" />
+    <Compile Include="..\..\mod\Loaders\PngDecoder.Rows.cs" Link="Loaders\PngDecoder.Rows.cs" />
     <Compile Include="..\..\mod\Managers\AtomicFile.cs" Link="Managers\AtomicFile.cs" />
     <Compile Include="..\..\mod\Managers\BuildFingerprint.cs" Link="Managers\BuildFingerprint.cs" />
     <Compile Include="..\..\mod\Managers\ModConfigParser.cs" Link="Managers\ModConfigParser.cs" />
