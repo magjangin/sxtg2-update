@@ -76,28 +76,31 @@ public static class CustomNoteSkin
     {
         var list = new List<Decoded>(files.Length);
         foreach (var file in files)
-        {
-            byte[]? rgba = null;
-            int w = 0, h = 0;
-            bool ioError = false;
-            try
-            {
-                // 이미지 편집기가 열어 둔 PNG도 읽는다(공유 읽기, v2.6.5)
-                if (PngDecoder.TryDecode(TextDecoder.ReadImageBytesShared(file), 0, out w, out h, out var pixels)) rgba = pixels;
-            }
-            catch (InvalidDataException)
-            {
-                // 상한(64MB)을 넘는 파일(v2.12.20): 이 한 장만 건너뛴다. 전에는 상한이 없어 통째로 읽었고, 이 형식의 예외가
-                // 새면 작업 전체가 실패해 나머지 스킨도 모두 빠졌다. 메인 스레드의 LoadSpriteFromFile이 크기만 보고 경고를 남긴다.
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                ioError = true;
-                // 작업 스레드라 여기서 로그를 남기지 않는다: Rgba가 null이면 메인 스레드가 LoadImage로 다시 읽고, 거기서도 실패하면 보고한다.
-            }
-            list.Add(new Decoded(Path.GetFileNameWithoutExtension(file), file, w, h, rgba, ioError));
-        }
+            list.Add(DecodeSingleFile(file));
         return list;
+    }
+
+    private static Decoded DecodeSingleFile(string file)
+    {
+        byte[]? rgba = null;
+        int w = 0, h = 0;
+        bool ioError = false;
+        try
+        {
+            // 이미지 편집기가 열어 둔 PNG도 읽는다(공유 읽기, v2.6.5)
+            if (PngDecoder.TryDecode(TextDecoder.ReadImageBytesShared(file), 0, out w, out h, out var pixels)) rgba = pixels;
+        }
+        catch (InvalidDataException)
+        {
+            // 상한(64MB)을 넘는 파일(v2.12.20): 이 한 장만 건너뛴다. 전에는 상한이 없어 통째로 읽었고, 이 형식의 예외가
+            // 새면 작업 전체가 실패해 나머지 스킨도 모두 빠졌다. 메인 스레드의 LoadSpriteFromFile이 크기만 보고 경고를 남긴다.
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            ioError = true;
+            // 작업 스레드라 여기서 로그를 남기지 않는다: Rgba가 null이면 메인 스레드가 LoadImage로 다시 읽고, 거기서도 실패하면 보고한다.
+        }
+        return new Decoded(Path.GetFileNameWithoutExtension(file), file, w, h, rgba, ioError);
     }
 
     private static long _lastNotesStamp = -1;
@@ -222,18 +225,7 @@ public static class CustomNoteSkin
         {
             foreach (var d in items)
             {
-                Sprite? sprite = null;
-                if (d.Rgba != null && MediaOverrideManager.TextureFromRgba(d.Width, d.Height, d.Rgba) is { } tex)
-                {
-                    try { sprite = Overlay.MakeSprite(tex); }
-                    catch (Exception ex)
-                    {
-                        Core.DebugLog($"{LOG_PREFIX} 스프라이트 생성 실패 ({d.Name}): {ex.Message}");
-                        sprite = null;
-                    }
-                    if (sprite == null) UnityEngine.Object.Destroy(tex);
-                }
-                sprite ??= MediaOverrideManager.LoadSpriteFromFile(d.Path);
+                var sprite = TryCreateSpriteFromDecoded(d);
                 if (sprite != null)
                 {
                     if (nextSprites.TryGetValue(d.Name, out var prevSprite))
@@ -250,6 +242,22 @@ public static class CustomNoteSkin
             Melon<Core>.Logger.Error($"{LOG_PREFIX} CustomNotes 로드 실패: {ex.GetBaseException().Message}");
         }
         return nextSprites;
+    }
+
+    private static Sprite? TryCreateSpriteFromDecoded(Decoded d)
+    {
+        Sprite? sprite = null;
+        if (d.Rgba != null && MediaOverrideManager.TextureFromRgba(d.Width, d.Height, d.Rgba) is { } tex)
+        {
+            try { sprite = Overlay.MakeSprite(tex); }
+            catch (Exception ex)
+            {
+                Core.DebugLog($"{LOG_PREFIX} 스프라이트 생성 실패 ({d.Name}): {ex.Message}");
+                sprite = null;
+            }
+            if (sprite == null) MediaOverrideManager.DestroyQuietly(tex);
+        }
+        return sprite ?? MediaOverrideManager.LoadSpriteFromFile(d.Path);
     }
 
     public static void ResetForNewPlay() => Skinned.Clear();

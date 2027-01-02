@@ -374,7 +374,7 @@ public static class MediaOverrideManager
         }
     }
 
-    private static void DestroyQuietly(UnityEngine.Object obj)
+    internal static void DestroyQuietly(UnityEngine.Object obj)
     {
         try { UnityEngine.Object.Destroy(obj); }
         catch (Exception) { /* 실패 정리 중 파괴된 텍스처 예외 무시 */ }

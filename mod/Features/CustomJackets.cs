@@ -86,6 +86,9 @@ public static class CustomJackets
     // leaving an empty box), so re-apply after both. Each row costs one dictionary lookup for official songs.
     private static readonly Dictionary<IntPtr, string> _rowTrackIds = new();
 
+    private static bool IsCurrentRowTrack(IntPtr ownerPtr, string trackId)
+        => _rowTrackIds.TryGetValue(ownerPtr, out var currentId) && string.Equals(currentId, trackId, StringComparison.OrdinalIgnoreCase);
+
     private static void ApplyListThumbnail(TrackObject? owner, ITrack? track, bool isCallback)
     {
         // 목록을 스크롤하면 행마다 두 번(SetTrack + 번들 콜백) 불린다. 공식 곡 행은 곡 ID 기록과 사전 조회만 하고 끝내도록
@@ -97,7 +100,7 @@ public static class CustomJackets
         string trackId = track.TrackID ?? "";
         if (isCallback)
         {
-            if (!_rowTrackIds.TryGetValue(ownerPtr, out var currentId) || !string.Equals(currentId, trackId, StringComparison.OrdinalIgnoreCase)) return;
+            if (!IsCurrentRowTrack(ownerPtr, trackId)) return;
         }
         else
         {
@@ -114,8 +117,7 @@ public static class CustomJackets
         }
         MediaOverrideManager.RequestAlbumSprite(album, sprite =>
         {
-            if (owner == null || thumb == null) return;
-            if (!_rowTrackIds.TryGetValue(ownerPtr, out var cur) || !string.Equals(cur, trackId, StringComparison.OrdinalIgnoreCase)) return;
+            if (owner == null || thumb == null || !IsCurrentRowTrack(ownerPtr, trackId)) return;
             SetJacketImage(thumb, sprite);
         });
     }
