@@ -3,6 +3,8 @@
 **Sixtar Gate: STARTRAIL**(`Steam AppID: 1802720`, **Steam Build ID:** `27780741`(2026-12-30 업데이트. 이전 `26945073`, 게임 내 표기 `Release 1 (1028)`))용 MelonLoader 0.7.5(.NET 6) 커스텀 곡·오프라인 보존·플레이 보조 모드.
 Unity `2022.3.50f1` IL2CPP(x64) 타깃이며, 2026-11-30 기준 실기 검증(`slices/` 425/425, `sigcheck` 통과, 커스텀 곡 `Result`까지 예외 0건) 및 `UpdateGuard.VerifiedBuilds` 등록 완료.
 
+> **게시 대기 (2027-01-02):** `v2.19.1`은 코드만 `main`에 있다. 빌드와 오프라인 시험은 통과했지만 게임 점검을 못 해서 태그·릴리스·설치본 교체를 하지 않았다. 지금 게시본은 `v2.19.0`이다. 게임 점검을 통과한 DLL을 다시 빌드하지 말고 그대로 게시한 뒤 이 줄을 지울 것.
+
 ## 핵심 불변 규칙 (Always-On Invariants)
 1. **패치 안전성 & ICF 금지:** `[assembly: HarmonyDontPatchAll]`을 유지하고 부팅 5단계 검증(`PatchPreflight`·`PatchSignatureCheck`·`LambdaTranslator`·`IcfScanner`·`UpdateGuard`)을 거친다. ICF 공유 주소 패치 및 덤프 분석 없는 매 노트 훅은 금지한다.
 2. **훅 예외 격리:** `void` Prefix/Postfix는 본문 전체를 `try` + `Core.WarnOnce`로 감싸고, `bool` Prefix는 `try` 앞에서 게임 객체를 읽지 않는다. 실패 상태는 플레이 중 캐시(`MediaOverrideManager` 등)한다.
