@@ -2,7 +2,7 @@
 
 # 코드 구조
 
-`mod/` 72개 파일, 18,078줄 (2027-01-02 v2.19.2 갱신). 순수 모듈 단위 테스트는 `tests/SixtarGateMod.Tests/`(36개 테스트 파일, 854건; 테스트 스텁 `TestStubs.cs` 포함 `.cs` 37개)에 있습니다. 모듈 관계는 [ARCHITECTURE.md](../00-overview/ARCHITECTURE.md), 훅 목록은 [HOOK_TABLE.md](../02-systems/HOOK_TABLE.md).
+`mod/` 72개 파일, 18,083줄 (2027-01-02 v2.19.2 갱신). 순수 모듈 단위 테스트는 `tests/SixtarGateMod.Tests/`(36개 테스트 파일, 854건; 테스트 스텁 `TestStubs.cs` 포함 `.cs` 37개)에 있습니다. 모듈 관계는 [ARCHITECTURE.md](../00-overview/ARCHITECTURE.md), 훅 목록은 [HOOK_TABLE.md](../02-systems/HOOK_TABLE.md).
 
 | 파일 | 줄 | 역할 |
 | --- | ---: | --- |
@@ -34,7 +34,7 @@
 | `Features/Overlay.cs` | 327 | uGUI 즉시모드 그리기, `Item.Go` 캐시·단조 증가 `SiblingOrder`, `Box`/`Rgba`/`White`, `InvalidateSpriteCache`, `ForceRecheck`, 폰트 재해석 풀 전파 |
 | `Managers/OfflineSaveStore.cs` | 325 | Steam 미실행 시 Steam Cloud → `UserData\SixtarGateMod.OfflineSave\` 로컬 저장소(이름 펼침·`..` 거부·장치 이름·끝 점·180자 해시, 옛 `OfflineSave\` 읽기 보조, 원자적 쓰기·같은 내용이면 쓰기 생략), OS 언어 → Steam 언어 이름 (순수 모듈) |
 | `Features/OfflineBypass.Legacy.cs` | 321 | 오프라인 우회: 레거시 파이프라인 (`ManagerWebRequest`, `UpdateChecker`, `UserAccountModule`, `ItemHelper`) |
-| `Loaders/TrackInfoParser.cs` | 304 | info.txt / trackinfo.txt (한/영/중/일 키, `LevelKeys` 우선순위, 첫 값 채택), `NormalizeMetadataText` Fast-Path(`:`/`-` 예외) |
+| `Loaders/TrackInfoParser.cs` | 309 | info.txt / trackinfo.txt (한/영/중/일 키, `LevelKeys` 우선순위, 첫 값 채택), `NormalizeMetadataText` Fast-Path(`:`/`-` 예외) |
 | `Managers/PatchPreflight.cs` | 291 | 패치 적용 전 사전 JIT(`Check`·`ResolveSignatureTypes`·`InlineField` `.cctor`) 및 JIT 없는 IL 토큰 검사(`CheckTokens`, `tools/sigcheck` 공용)·외부 코루틴 `MoveNext()` 검사 |
 | `Managers/CustomAudioManager.cs` | 279 | FMOD Core 스트림 재생/정지/탐색(`LocalStream.LengthMs` 캐시·`getMasterChannelGroup` 결과 확인·`ChangeVolume` 정확한 시그니처·`ApplyVolumes` null 가드·`ForgetAll`) |
 | `Features/HudMotion.cs` | 274 | 판정바·키뷰어의 짧은 반응 계산: 새 판정 강조(0.12초), 키를 뗀 뒤 남은 빛 단계(`KeyGlow`), 색 섞기. GRC2·sxtg2·PLATiNA·PIU 모드와 같은 파일 (순수 모듈) |

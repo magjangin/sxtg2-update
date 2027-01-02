@@ -26,8 +26,10 @@ if (!Directory.Exists(dir))
     Console.Error.WriteLine($"폴더 없음: {dir}");
     return 1;
 }
+var dllFiles = Directory.GetFiles(dir, "*.dll");
+Array.Sort(dllFiles, StringComparer.OrdinalIgnoreCase);
 var lines = new List<string>();
-foreach (var file in Directory.GetFiles(dir, "*.dll"))
+foreach (var file in dllFiles)
 {
     using var fs = File.OpenRead(file);
     using var pe = new PEReader(fs);
