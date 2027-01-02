@@ -87,53 +87,38 @@ public static class JudgmentBar
 
         PruneExpiredTicks(now);
 
-        float screenW = Overlay.ScreenWidth, screenH = Overlay.ScreenHeight;
-        bool vertical = ModConfig.JudgmentBarVertical;
+        var bar = JudgmentBarFrame.Place(Overlay.ScreenWidth, Overlay.ScreenHeight,
+            ModConfig.JudgmentBarVertical, ModConfig.JudgmentBarLeft, ModConfig.JudgmentBarRight);
         int shape = ModConfig.JudgmentBarShape;
         int rangeShape = ModConfig.JudgmentBarRangeShape == -1 ? shape : ModConfig.JudgmentBarRangeShape;
-        bool left = ModConfig.JudgmentBarLeft;
-        bool right = ModConfig.JudgmentBarRight;
-
-        float barW = vertical ? 24f : 300f;
-        float barH = vertical ? 300f : 24f;
-        float cx = left ? (vertical ? 60f : 60f + barW / 2f)
-                 : right ? (vertical ? screenW - 60f : screenW - 60f - barW / 2f)
-                 : (vertical ? 60f : screenW / 2f);
-        float cy = screenH / 2f;
 
         var ranges = PlayAssist.RangeMs;
         float maxMs = ranges[3];
         if (!(maxMs > 0f) || !float.IsFinite(maxMs)) maxMs = 187f;
-        float pxPerMs = (vertical ? barH / 2f : barW / 2f) / maxMs;
+        float pxPerMs = bar.HalfLength / maxMs;
 
-        DrawShape(shape, new Box(cx - barW / 2f, cy - barH / 2f, barW, barH), Background);
-        DrawRangeBox(cx, cy, barW, barH, vertical, ranges[2] * 2f * pxPerMs, YellowRange, rangeShape);
-        DrawRangeBox(cx, cy, barW, barH, vertical, ranges[1] * 2f * pxPerMs, WhiteRange, rangeShape);
-        DrawRangeBox(cx, cy, barW, barH, vertical, ranges[0] * 2f * pxPerMs, BlueRange, rangeShape);
+        DrawShape(shape, bar.Whole, Background);
+        DrawShape(rangeShape, bar.Line(0f, ranges[2] * 2f * pxPerMs, -1f), YellowRange);
+        DrawShape(rangeShape, bar.Line(0f, ranges[1] * 2f * pxPerMs, -1f), WhiteRange);
+        DrawShape(rangeShape, bar.Line(0f, ranges[0] * 2f * pxPerMs, -1f), BlueRange);
 
         // 정확한 판정이 이어지면 기준선 뒤가 은은하게 밝아진다
         float glowAlpha = _glow.Step(HudMotion.Now());
         if (glowAlpha > 0f)
-            Overlay.Rect(vertical
-                ? new Box(cx - barW / 2f, cy - SteadyGlow.Width / 2f, barW, SteadyGlow.Width)
-                : new Box(cx - SteadyGlow.Width / 2f, cy - barH / 2f, SteadyGlow.Width, barH), Highlight(JudgeColors[0], glowAlpha, 0.5f));
-
-        Overlay.Rect(vertical ? new Box(cx - barW / 2f - 2f, cy - 1f, barW + 4f, 2f) : new Box(cx - 1f, cy - barH / 2f - 2f, 2f, barH + 4f), CenterLine);
+            Overlay.Rect(bar.Line(0f, SteadyGlow.Width, 0f), Highlight(JudgeColors[0], glowAlpha, 0.5f));
+        Overlay.Rect(bar.Line(0f, 2f, 2f), CenterLine);
 
         for (int i = _firstActiveIndex; i < HitHistory.Count; i++)
         {
             var tick = HitHistory[i];
-            float off = Math.Clamp(tick.OffsetMs, -maxMs, maxMs) * pxPerMs;
             // 방금 난 판정은 잠깐 밝고 길게 보인다. 위치(오차)는 그대로다.
-            float age = now - tick.TimeAdded, pop = HudMotion.Pop(age), extend = 1f + HudMotion.PopLength * pop;
-            var c = Highlight(tick.Color, Overlay.Clamp01(1f - age / Duration) * 0.9f, pop);
-            Overlay.Rect(vertical
-                ? new Box(cx - barW / 2f - extend, cy - off - 1f, barW + extend * 2f, 2f)
-                : new Box(cx + off - 1f, cy - barH / 2f - extend, 2f, barH + extend * 2f), c);
+            float age = now - tick.TimeAdded, pop = HudMotion.Pop(age);
+            Overlay.Rect(bar.Line(Math.Clamp(tick.OffsetMs, -maxMs, maxMs) * pxPerMs, 2f, 1f + HudMotion.PopLength * pop),
+                Highlight(tick.Color, Overlay.Clamp01(1f - age / Duration) * 0.9f, pop));
         }
 
-        DrawTrendMark(cx, cy, barW, barH, vertical, right, maxMs, pxPerMs);
-        DrawLastHitLabel(now, cx, cy, barW, barH, vertical, right);
+        DrawTrendMark(bar, maxMs, pxPerMs);
+        DrawLastHitLabel(now, bar);
     }
 
     private static void PruneExpiredTicks(float now)
@@ -151,23 +136,20 @@ public static class JudgmentBar
         }
     }
 
-    private static void DrawTrendMark(float cx, float cy, float barW, float barH, bool vertical, bool right, float maxMs, float pxPerMs)
+    private static void DrawTrendMark(in JudgmentBarFrame bar, float maxMs, float pxPerMs)
     {
         // 최근 판정 평균: 라벨 반대쪽 가장자리에서 부드럽게 따라간다
         float trendAlpha = _trend.Step(HudMotion.Now(), out float trendMs);
         if (trendAlpha <= 0f) return;
 
-        float along = Math.Clamp(trendMs, -maxMs, maxMs) * pxPerMs;
-        float markX = vertical ? (right ? cx + barW / 2f + OffsetTrend.MarkGap : cx - barW / 2f - OffsetTrend.MarkGap - OffsetTrend.MarkLength) : cx + along - OffsetTrend.MarkWidth / 2f;
-        float markY = vertical ? cy - along - OffsetTrend.MarkWidth / 2f : cy + barH / 2f + OffsetTrend.MarkGap;
-        float width = vertical ? OffsetTrend.MarkLength : OffsetTrend.MarkWidth, height = vertical ? OffsetTrend.MarkWidth : OffsetTrend.MarkLength;
+        var mark = bar.EdgeMark(Math.Clamp(trendMs, -maxMs, maxMs) * pxPerMs, OffsetTrend.MarkWidth, OffsetTrend.MarkLength, OffsetTrend.MarkGap);
         const float edge = OffsetTrend.MarkEdge;
         float markAlpha = trendAlpha * (0.72f + 0.28f * _trend.Tightness);
-        Overlay.Rect(new Box(markX - edge, markY - edge, width + 2f * edge, height + 2f * edge), Overlay.Rgba(0f, 0f, 0f, trendAlpha * 0.6f));
-        Overlay.Rect(new Box(markX, markY, width, height), Overlay.WithAlpha(CenterLine, markAlpha));
+        Overlay.Rect(new Box(mark.X - edge, mark.Y - edge, mark.W + 2f * edge, mark.H + 2f * edge), Overlay.Rgba(0f, 0f, 0f, trendAlpha * 0.6f));
+        Overlay.Rect(mark, Overlay.WithAlpha(CenterLine, markAlpha));
     }
 
-    private static void DrawLastHitLabel(float now, float cx, float cy, float barW, float barH, bool vertical, bool right)
+    private static void DrawLastHitLabel(float now, in JudgmentBarFrame bar)
     {
         float sinceLast = now - _lastHitTime;
         if (sinceLast < 0f || sinceLast >= Duration) return;
@@ -182,21 +164,14 @@ public static class JudgmentBar
             _lastHitText = $"{sign}{ms.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)} ms · {name}{side}";
         }
 
-        bool labelOnLeft = vertical && right;
-        var label = !vertical ? new Box(cx - 90f, cy - barH / 2f - 28f, 260f, 24f)
-                  : labelOnLeft ? new Box(cx - barW / 2f - 270f, cy - 12f, 260f, 24f)
-                  : new Box(cx + barW / 2f + 10f, cy - 12f, 260f, 24f);
-        Overlay.Label(label, _lastHitText, Highlight(_lastHitColor, Overlay.Clamp01(1f - sinceLast / Duration), HudMotion.Pop(sinceLast)), 16,
-            labelOnLeft ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft, outline: true);
+        Overlay.Label(bar.LabelBox, _lastHitText, Highlight(_lastHitColor, Overlay.Clamp01(1f - sinceLast / Duration), HudMotion.Pop(sinceLast)), 16,
+            bar.LabelOnLeft ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft, outline: true);
     }
 
     /// <summary>등급 색에 pop(1 → 0)만큼 흰빛을 섞는다.</summary>
     private static Color Highlight(Color c, float alpha, float pop)
         => pop <= 0f ? Overlay.WithAlpha(c, alpha)
             : Overlay.Rgba(HudMotion.Whiten(c.r, pop), HudMotion.Whiten(c.g, pop), HudMotion.Whiten(c.b, pop), alpha);
-
-    private static void DrawRangeBox(float cx, float cy, float barW, float barH, bool vertical, float size, Color color, int shape)
-        => DrawShape(shape, vertical ? new Box(cx - barW / 2f + 1f, cy - size / 2f, barW - 2f, size) : new Box(cx - size / 2f, cy - barH / 2f + 1f, size, barH - 2f), color);
 
     private static void DrawShape(int shape, Box b, Color color)
     {

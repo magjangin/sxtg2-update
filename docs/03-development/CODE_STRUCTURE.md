@@ -2,7 +2,7 @@
 
 # 코드 구조
 
-`mod/` 65개 파일, 17,773줄 (2027-01-02 v2.19.0 갱신). 순수 모듈 단위 테스트는 `tests/SixtarGateMod.Tests/`(31개 테스트 파일, 787건; 테스트 스텁 `TestStubs.cs` 포함 `.cs` 32개)에 있습니다. 모듈 관계는 [ARCHITECTURE.md](../00-overview/ARCHITECTURE.md), 훅 목록은 [HOOK_TABLE.md](../02-systems/HOOK_TABLE.md).
+`mod/` 67개 파일, 17,784줄 (2027-01-02 v2.19.0 갱신). 순수 모듈 단위 테스트는 `tests/SixtarGateMod.Tests/`(32개 테스트 파일, 795건; 테스트 스텁 `TestStubs.cs` 포함 `.cs` 33개)에 있습니다. 모듈 관계는 [ARCHITECTURE.md](../00-overview/ARCHITECTURE.md), 훅 목록은 [HOOK_TABLE.md](../02-systems/HOOK_TABLE.md).
 
 | 파일 | 줄 | 역할 |
 | --- | ---: | --- |
@@ -32,20 +32,20 @@
 | `Loaders/BmsParser.cs` | 335 | `ReadOnlySpan<char>` 스트리밍 파싱, `#BPM0xx` 3자리 헤더·0/극소·위치 0 BPM, 변속(03/08)·변박(02 상한 1000)·네이티브 `03`/`05` WAV 키 반영, 레인별 마지막 노트 시각 |
 | `Managers/ModConfigParser.cs` | 329 | `config.txt` 순수 파싱·색상 정규화·v7~v14 대소문자 무시 마이그레이션·숫자 파싱 경고·초기화 헬퍼 (게임 DLL 비의존 순수 모듈) |
 | `Features/CustomNoteSkin.cs` | 326 | PNG 노트 스킨(스테이징 로드 실패 시 기존 유지, 작업 스레드 해독, 정확 `.png` 필터, `HwaStamp.FoldFiles` 실시간 핫리로드) + 스폰 훅(`GetNoteObejct`) |
-| `Features/Overlay.cs` | 323 | uGUI 즉시모드 그리기, `Item.Go` 캐시·단조 증가 `SiblingOrder`, `Box`/`Rgba`/`White`, `InvalidateSpriteCache`, `ForceRecheck`, 폰트 재해석 풀 전파 |
 | `Features/OfflineBypass.Legacy.cs` | 321 | 오프라인 우회: 레거시 파이프라인 (`ManagerWebRequest`, `UpdateChecker`, `UserAccountModule`, `ItemHelper`) |
 | `Managers/OfflineSaveStore.cs` | 321 | Steam 미실행 시 Steam Cloud → `UserData\SixtarGateMod.OfflineSave\` 로컬 저장소(이름 펼침·`..` 거부·장치 이름·끝 점·180자 해시, 옛 `OfflineSave\` 읽기 보조, 원자적 쓰기·같은 내용이면 쓰기 생략), OS 언어 → Steam 언어 이름 (순수 모듈) |
+| `Features/Overlay.cs` | 316 | uGUI 즉시모드 그리기, `Item.Go` 캐시·단조 증가 `SiblingOrder`, `Box`/`Rgba`/`White`, `InvalidateSpriteCache`, `ForceRecheck`, 폰트 재해석 풀 전파 |
 | `Loaders/TrackInfoParser.cs` | 304 | info.txt / trackinfo.txt (한/영/중/일 키, `LevelKeys` 우선순위, 첫 값 채택), `NormalizeMetadataText` Fast-Path(`:`/`-` 예외) |
-| `Managers/PatchPreflight.cs` | 299 | 패치 적용 전 사전 JIT(`Check`·`ResolveSignatureTypes`·`InlineField` `.cctor`) 및 JIT 없는 IL 토큰 검사(`CheckTokens`, `tools/sigcheck` 공용)·외부 코루틴 `MoveNext()` 검사 |
+| `Managers/PatchPreflight.cs` | 291 | 패치 적용 전 사전 JIT(`Check`·`ResolveSignatureTypes`·`InlineField` `.cctor`) 및 JIT 없는 IL 토큰 검사(`CheckTokens`, `tools/sigcheck` 공용)·외부 코루틴 `MoveNext()` 검사 |
 | `Managers/CustomAudioManager.cs` | 279 | FMOD Core 스트림 재생/정지/탐색(`LocalStream.LengthMs` 캐시·`getMasterChannelGroup` 결과 확인·`ChangeVolume` 정확한 시그니처·`ApplyVolumes` null 가드·`ForgetAll`) |
 | `Features/HudMotion.cs` | 274 | 판정바·키뷰어의 짧은 반응 계산: 새 판정 강조(0.12초), 키를 뗀 뒤 남은 빛 단계(`KeyGlow`), 색 섞기. GRC2·sxtg2·PLATiNA·PIU 모드와 같은 파일 (순수 모듈) |
 | `Features/CustomMarathon.cs` | 267 | 마라톤 (`Queue.Count == 0` 완료 배너·`Loading` 유지·Pause→Exit·예외 가드, 중단 정리는 `Abort()` 하나) |
 | `Managers/X64Decoder.cs` | 266 | 최소 x64 명령 길이 해독기 + 레지스터 쓰기 마스크 (접두사·ModRM·즉값 읽는 순서, `/reg` 그룹, VEX `blsr`/`mulx`) |
 | `Features/RandomNoteSkin.cs` | 251 | 랜덤 노트 스킨 (지연 `_getNoteRef`·프리팹 값 1회 읽기·빈 캐시 고착 방지, 스폰 훅은 CustomNoteSkin과 공용) |
-| `Features/JudgmentBar.cs` | 250 | 판정바 (인덱스 전진·16개 일괄 정리, `maxMs <= 0` 방어, `-0.0f`·`0.0 ms (FAST)` 정리, `ShapeCache` `Reset` 일괄 정리) |
 | `Features/OfflineBypass.Steam.cs` | 246 | 오프라인 우회: Steam 미실행 시 `ClientDataProvider` 폴백·Steam Cloud 4종 로컬 리다이렉트·OS 언어·DLC/업적 가드 |
 | `Loaders/BmsParser.Reading.cs` | 244 | 채보 글 읽기: 헤더(#BPM·#WAV·#STOP·#TITLE)를 먼저 모두 읽고 그 자릿수로 마디 데이터(02·03·08·09·노트)를 자름. 줄마다 문자열을 만들지 않음(`NextLine`) |
 | `Managers/IcfScanner.cs` | 237 | 실행 중 ICF 검사: 훅 대상 주소 공유 수(미스캔 `-1`, `_base == IntPtr.Zero` 메모리 스캔 폴백), `[IcfShared]`, 원자적 캐시(불변 로케일) |
+| `Features/JudgmentBar.cs` | 225 | 판정바 (인덱스 전진·16개 일괄 정리, `maxMs <= 0` 방어, `-0.0f`·`0.0 ms (FAST)` 정리, `ShapeCache` `Reset` 일괄 정리) |
 | `Managers/BuildFingerprint.cs` | 213 | 지문(크기·PE 링크 시각·메타데이터 버전/헤더 해시) 비교·`HasRequiredBinaryKeys`·`SameBuild`, `VerifiedPlayTracker`(`PlayLoading` 예외 추적 포함) 순수 로직 |
 | `Managers/X64Decoder.Tables.cs` | 209 | 옵코드마다 뒤따르는 바이트와 덮는 레지스터를 적은 표 (한 바이트·`0F`·`0F 38`/`0F 3A`/`F3 0F 7E`), ICF 빈/상수 스텁 표 `IsTrivialStub` |
 | `Features/CustomBga.cs` | 207 | 인게임 BGA URL 오버라이드 (`BackgroundUIProcessor` 초기화·콜백·예외 가드·`bgaPlayer` 캐시·`VideoSource.Url` 확인 후 PlayBGA/PauseBGA/IsVideoPlayable 대체) |
@@ -69,10 +69,12 @@
 | `Managers/PatchOwners.cs` | 58 | 다른 모드가 같은 게임 메서드를 Harmony로 패치했는지 정리·경고 문구(부팅 끝 `OnLateInitializeMelon`, v2.11.53) (순수 모듈) |
 | `Features/ShapeMask.cs` | 56 | 판정바 모양 마스크(캡슐·마름모, 흰색 RGBA·0.5px 안티에일리어싱), 모양 여부 판정 (순수 모듈) |
 | `Managers/ScoreMath.cs` | 51 | `MaxScore` 범위 맞춤(`< 1` 기본값 정규화, `double` 오버로드) 및 int 포화 점수 환산 |
+| `Features/JudgmentBarFrame.cs` | 43 | 판정바의 자리와 방향(순수 계산): 세로·가로를 여기서만 가르고, 그리는 쪽은 기준선에서 몇 픽셀인지만 넘긴다 |
 | `Managers/BootEnvironment.cs` | 42 | 부팅 로그 실행 환경 한 줄(.NET 런타임·MelonLoader 버전·모드 DLL 파일 시각·크기), .NET 주 버전 6 아님 경고 (순수 모듈, v2.11.54) |
 | `Models/CustomAlbumInfo.cs` | 38 | 앨범 정보 |
+| `Features/Box.cs` | 8 | 화면 사각형 값 형식(왼쪽 위 기준 픽셀, Unity 형식 없이) |
 
-## 순수 모듈 테스트 (`tests/SixtarGateMod.Tests/`, 787건)
+## 순수 모듈 테스트 (`tests/SixtarGateMod.Tests/`, 795건)
 
 | 파일 | 건수 | 대상 |
 | --- | ---: | --- |
@@ -93,6 +95,7 @@
 | `AudioMathTests.cs` | 39 | `AudioMath` `Play` 시작 비율 → ms(0 이하·NaN·1 이상·길이 0·uint 끝 근처), `Resume(time)` 이동 ms(음수·길이 초과·길이 모름·비유한 거부) |
 | `KeyLabelTests.cs` | 30 | `KeyLabel` 이름 있는 키(긴/짧은 형식)·넘패드 구분(`Num Lock` 제외)·빈 값·첫 바인딩·서로게이트 쌍 보존 자르기 |
 | `HudMotionTests.cs` | 13 | `HudMotion` 강조 시작·끝과 이상한 시각, 색 범위, 누른 순간 최대·뗀 순간 바로 어두워짐, 색을 다시 칠하는 횟수 상한 |
+| `JudgmentBarFrameTests.cs` | 8 | `JudgmentBarFrame` 설정별 가운데 자리, 가로는 오른쪽·세로는 위쪽이 빠름, 라벨과 평균 표시는 서로 반대쪽 |
 | `SourceHygieneTests.cs` | 11 | 코드/훅 위생 규칙: 이유 없는 빈 `catch` 금지, IL2CPP 금지 패턴(+ 보간 문자열 렉서), `HarmonyDontPatchAll`, 훅 예외 격리(`MediaHooksAreGuarded`, `BoolPrefixesAreGuarded`), `HarmonyPatch` 속성 `try` 보호, `CultureInfo.Current*` 보조 제한 |
 | `SourceHygieneDocsTests.cs` | 14 | 문서/버전/패치 규칙: 버전 일치, `CODE_STRUCTURE.md` 줄 수·테스트 건수 일치(`tools/docs_sync.py`), 상대 마크다운 링크, AGENTS.md 빌드 ↔ `UpdateGuard`, CI 동시성, `DefaultTemplate`, `[CriticalPatch]`, `SteamClient.IsValid` `try` 보호 |
 | `TextDecoderTests.cs` | 57 | `TextDecoder` UTF-8/UTF-16/UTF-32 BOM·무BOM·GBK/Big5/CP949/Shift-JIS 판별·짧은 CP949 한글의 반각 가타카나 오독 방지·진짜 반각 가타카나 유지·`ReadAllBytesShared` 공유 읽기·ANSI 중복 생략·lossy 폴백·캐시 일관성 |
