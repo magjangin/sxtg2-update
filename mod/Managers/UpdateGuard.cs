@@ -63,7 +63,7 @@ public static class UpdateGuard
             string gaSize = _current.TryGetValue("gameAssemblySize", out var gs) ? gs : "?";
             string gaStamp = _current.TryGetValue("gameAssemblyStamp", out var gt) ? gt : "?";
             string metaHead = _current.TryGetValue("metadataHeader", out var mh) ? mh : "?";
-            return $"{build}|{gaSize}|{gaStamp}|{metaHead}";
+            return UpdateGuardText.FormatBinaryFingerprint(build, gaSize, gaStamp, metaHead);
         }
     }
 
@@ -229,7 +229,10 @@ public static class UpdateGuard
             bool allApplied = skippedIcf == 0 && skippedPreflight == 0 && failed == 0;
             bool reliableFp = HasReliableBinaryFingerprint;
             bool verified = IsVerified;
-            string verdict = BuildPatchVerdict(allApplied, skippedIcf, skippedPreflight, failed, criticalMissing, fallbackResolved, unverifiedLambdas, reliableFp);
+            string verdict = UpdateGuardText.BuildPatchVerdict(
+                allApplied, skippedIcf, skippedPreflight, failed, criticalMissing,
+                fallbackResolved, unverifiedLambdas, reliableFp,
+                ListVerified, _fingerprintChanged, _locallyVerified, _fingerprintChangeNote);
 
             if (criticalMissing > 0 || !allApplied || fallbackResolved > 0 || unverifiedLambdas > 0 || !verified)
                 Melon<Core>.Logger.Warning($"{LOG_PREFIX} 업데이트 점검 결과: {verdict}");
@@ -252,30 +255,6 @@ public static class UpdateGuard
         {
             Melon<Core>.Logger.Warning($"{LOG_PREFIX} 업데이트 점검 요약 실패: {ex.Message}");
         }
-    }
-
-    private static string BuildPatchVerdict(
-        bool allApplied, int skippedIcf, int skippedPreflight, int failed, int criticalMissing,
-        int fallbackResolved, int unverifiedLambdas, bool reliableFp)
-    {
-        if (criticalMissing > 0)
-            return $"문제 있음: 필수 패치 {criticalMissing}개가 빠졌습니다. 게임 업데이트로 모드가 깨졌을 가능성이 큽니다 (모드 수정 필요)";
-        if (!allApplied)
-            return $"일부 패치 빠짐 (ICF {skippedIcf}, 사전 검사(JIT·시그니처·준비) {skippedPreflight}, 실패 {failed}): 해당 기능만 동작하지 않습니다";
-        if (fallbackResolved > 0)
-            return $"패치는 전부 붙었지만 {fallbackResolved}개는 업데이트로 바뀐 대상을 대체 해석으로 찾았습니다([Harmony/Resolve] 경고): " +
-                   "커스텀 곡 1곡을 결과 화면까지 플레이해 확인하고 해당 [HarmonyPatch]를 새 시그니처로 고치세요";
-        if (unverifiedLambdas > 0)
-            return $"패치는 전부 붙었지만 람다 {unverifiedLambdas}개는 기계어로 확인하지 못했습니다([LambdaTranslator] 경고): " +
-                   "해당 화면/기능을 실기로 확인하고 필요하면 tools/version_diff/dis.py로 본문을 점검하세요";
-        if (!reliableFp)
-            return "패치는 전부 붙었지만 게임 바이너리 지문을 충분히 읽지 못했습니다: global-metadata.dat·GameAssembly.dll 접근 권한을 확인하세요";
-        if (ListVerified && !_fingerprintChanged)
-            return "정상 (검증된 빌드, 패치 전부 적용" + (_locallyVerified != null ? $", 이 PC 실기 확인: {_locallyVerified})" : ")");
-        if (_locallyVerified != null)
-            return $"정상 (이 PC에서 실기 플레이로 확인된 빌드: {_locallyVerified}, 패치 전부 적용)";
-        return "패치는 전부 붙었지만 이 빌드의 동작은 검증되지 않았습니다: 커스텀 곡 1곡을 결과 화면까지 플레이해 확인하세요" +
-               (_fingerprintChanged ? $" (달라진 것: {_fingerprintChangeNote})" : "");
     }
 
     private static void SaveState(string gameRoot, int applied, string? verifiedPlay)
@@ -305,7 +284,7 @@ public static class UpdateGuard
             gaInfo = ga.Exists
                 ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"GameAssembly {ga.Length:N0}바이트, PE {gaStamp}, {ga.LastWriteTime:yyyy-MM-dd HH:mm}")
                 : "GameAssembly 없음";
-            string? binaryMatch = ga.Exists ? FindMatchingBinaryBuild(ga.Length, gaStamp) : null;
+            string? binaryMatch = ga.Exists ? UpdateGuardText.FindMatchingBuild(VerifiedGameAssemblies, ga.Length, gaStamp) : null;
 
             // 매니페스트는 Steam이 게임 실행 때 고쳐 쓰므로 공유 읽기·재시도(SteamManifest.ReadText). 그래도 못 읽으면
             // 매니페스트 없는 설치와 같게 바이너리로 판별한다(전에는 예외로 빌드 ID 없이 끝나 검증된 빌드도 경고, v2.8.4).
@@ -360,17 +339,6 @@ public static class UpdateGuard
             return binaryMatch ?? buildId + "?"; // "?"를 붙여 검증 목록과 안 맞게 함
         }
         return buildId;
-    }
-
-    private static string? FindMatchingBinaryBuild(long size, string stamp)
-    {
-        if (stamp == "?") return null;
-        foreach (var kv in VerifiedGameAssemblies)
-        {
-            if (kv.Value.Size == size && string.Equals(kv.Value.Stamp, stamp, StringComparison.OrdinalIgnoreCase))
-                return kv.Key;
-        }
-        return null;
     }
 
     private static void LogBuildVerdict(string gaInfo)
@@ -456,7 +424,7 @@ public static class UpdateGuard
         if (System.Threading.Volatile.Read(ref _suppressed) > 0) return; // 상한 초과 이후에는 문자열 할당·잠금 없이 즉시 반환
         try
         {
-            string firstFrame = FirstLine(stackTrace);
+            string firstFrame = UpdateGuardText.FirstLine(stackTrace);
             string key = condition + "|" + firstFrame;
             bool hitLimit = false;
             lock (_logLock)
@@ -485,12 +453,5 @@ public static class UpdateGuard
         {
             // 로그 콜백 안에서는 절대 예외를 내보내지 않음
         }
-    }
-
-    private static string FirstLine(string s)
-    {
-        if (string.IsNullOrEmpty(s)) return "";
-        int i = s.IndexOf('\n');
-        return (i < 0 ? s : s.Substring(0, i)).Trim();
     }
 }

@@ -2,7 +2,7 @@
 
 # 코드 구조
 
-`mod/` 68개 파일, 17,876줄 (2027-01-02 v2.19.1 갱신). 순수 모듈 단위 테스트는 `tests/SixtarGateMod.Tests/`(32개 테스트 파일, 795건; 테스트 스텁 `TestStubs.cs` 포함 `.cs` 33개)에 있습니다. 모듈 관계는 [ARCHITECTURE.md](../00-overview/ARCHITECTURE.md), 훅 목록은 [HOOK_TABLE.md](../02-systems/HOOK_TABLE.md).
+`mod/` 69개 파일, 17,903줄 (2027-01-02 v2.19.1 갱신). 순수 모듈 단위 테스트는 `tests/SixtarGateMod.Tests/`(33개 테스트 파일, 806건; 테스트 스텁 `TestStubs.cs` 포함 `.cs` 34개)에 있습니다. 모듈 관계는 [ARCHITECTURE.md](../00-overview/ARCHITECTURE.md), 훅 목록은 [HOOK_TABLE.md](../02-systems/HOOK_TABLE.md).
 
 | 파일 | 줄 | 역할 |
 | --- | ---: | --- |
@@ -10,10 +10,10 @@
 | `Managers/PatchResilience.cs` | 518 | 업데이트 내성: 패치 적용 조율(`ApplyAllPatches`), `IsDefined`·사전 JIT/시그니처/ICF 검사, 대상 해석·수동 패치 |
 | `Loaders/GameBmsNormalizer.cs` | 515 | 게임 `BMSConverter`가 거부하거나 잘못 읽는 차트를 노트 시각 그대로 다시 씀(모르는 채널·마디 길이·중복 줄·변속 순서·`#BPM` 줄, v2.11.47; 빈칸·들여쓰기·먼 변속의 32비트 넘침, v2.11.51). 걸리는 것이 없으면 원본 그대로 |
 | `Loaders/SxtgBmsConverter.cs` | 512 | sxtg2 → 게임 BMS (`TryParseDataSpan` 빈 줄 제거, `#BPM0xx`·채널 `03` 3자리 정규화, 시간순 02/03·04/05 짝 검증 + XOR 토글, `MaxResolution = 3072`) |
-| `Managers/UpdateGuard.cs` | 496 | Steam 빌드 확인(크기+PE `TimeDateStamp`, 매니페스트를 못 읽으면 바이너리로 판별), `HasRequiredBinaryKeys` 신뢰 지문 비교, `Il2CppDataDirectory` 우선 탐색, 패치 점검 요약 한 줄, Unity 예외 포워딩 |
 | `Managers/LambdaTranslator.CacheAndReflection.cs` | 482 | 람다 번역가: 코루틴 상태머신 번역·캐시 바인딩/RVA 대조·리플렉션 인덱싱·JSON 사전 입출력 |
 | `Managers/MediaOverrideManager.cs` | 478 | 자켓 비동기/캐시(`TryGetCachedSprite`, I/O 실패 시 동기 재읽기 생략, `LoadRawTextureData` `w*h*4`, 임시 `Texture2D` `finally` 파괴), BGA URL |
 | `Managers/ModConfig.cs` | 468 | 설정 파일 I/O(`FileShare.ReadWrite`, `AtomicFile`, `TextDecoder.InfoFallback`, `(LastWriteTimeUtc, Length)` 비교, `MaxScore` `double`). 순수 파싱/마이그레이션은 `ModConfigParser`에 위임 |
+| `Managers/UpdateGuard.cs` | 457 | Steam 빌드 확인(크기+PE `TimeDateStamp`, 매니페스트를 못 읽으면 바이너리로 판별), `HasRequiredBinaryKeys` 신뢰 지문 비교, `Il2CppDataDirectory` 우선 탐색, 패치 점검 요약 한 줄, Unity 예외 포워딩 |
 | `Managers/PatchResilience.Accessors.cs` | 443 | 업데이트 내성: 네이티브 포인터/빈 스텁 가드, 오타 허용 메서드·클로저·코루틴 해석, 캐시된 Expression 접근자·복제기 |
 | `Features/OfflineBypass.cs` | 436 | 완전 오프라인·서버 종료 우회 (공통 헬퍼·리뉴얼 BACKND 웹/요청/유저데이터 서비스) |
 | `Loaders/TextDecoder.cs` | 416 | 텍스트 인코딩 판별: BOM(UTF-32 캐시 LE/BE·UTF-8·UTF-16) → 엄격 UTF-8 → 코드 페이지 동시성 캐시(`FileShare.ReadWrite \| Delete`) |
@@ -67,6 +67,7 @@
 | `Managers/IcfCacheFile.cs` | 89 | `IcfScanner` 결과 캐시 형식(`fingerprint=…`, `0xRVA=개수|이름`): 지문 비교, CRLF·BOM, 깨진 줄·개수 0/-2 이하 버림, 새 훅 대상이면 다시 훑기(`Covers`) (순수 모듈) |
 | `Features/NoteCoverMath.cs` | 80 | 노트 레인 가림(Hidden/FadeIn/FadeOut) 알파 계산 및 0 이하/비유한 길이 `NaN` 방어 (순수 모듈) |
 | `Features/CustomMusicSelect.cs` | 77 | 목록 복귀 위치 (`CUSTOM_` 접두사 검증 및 이탈 시 stale ID 정리) |
+| `Managers/UpdateGuardText.cs` | 66 | `UpdateGuard`의 순수 판정·문구·바이너리 빌드 조회·스택 첫 줄 추출 헬퍼 (순수 모듈) |
 | `Managers/PatchOwners.cs` | 58 | 다른 모드가 같은 게임 메서드를 Harmony로 패치했는지 정리·경고 문구(부팅 끝 `OnLateInitializeMelon`, v2.11.53) (순수 모듈) |
 | `Features/ShapeMask.cs` | 56 | 판정바 모양 마스크(캡슐·마름모, 흰색 RGBA·0.5px 안티에일리어싱), 모양 여부 판정 (순수 모듈) |
 | `Managers/ScoreMath.cs` | 51 | `MaxScore` 범위 맞춤(`< 1` 기본값 정규화, `double` 오버로드) 및 int 포화 점수 환산 |
@@ -75,7 +76,7 @@
 | `Models/CustomAlbumInfo.cs` | 38 | 앨범 정보 |
 | `Features/Box.cs` | 8 | 화면 사각형 값 형식(왼쪽 위 기준 픽셀, Unity 형식 없이) |
 
-## 순수 모듈 테스트 (`tests/SixtarGateMod.Tests/`, 795건)
+## 순수 모듈 테스트 (`tests/SixtarGateMod.Tests/`, 806건)
 
 | 파일 | 건수 | 대상 |
 | --- | ---: | --- |
@@ -105,6 +106,7 @@
 | `HwaStampTests.cs` | 8 | 스캔·변경 확인 지문 일치, 제자리/같은 크기 수정·새 폴더/빈 루트 감지, 하위 폴더 정렬 |
 | `PatchOwnersTests.cs` | 2 | 다른 소유자만 골라 이름 순·중복 제거, null·빈 소유자 무시, 경고 문구 메서드 개수 상한 |
 | `BootEnvironmentTests.cs` | 7 | 실행 환경 줄 불변 문화권 형식·모르는 값 "?", 런타임 주 버전 경고 조건 |
+| `UpdateGuardTextTests.cs` | 11 | `UpdateGuardText` 지문 조립·빌드 조회(대소문자 무시·`?` 거부)·패치 판정 우선순위·첫 줄 추출 |
 | `ParserFuzzTests.cs` | 3 | 고정 시드 변형 입력으로 파일 파서 12종(BMS·sxtg 변환·게임 정규화·info.txt·config·지문·ICF 캐시·.acf·텍스트 디코더)과 PNG 디코더가 예외를 내지 않는지 |
 | `HwaScanTests.cs` | 23 | 빈/누락 폴더, 메타데이터·미디어 우선순위(`demo.*` 제외), 곡 ID 충돌 번호, 지문 재사용·변경 재파싱, 12폴더 병렬 결정론 |
 | `OfflineSaveStoreTests.cs` | 58 | `OfflineSaveStore` 이름 펼침·`..`/`.` 거부·금지 문자·장치 이름·끝 점·긴 이름 해시·루트 밖 차단·쓰기/읽기/삭제 왕복·옛 폴더 보조 읽기·같은 내용 쓰기 생략·버퍼 경계 비교·언어 이름 |
