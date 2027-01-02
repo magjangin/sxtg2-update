@@ -291,6 +291,22 @@ public class ModConfigParserTests
     }
 
     [Fact]
+    public void ResetChallengeLines_TreatsFullWidthDisabledValuesAsAlreadyOff()
+    {
+        var unchanged = ModConfigParser.ResetChallengeLines(
+            new[] { "Hidden=０", "FadeIn=ｏｆｆ", "FadeOut=０,０", "Sudden=ｆａｌｓｅ" },
+            new[] { "Sudden", "Hidden", "FadeIn", "FadeOut" }, out bool changedOff);
+        Assert.False(changedOff);
+        Assert.Equal("Hidden=０", unchanged[0]);
+
+        var reset = ModConfigParser.ResetChallengeLines(
+            new[] { "Hidden=３０ # 전각" },
+            new[] { "Hidden" }, out bool changedOn);
+        Assert.True(changedOn);
+        Assert.Equal("Hidden=0 # 전각", reset[0]);
+    }
+
+    [Fact]
     public void NullInputs_ReturnDefaultsWithoutThrowing()
     {
         Assert.Empty(ModConfigParser.ParseLines(null!));
