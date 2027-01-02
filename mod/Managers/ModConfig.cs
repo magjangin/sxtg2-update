@@ -173,6 +173,23 @@ public static class ModConfig
 
     private static void Apply(Dictionary<string, string> m)
     {
+        ApplyPlay(m);
+        ApplyJudgmentBar(m);
+        ApplyKeyViewer(m);
+        ApplyNoteEffects(m);
+        ApplyLaneCover(m);
+
+        CustomMarathon = Bool(m, "CustomMarathon", false);
+        CustomMarathonAutoNext = Math.Max(0f, Float(m, "CustomMarathonAutoNext", 0f));
+
+        SkipAttendancePopup = Bool(m, "SkipAttendancePopup", true);
+        DebugLog = Bool(m, "DebugLog", false);
+
+        if (SmokeTest) ApplySmokeTestOverride();
+    }
+
+    private static void ApplyPlay(Dictionary<string, string> m)
+    {
         AutoPlay = Bool(m, "AutoPlay", false);
         AllPerfect = Bool(m, "AllPerfect", false);
         BlockSave = Bool(m, "BlockSave", true);
@@ -181,7 +198,10 @@ public static class ModConfig
         if (maxClamped)
             Melon<Core>.Logger.Warning($"{LOG_PREFIX} MaxScore={rawMax}는 쓸 수 없어 {MaxScore:0}로 맞춤 (1 이상 {ScoreMath.MaxScoreLimit:0} 이하)");
         ScoreInvertCountdown = Bool(m, "ScoreInvertCountdown", true);
+    }
 
+    private static void ApplyJudgmentBar(Dictionary<string, string> m)
+    {
         EnableJudgmentBar = Bool(m, "EnableJudgmentBar", true);
         JudgmentBarVertical = Bool(m, "JudgmentBarVertical", true);
         JudgmentBarShape = Math.Clamp(Int(m, "JudgmentBarShape", 0), 0, 2);
@@ -195,11 +215,18 @@ public static class ModConfig
             Melon<Core>.Logger.Warning($"{LOG_PREFIX} JudgmentBarSide: \"{JudgmentBarSide}\"는 Left/Right/Center가 아니라 Center로 표시");
             JudgmentBarSide = "Center";
         }
+    }
 
+    private static void ApplyKeyViewer(Dictionary<string, string> m)
+    {
         EnableKeyViewer = Bool(m, "EnableKeyViewer", true);
         KeyViewerPressedColor = ColorValue(m, "KeyViewerPressedColor", DefaultKeyViewerPressedColor);
         KeyViewerNormalColor = ColorValue(m, "KeyViewerNormalColor", DefaultKeyViewerNormalColor);
         KeyViewerGatePressedColor = ColorValue(m, "KeyViewerGatePressedColor", DefaultKeyViewerGatePressedColor);
+    }
+
+    private static void ApplyNoteEffects(Dictionary<string, string> m)
+    {
         CustomNotes = Bool(m, "CustomNotes", true);
         RandomNoteSkin = Bool(m, "RandomNoteSkin", false);
 
@@ -208,7 +235,10 @@ public static class ModConfig
         NoteSpeedChaosMax = Math.Clamp(Float(m, "NoteSpeedChaosMax", 1.8f), 0.1f, 10f);
         if (NoteSpeedChaosMax < NoteSpeedChaosMin) (NoteSpeedChaosMin, NoteSpeedChaosMax) = (NoteSpeedChaosMax, NoteSpeedChaosMin);
         NoteSpeedChaosPerLane = Bool(m, "NoteSpeedChaosPerLane", true);
+    }
 
+    private static void ApplyLaneCover(Dictionary<string, string> m)
+    {
         Hidden = Math.Clamp(Float(m, "Hidden", 0f), 0f, 90f);
         LaneCoverSoftness = Math.Max(0f, Float(m, "LaneCoverSoftness", 24f));
         FadeIn = Bool(m, "FadeIn", false);
@@ -217,15 +247,11 @@ public static class ModConfig
         FadeOut = Bool(m, "FadeOut", false);
         FadeOutStart = Math.Clamp(Float(m, "FadeOutStart", 20f), 0f, 100f);
         FadeOutLength = Math.Clamp(Float(m, "FadeOutLength", 20f), 0.1f, 100f);
+    }
 
-        CustomMarathon = Bool(m, "CustomMarathon", false);
-        CustomMarathonAutoNext = Math.Max(0f, Float(m, "CustomMarathonAutoNext", 0f));
-
-        SkipAttendancePopup = Bool(m, "SkipAttendancePopup", true);
-        DebugLog = Bool(m, "DebugLog", false);
-
-        if (!SmokeTest) return;
-        // 점검은 늘 같은 조건으로 돈다: 자동 연주, 기록 저장 차단, 도전·마라톤 없음. 파일의 값은 그대로 둔다.
+    // 점검은 늘 같은 조건으로 돈다: 자동 연주, 기록 저장 차단, 도전·마라톤 없음. 파일의 값은 그대로 둔다.
+    private static void ApplySmokeTestOverride()
+    {
         AutoPlay = true;
         AllPerfect = false;
         BlockSave = true;
