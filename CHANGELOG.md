@@ -2,6 +2,29 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/SixtarGateMod.csproj`의 `<Version>`입니다. 상세 기록은 `docs/CURRENT_STATUS.md`와 `docs/03-development/REVIEW_*.md`.
 
+## [2.19.2] - 2027-01-02
+
+10회차 풀코스 리팩토링·안전성 보강 결과입니다. 플레이 동작과 패치 대상·시그니처는 그대로입니다.
+
+### 리팩토링
+- `PngDecoder` 행 처리·픽셀 확장을 `Loaders/PngDecoder.Rows.cs`로 분리하고 8/16/1·2·4비트 확장과 `WritePalettePixel`을 정돈했습니다.
+- `ModConfig.Apply`를 `ApplyPlay`·`ApplyJudgmentBar`·`ApplyKeyViewer`·`ApplyNoteEffects`·`ApplyLaneCover`·`ApplySmokeTestOverride`로 분리했습니다.
+- `CustomTrackManager`에서 차트 정규화(`BuildNormalizedChartText`), 틀 추출(`HoistTemplate`), 난이도 배열 생성(`BuildLevelArrays`)을 헬퍼로 분리했습니다.
+- `MediaOverrideManager`의 7-튜플 디코딩 결과를 `DecodeOutcome` 구조체로 바꾸고 `UploadRawSprite`·`ReleaseOldJacketFlags`·`DestroyQuietly`를 분리해 `CustomNoteSkin`·`JudgmentBar`와 정리 로직을 공유했습니다.
+- `CustomNoteSkin`(`DecodeSingleFile`·`TryCreateSpriteFromDecoded`)과 `CustomJackets`(`IsCurrentRowTrack`)의 중복을 정리했습니다.
+- `UpdateGuard`의 순수 판정·문구·빌드 조회·첫 줄 추출을 `Managers/UpdateGuardText.cs`로, `CustomMarathon`의 씬 흐름·셔플·카운트다운·배너 포맷을 `Features/MarathonLogic.cs`로 분리했습니다.
+- `tools/sigcheck/Program.cs`의 토큰 검사·예외 언래핑 중복을 헬퍼로 통합하고, `LambdaTranslator.CacheAndReflection.cs`·`IcfCacheFile.cs` 캐시 저장 `StringBuilder` 초기 크기를 예약했습니다.
+- `SourceHygieneTests`의 정적 정규식에 5초 타임아웃을 명시했습니다.
+
+### 수정 · 보강
+- `OfflineSaveStore.SanitizeName`의 긴 이름 절단 경계에서 UTF-16 서로게이트 쌍이 갈라지지 않도록 가드했습니다.
+- `SmokeTest`의 `playtest-notes.txt` 저장을 `AtomicFile.WriteAllLines`로 바꾸고 `Begin` 상태 초기화 및 `OnSceneLoaded(string?)` null 가드를 추가했습니다.
+- `CustomTrackManager.LoadChartText`의 차트 캐시 경로 비교를 대소문자 무시(`OrdinalIgnoreCase`)로 통일했습니다.
+
+### 테스트 · 확인
+- `UpdateGuardTextTests`(11건)·`MarathonLogicTests`(15건)·`OfflineSaveStoreTests` 서로게이트 경계(1건) 추가 (총 34개 테스트 파일 **822건** 통과).
+- 오프라인 빌드·단위 테스트 검증(이번 회차 실기 게임 실행 점검은 미실시): Release 빌드 경고 0·오류 0, `sigcheck`(통과 133·오류 0·경고 0·런타임대조필요 6), `bodycheck`, `dumpdiff --self-test`, `lambdascan` 빌드, Python/PowerShell 구문 검사, `docs_sync.py --check --trx` 통과.
+
 ## [2.19.1] - 2027-01-02
 
 ### 수정
