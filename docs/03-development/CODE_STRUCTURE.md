@@ -2,12 +2,12 @@
 
 # 코드 구조
 
-`mod/` 71개 파일, 18,000줄 (2027-01-02 v2.19.2 갱신). 순수 모듈 단위 테스트는 `tests/SixtarGateMod.Tests/`(35개 테스트 파일, 838건; 테스트 스텁 `TestStubs.cs` 포함 `.cs` 36개)에 있습니다. 모듈 관계는 [ARCHITECTURE.md](../00-overview/ARCHITECTURE.md), 훅 목록은 [HOOK_TABLE.md](../02-systems/HOOK_TABLE.md).
+`mod/` 71개 파일, 18,017줄 (2027-01-02 v2.19.2 갱신). 순수 모듈 단위 테스트는 `tests/SixtarGateMod.Tests/`(35개 테스트 파일, 838건; 테스트 스텁 `TestStubs.cs` 포함 `.cs` 36개)에 있습니다. 모듈 관계는 [ARCHITECTURE.md](../00-overview/ARCHITECTURE.md), 훅 목록은 [HOOK_TABLE.md](../02-systems/HOOK_TABLE.md).
 
 | 파일 | 줄 | 역할 |
 | --- | ---: | --- |
+| `Managers/PatchResilience.cs` | 535 | 업데이트 내성: 패치 적용 조율(`ApplyAllPatches`), `IsDefined`·사전 JIT/시그니처/ICF 검사, 대상 해석·수동 패치 |
 | `Core.cs` | 522 | 진입점. `DebugLog`(`[InterpolatedStringHandler]`), 부팅·씬 로드·`OnLateUpdate` 모듈별 격리, CUSTOM 카테고리/곡 목록 패치 |
-| `Managers/PatchResilience.cs` | 518 | 업데이트 내성: 패치 적용 조율(`ApplyAllPatches`), `IsDefined`·사전 JIT/시그니처/ICF 검사, 대상 해석·수동 패치 |
 | `Loaders/GameBmsNormalizer.cs` | 515 | 게임 `BMSConverter`가 거부하거나 잘못 읽는 차트를 노트 시각 그대로 다시 씀(모르는 채널·마디 길이·중복 줄·변속 순서·`#BPM` 줄, v2.11.47; 빈칸·들여쓰기·먼 변속의 32비트 넘침, v2.11.51). 걸리는 것이 없으면 원본 그대로 |
 | `Loaders/SxtgBmsConverter.cs` | 512 | sxtg2 → 게임 BMS (`TryParseDataSpan` 빈 줄 제거, `#BPM0xx`·채널 `03` 3자리 정규화, 시간순 02/03·04/05 짝 검증 + XOR 토글, `MaxResolution = 3072`) |
 | `Managers/LambdaTranslator.CacheAndReflection.cs` | 482 | 람다 번역가: 코루틴 상태머신 번역·캐시 바인딩/RVA 대조·리플렉션 인덱싱·JSON 사전 입출력 |
