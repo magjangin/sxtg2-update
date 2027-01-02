@@ -116,7 +116,7 @@ public partial class SourceHygieneTests
         string root = RepoRoot();
         string[] skipDirs = { ".git", "il2cpp_dump", "cpp2il_out", "src_dummy", "slices", "logs", "input", "dist", "bin", "obj", ".reatool", ".github", ".claude" };
         string[] entryPoints = { "AGENTS.md", "CLAUDE.md", "README.md", "CHANGELOG.md" };
-        var linkRx = new Regex(@"\]\(([^)\s#]+)(?:#[^)]*)?\)", RegexOptions.Compiled);
+        var linkRx = new Regex(@"\]\(([^)\s#]+)(?:#[^)]*)?\)", RegexOptions.Compiled, HygieneRegexTimeout);
         var docs = Directory.EnumerateFiles(root, "*.md", SearchOption.AllDirectories)
             .Where(p => !Path.GetRelativePath(root, p).Replace('\\', '/').Split('/').Any(s => skipDirs.Contains(s, StringComparer.OrdinalIgnoreCase)))
             .Select(Path.GetFullPath)
@@ -143,8 +143,8 @@ public partial class SourceHygieneTests
     {
         string root = RepoRoot();
         string[] skipDirs = { ".git", "il2cpp_dump", "cpp2il_out", "src_dummy", "slices", "logs", "input", "dist", "bin", "obj", ".reatool" };
-        var linkRx = new Regex(@"(?<!\\)\[[^\]]*\]\(([^)\r\n]+)\)", RegexOptions.Compiled);
-        var inlineCodeRx = new Regex(@"`[^`\r\n]*`", RegexOptions.Compiled);
+        var linkRx = new Regex(@"(?<!\\)\[[^\]]*\]\(([^)\r\n]+)\)", RegexOptions.Compiled, HygieneRegexTimeout);
+        var inlineCodeRx = new Regex(@"`[^`\r\n]*`", RegexOptions.Compiled, HygieneRegexTimeout);
         var broken = new List<string>();
 
         foreach (string mdPath in Directory.EnumerateFiles(root, "*.md", SearchOption.AllDirectories))
@@ -292,7 +292,7 @@ public partial class SourceHygieneTests
         string root = RepoRoot();
         string testDir = Path.Combine(root, "tests", "SixtarGateMod.Tests");
         var csFiles = Directory.GetFiles(testDir, "*.cs", SearchOption.TopDirectoryOnly);
-        var caseLine = new Regex(@"(?m)^[ \t]*\[(?:Fact|InlineData)\b");
+        var caseLine = new Regex(@"(?m)^[ \t]*\[(?:Fact|InlineData)\b", RegexOptions.None, HygieneRegexTimeout);
         var counts = csFiles.Where(f => f.EndsWith("Tests.cs", StringComparison.Ordinal))
             .ToDictionary(f => Path.GetFileName(f), f => caseLine.Matches(File.ReadAllText(f)).Count, StringComparer.Ordinal);
         Assert.DoesNotContain(csFiles, f => Regex.IsMatch(File.ReadAllText(f), @"\[(?:MemberData|ClassData)\b")); // 정적 집계 전제
@@ -347,7 +347,7 @@ public partial class SourceHygieneTests
     public void CriticalPatchesHaveNonEmptyImpactAndHarmonyPatch()
     {
         var offenders = new List<string>();
-        var rx = new Regex(@"\[CriticalPatch\((?<arg>[^)]*)\)\]\s*(?:\[[^\]]+\]\s*)*public static class\s+(?<cls>\w+)", RegexOptions.Compiled);
+        var rx = new Regex(@"\[CriticalPatch\((?<arg>[^)]*)\)\]\s*(?:\[[^\]]+\]\s*)*public static class\s+(?<cls>\w+)", RegexOptions.Compiled, HygieneRegexTimeout);
         foreach (string path in ModSources())
         {
             string text = File.ReadAllText(path);
