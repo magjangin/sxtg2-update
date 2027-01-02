@@ -2,7 +2,7 @@
 
 # 코드 구조
 
-`mod/` 63개 파일, 17,541줄 (2027-01-01 v2.18.16 갱신). 순수 모듈 단위 테스트는 `tests/SixtarGateMod.Tests/`(31개 테스트 파일, 784건; 테스트 스텁 `TestStubs.cs` 포함 `.cs` 32개)에 있습니다. 모듈 관계는 [ARCHITECTURE.md](../00-overview/ARCHITECTURE.md), 훅 목록은 [HOOK_TABLE.md](../02-systems/HOOK_TABLE.md).
+`mod/` 64개 파일, 17,601줄 (2027-01-02 v2.18.16 갱신). 순수 모듈 단위 테스트는 `tests/SixtarGateMod.Tests/`(31개 테스트 파일, 784건; 테스트 스텁 `TestStubs.cs` 포함 `.cs` 32개)에 있습니다. 모듈 관계는 [ARCHITECTURE.md](../00-overview/ARCHITECTURE.md), 훅 목록은 [HOOK_TABLE.md](../02-systems/HOOK_TABLE.md).
 
 | 파일 | 줄 | 역할 |
 | --- | ---: | --- |
@@ -17,7 +17,6 @@
 | `Features/OfflineBypass.cs` | 436 | 완전 오프라인·서버 종료 우회 (공통 헬퍼·리뉴얼 BACKND 웹/요청/유저데이터 서비스) |
 | `Managers/ModConfig.cs` | 428 | 설정 파일 I/O(`FileShare.ReadWrite`, `AtomicFile`, `TextDecoder.InfoFallback`, `(LastWriteTimeUtc, Length)` 비교, `MaxScore` `double`). 순수 파싱/마이그레이션은 `ModConfigParser`에 위임 |
 | `Loaders/TextDecoder.cs` | 416 | 텍스트 인코딩 판별: BOM(UTF-32 캐시 LE/BE·UTF-8·UTF-16) → 엄격 UTF-8 → 코드 페이지 동시성 캐시(`FileShare.ReadWrite \| Delete`) |
-| `Managers/X64Decoder.cs` | 415 | 최소 x64 명령 길이 해독기 + 레지스터 쓰기 마스크 (`0F 38`/`0F 3A`/`F3 0F 7E`/고바이트 `AH..BH`·`blsr`/`mulx`·`REX.W`+`0x66`·`cmov`/`movzx`/`cmpxchg`) |
 | `Features/Core.PlayPatches.cs` | 409 | `Core` 분할: 플레이 진입(`GotoPlayScene`·번들 콜백·복귀), BMS 차트 주입(`MikazukiConverter`), 곡 종료 연장(`FinishProcessor`), 커스텀 오디오 라우팅 |
 | `Features/PlayAssist.cs` | 409 | 판정 세션(확정 경계 포인터 리셋, `EndPlay` 모듈별 `Cleanup` 격리, 곡마다 판정 범위 기본값 복원), AutoPlay, AllPerfect, 점수(`UpdateScore`·카운트다운·`Finalizer`), 커스텀/보조 시 항상 기록 차단 (`RecordAdventurePlayData` `[CriticalPatch]` 포함) |
 | `Loaders/BmsControlFlow.cs` | 409 | `#RANDOM`/`#IF`·`#SWITCH` 갈래를 풀어 한 갈래만 남김(여덟 모드 공용 파일) |
@@ -41,12 +40,14 @@
 | `Managers/CustomAudioManager.cs` | 279 | FMOD Core 스트림 재생/정지/탐색(`LocalStream.LengthMs` 캐시·`getMasterChannelGroup` 결과 확인·`ChangeVolume` 정확한 시그니처·`ApplyVolumes` null 가드·`ForgetAll`) |
 | `Features/HudMotion.cs` | 274 | 판정바·키뷰어의 짧은 반응 계산: 새 판정 강조(0.12초), 키를 뗀 뒤 남은 빛 단계(`KeyGlow`), 색 섞기. GRC2·sxtg2·PLATiNA·PIU 모드와 같은 파일 (순수 모듈) |
 | `Features/CustomMarathon.cs` | 269 | 마라톤 (`Queue.Count == 0` 완료 배너·`Loading` 유지·Pause→Exit·예외 가드, 중단 정리는 `Abort()` 하나) |
+| `Managers/X64Decoder.cs` | 266 | 최소 x64 명령 길이 해독기 + 레지스터 쓰기 마스크 (접두사·ModRM·즉값 읽는 순서, `/reg` 그룹, VEX `blsr`/`mulx`) |
 | `Features/RandomNoteSkin.cs` | 251 | 랜덤 노트 스킨 (지연 `_getNoteRef`·프리팹 값 1회 읽기·빈 캐시 고착 방지, 스폰 훅은 CustomNoteSkin과 공용) |
 | `Features/JudgmentBar.cs` | 250 | 판정바 (인덱스 전진·16개 일괄 정리, `maxMs <= 0` 방어, `-0.0f`·`0.0 ms (FAST)` 정리, `ShapeCache` `Reset` 일괄 정리) |
 | `Features/OfflineBypass.Steam.cs` | 246 | 오프라인 우회: Steam 미실행 시 `ClientDataProvider` 폴백·Steam Cloud 4종 로컬 리다이렉트·OS 언어·DLC/업적 가드 |
 | `Loaders/BmsParser.Reading.cs` | 244 | 채보 글 읽기: 헤더(#BPM·#WAV·#STOP·#TITLE)를 먼저 모두 읽고 그 자릿수로 마디 데이터(02·03·08·09·노트)를 자름. 줄마다 문자열을 만들지 않음(`NextLine`) |
 | `Managers/IcfScanner.cs` | 237 | 실행 중 ICF 검사: 훅 대상 주소 공유 수(미스캔 `-1`, `_base == IntPtr.Zero` 메모리 스캔 폴백), `[IcfShared]`, 원자적 캐시(불변 로케일) |
 | `Managers/BuildFingerprint.cs` | 213 | 지문(크기·PE 링크 시각·메타데이터 버전/헤더 해시) 비교·`HasRequiredBinaryKeys`·`SameBuild`, `VerifiedPlayTracker`(`PlayLoading` 예외 추적 포함) 순수 로직 |
+| `Managers/X64Decoder.Tables.cs` | 209 | 옵코드마다 뒤따르는 바이트와 덮는 레지스터를 적은 표 (한 바이트·`0F`·`0F 38`/`0F 3A`/`F3 0F 7E`), ICF 빈/상수 스텁 표 `IsTrivialStub` |
 | `Features/CustomBga.cs` | 207 | 인게임 BGA URL 오버라이드 (`BackgroundUIProcessor` 초기화·콜백·예외 가드·`bgaPlayer` 캐시·`VideoSource.Url` 확인 후 PlayBGA/PauseBGA/IsVideoPlayable 대체) |
 | `Managers/NativeLambdaScan.cs` | 183 | 람다 x64 본문에서 클로저 → 소유자 → 대상 필드 로드를 명령 단위로 레지스터 추적(`DefaultScanBytes=256`, 전방 분기 `i > maxBranchTarget`, 단일 `0xCC` 정지) |
 | `Managers/AtomicFile.cs` | 168 | 임시 파일(`ProcessId`+`Guid`) → `File.Move` 원자적 UTF-8/바이트 쓰기 유틸, 공유 위반 시 교체 재시도(최대 4회·150ms), `durable`이면 디스크 플러시 (`UpdateGuard`·`LambdaTranslator`·`IcfScanner`·`ModConfig`·`OfflineSaveStore` 공용) |
