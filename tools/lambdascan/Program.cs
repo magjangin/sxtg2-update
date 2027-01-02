@@ -9,23 +9,10 @@ using System.IO;
 using System.Linq;
 using SixtarGateMod.Managers;
 
-if (args.Length == 0)
+if (!TryParseArgs(args, out string? dllArg, out string? lengthsPath, out string? argError))
 {
-    Console.Error.WriteLine("사용: dotnet run --project tools/lambdascan -- \"<게임>\\GameAssembly.dll\" [--lengths caplens.txt]");
+    Console.Error.WriteLine(argError);
     return 2;
-}
-string? dllArg = null, lengthsPath = null;
-for (int i = 0; i < args.Length; i++)
-{
-    if (args[i] == "--lengths")
-    {
-        if (i + 1 >= args.Length) { Console.Error.WriteLine("--lengths 뒤에 파일 경로가 필요합니다."); return 2; }
-        lengthsPath = args[++i];
-    }
-    else if (args[i].StartsWith('-')) { Console.Error.WriteLine($"알 수 없는 옵션: {args[i]}"); return 2; }
-    else if (dllArg == null) dllArg = args[i];
-    else if (lengthsPath == null) lengthsPath = args[i];
-    else { Console.Error.WriteLine($"예상치 못한 인자: {args[i]}"); return 2; }
 }
 if (dllArg == null || !File.Exists(dllArg))
 {
@@ -33,38 +20,12 @@ if (dllArg == null || !File.Exists(dllArg))
     return 2;
 }
 var dll = File.ReadAllBytes(dllArg);
-if (dll.Length < 0x40 || dll[0] != (byte)'M' || dll[1] != (byte)'Z')
+if (!TryParsePeLayout(dll, out int secTab, out int nsec, out string? peError))
 {
-    Console.Error.WriteLine("유효한 PE(MZ) 파일이 아닙니다.");
+    Console.Error.WriteLine(peError);
     return 2;
 }
-int pe = BitConverter.ToInt32(dll, 0x3C);
-if (pe < 0 || pe > dll.Length - 24 || dll[pe] != (byte)'P' || dll[pe + 1] != (byte)'E')
-{
-    Console.Error.WriteLine("유효한 PE 헤더가 아닙니다.");
-    return 2;
-}
-int nsec = BitConverter.ToUInt16(dll, pe + 6);
-int optSize = BitConverter.ToUInt16(dll, pe + 20);
-int secTab = pe + 24 + optSize;
-if (secTab < 0 || (long)secTab + (long)nsec * 40 > dll.Length)
-{
-    Console.Error.WriteLine("PE 섹션 테이블이 파일 범위를 벗어납니다.");
-    return 2;
-}
-ReadOnlySpan<byte> At(int rva) {
-    for (int s = 0; s < nsec; s++) {
-        int o = secTab + s * 40;
-        int va = BitConverter.ToInt32(dll, o + 12), vs = BitConverter.ToInt32(dll, o + 8);
-        int rawSize = BitConverter.ToInt32(dll, o + 16), raw = BitConverter.ToInt32(dll, o + 20);
-        int off = rva - va;
-        if (off >= 0 && rva < va + vs && off < rawSize && raw + off < dll.Length) {
-            int len = Math.Min(NativeLambdaScan.DefaultScanBytes, Math.Min(raw + rawSize, dll.Length) - (raw + off));
-            return new ReadOnlySpan<byte>(dll, raw + off, len);
-        }
-    }
-    throw new Exception($"rva 0x{rva:X}");
-}
+ReadOnlySpan<byte> At(int rva) => SliceAtRva(dll, secTab, nsec, rva);
 int fail = 0;
 void T(string name, int rva, int own, int field, bool strict, NativeLambdaScan.Result want) {
     var got = NativeLambdaScan.Scan(At(rva), own, field, strict);
@@ -269,4 +230,73 @@ void T2(string name, byte[] code, int own, int field, NativeLambdaScan.Result wa
     var got = NativeLambdaScan.Scan(code, own, field, true);
     bool ok = got == want; if (!ok) fail++;
     Console.WriteLine($"{(ok ? "OK  " : "FAIL")} {name,-52} synth  -> {got} (want {want})");
+}
+
+static bool TryParseArgs(string[] args, out string? dllArg, out string? lengthsPath, out string? error)
+{
+    dllArg = null;
+    lengthsPath = null;
+    error = null;
+    if (args.Length == 0)
+    {
+        error = "사용: dotnet run --project tools/lambdascan -- \"<게임>\\GameAssembly.dll\" [--lengths caplens.txt]";
+        return false;
+    }
+    for (int i = 0; i < args.Length; i++)
+    {
+        if (args[i] == "--lengths")
+        {
+            if (i + 1 >= args.Length) { error = "--lengths 뒤에 파일 경로가 필요합니다."; return false; }
+            lengthsPath = args[++i];
+        }
+        else if (args[i].StartsWith('-')) { error = $"알 수 없는 옵션: {args[i]}"; return false; }
+        else if (dllArg == null) dllArg = args[i];
+        else if (lengthsPath == null) lengthsPath = args[i];
+        else { error = $"예상치 못한 인자: {args[i]}"; return false; }
+    }
+    return true;
+}
+
+static bool TryParsePeLayout(byte[] dll, out int secTab, out int nsec, out string? error)
+{
+    secTab = 0;
+    nsec = 0;
+    error = null;
+    if (dll.Length < 0x40 || dll[0] != (byte)'M' || dll[1] != (byte)'Z')
+    {
+        error = "유효한 PE(MZ) 파일이 아닙니다.";
+        return false;
+    }
+    int pe = BitConverter.ToInt32(dll, 0x3C);
+    if (pe < 0 || pe > dll.Length - 24 || dll[pe] != (byte)'P' || dll[pe + 1] != (byte)'E')
+    {
+        error = "유효한 PE 헤더가 아닙니다.";
+        return false;
+    }
+    nsec = BitConverter.ToUInt16(dll, pe + 6);
+    int optSize = BitConverter.ToUInt16(dll, pe + 20);
+    secTab = pe + 24 + optSize;
+    if (secTab < 0 || (long)secTab + (long)nsec * 40 > dll.Length)
+    {
+        error = "PE 섹션 테이블이 파일 범위를 벗어납니다.";
+        return false;
+    }
+    return true;
+}
+
+static ReadOnlySpan<byte> SliceAtRva(byte[] dll, int secTab, int nsec, int rva)
+{
+    for (int s = 0; s < nsec; s++)
+    {
+        int o = secTab + s * 40;
+        int va = BitConverter.ToInt32(dll, o + 12), vs = BitConverter.ToInt32(dll, o + 8);
+        int rawSize = BitConverter.ToInt32(dll, o + 16), raw = BitConverter.ToInt32(dll, o + 20);
+        int off = rva - va;
+        if (off >= 0 && rva < va + vs && off < rawSize && raw + off < dll.Length)
+        {
+            int len = Math.Min(NativeLambdaScan.DefaultScanBytes, Math.Min(raw + rawSize, dll.Length) - (raw + off));
+            return new ReadOnlySpan<byte>(dll, raw + off, len);
+        }
+    }
+    throw new Exception($"rva 0x{rva:X}");
 }
