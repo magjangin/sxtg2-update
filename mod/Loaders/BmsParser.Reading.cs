@@ -124,7 +124,7 @@ public static partial class BmsParser
     {
         text = "";
         if (line.Length <= key.Length || !line.StartsWith(key, StringComparison.OrdinalIgnoreCase)
-            || line[key.Length] is not (' ' or '\t' or '\u3000'))
+            || !char.IsWhiteSpace(line[key.Length]))
             return false;
         var value = line.Slice(key.Length).Trim();
         if (value.Length == 0 || value.IndexOf(Replacement) >= 0) return false;

@@ -16,6 +16,9 @@ public static partial class BmsParser
 {
     public sealed record ParseResult(float BaseBpm, float MaxTime, string Title = "", string Artist = "", bool HasNotes = false);
 
+    /// <summary>이름과 값 사이의 빈칸. 전각 공백(일본어·한국어 입력)과 줄바꿈 없는 공백(웹에서 복사)도 빈칸이다.</summary>
+    internal static readonly char[] Blanks = { ' ', '\t', '\u3000', '\u00A0' };
+
     private const float DefaultBpm = 150f;
     private const char Replacement = (char)0xFFFD; // undecodable byte marker
 
@@ -287,7 +290,7 @@ public static partial class BmsParser
 
     private static int FirstTokenLength(ReadOnlySpan<char> line)
     {
-        int sep = line.IndexOfAny(' ', '\t');
+        int sep = line.IndexOfAny(Blanks);
         return sep < 0 ? line.Length : sep;
     }
 
@@ -295,7 +298,7 @@ public static partial class BmsParser
     {
         bpm = 0f;
         var rest = line.Slice(1);
-        int sep = rest.IndexOfAny(' ', '\t');
+        int sep = rest.IndexOfAny(Blanks);
         if (sep <= 0 || !rest.Slice(0, sep).Equals("BPM", StringComparison.OrdinalIgnoreCase))
             return false;
         return float.TryParse(rest.Slice(sep + 1).Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out bpm) && float.IsFinite(bpm) && bpm > 0f;
@@ -310,12 +313,12 @@ public static partial class BmsParser
             return false;
         int valStart;
         ReadOnlySpan<char> rawKey;
-        if (IsAlphaNum(line[4]) && IsAlphaNum(line[5]) && (line[6] == ' ' || line[6] == '\t'))
+        if (IsAlphaNum(line[4]) && IsAlphaNum(line[5]) && char.IsWhiteSpace(line[6]))
         {
             rawKey = line.Slice(4, 2);
             valStart = 7;
         }
-        else if (line.Length >= 9 && IsAlphaNum(line[4]) && IsAlphaNum(line[5]) && IsAlphaNum(line[6]) && (line[7] == ' ' || line[7] == '\t'))
+        else if (line.Length >= 9 && IsAlphaNum(line[4]) && IsAlphaNum(line[5]) && IsAlphaNum(line[6]) && char.IsWhiteSpace(line[7]))
         {
             rawKey = line[4] == '0' ? line.Slice(5, 2) : line.Slice(4, 3);
             valStart = 8;
