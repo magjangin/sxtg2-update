@@ -11,6 +11,26 @@
 ### 변경
 - 설정 파일 형식이 7로 올랐습니다. 처음 켤 때 값은 그대로 두고 `SmokeTest` 항목만 더해지며, 이전 파일은 `config.txt.bak`으로 남습니다.
 
+## [2.18.18] - 2027-01-02
+
+전수 점검(2회차 수정 + 잔여 파일·도구 점검) 결과입니다. 플레이 동작은 그대로입니다.
+
+### 수정
+- `ModConfigParser.IsDisabledChallengeValue`가 전각 숫자·문자(`０`, `ｏｆｆ`, `０,０`, `ｆａｌｓｅ`)도 비활성 값으로 인식하도록 정규화해, 이미 꺼진 전각 설정 때문에 부팅마다 `config.txt`를 불필요하게 다시 쓰던 문제를 수정했습니다.
+- `LambdaTranslator.TryBindCachedCoroutine`에서 `<>1__state` 상태 필드가 없을 때 `WarnIfUnverified`가 함께 실행되어 `_unverifiedCount`가 중복 증가하거나 잘못된 기계어 경고 문구가 나오던 문제를 수정했습니다.
+- `CustomMarathon.TryContinue`가 결과 화면 밖에서 호출될 때 일부 필드만 지우던 것을 `Abort()` 호출로 통일해 `_startingNext`·`DivertingMusicSelect`·`_banner` 잔여 상태를 방지했습니다.
+- `tools/release.ps1`의 `AGENTS.md` Steam Build ID 정규식이 현재 문구 형식(날짜·이전 빌드 병기)에서도 `` `27780741` (Release 1 (1028)) ``을 정확히 읽도록 보정했습니다.
+
+### 리팩토링
+- `OfflineBypass.RankingAndSession.cs`의 `BackEndChatServer.Connect`/`ConnectLobby`/`ConnectPlay` Prefix 중복 로직을 훅별 `_warned` 플래그를 유지한 채 `ShouldAllowChatConnect` 도우미로 통합했습니다.
+- `CustomNoteSkin.ApplyCustom`의 중복 내부 `try/catch`를 제거하고(호출자 `Postfix`가 같은 `_applyWarned`로 격리), `Core.PlayPatches.cs` `SixtarGlobal_GotoPlayScene_Patch.Prefix`의 중첩 블록 들여쓰기를 정리했습니다.
+- `LambdaTranslator.CacheAndReflection.cs` `FieldRegex`에서 `CacheRegexTimeout` 상수를 재사용했습니다.
+
+### 확인
+- `ModConfigParserTests.ResetChallengeLines_TreatsFullWidthDisabledValuesAsAlreadyOff` 추가 (단위 테스트 785건 통과).
+- Release 빌드 경고 0·오류 0, `sigcheck`(통과 133·오류 0·경고 0·런타임대조필요 6), `bodycheck`, `dumpdiff --self-test`, Python/PowerShell 구문 검사 통과.
+- 게임 실행 검증은 본 회차에서 미수행(v2.18.17 기준 빌드 `27780741` 실기 검증 이력 유지).
+
 ## [2.18.17] - 2027-01-02
 
 리팩토링 중심이며 플레이 동작은 그대로입니다.
